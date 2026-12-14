@@ -506,6 +506,7 @@ def main():
                 rr=[x for x in regional[r] if len(x[4])>=3 and x[4][1]==seg]
                 if rr:body+='<details class="sr-resource"><summary>'+E(name(r,lang))+'</summary><ul>'+''.join('<li>'+a(page,x[0 if lang=='uk' else 1],x[2 if lang=='uk' else 3])+'</li>' for x in rr)+'</ul></details>'
             body+='</div></section>'
+        body+='<section class="sr-section" id="author-clinical-resource"><h2>'+T(lang,'Практичний клінічний посібник','Practical clinical guide')+'</h2><div class="sr-topic-grid"><a class="sr-topic" href="https://www.drshlemko.com/2026/05/paediatric-fractures-dislocations-and.html" rel="noopener noreferrer">'+T(lang,'Дитячі переломи, вивихи та ушкодження: вікова таблиця лікування — В. Шлемко','Paediatric fractures, dislocations and injuries: age-stratified management — V. Shlemko')+'</a></div></section>'
         body+='</div>'
         write(out,page,shell(page,lang,T(lang,'Загальні принципи','Principles'),body,f'navigation/{"en" if lang=="uk" else "uk"}/topics.html'))
     # Landing and old start links remain valid; language route is explicit.

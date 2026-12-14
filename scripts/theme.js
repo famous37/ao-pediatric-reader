@@ -663,6 +663,85 @@ for(const summary of document.querySelectorAll('.sr-resource>summary,.sr-credits
  const icon=document.createElement('span');icon.className='sr-disclosure-icon';icon.setAttribute('aria-hidden','true');icon.innerHTML=glyphs.right;
  summary.append(icon);
 }
+// R41: real return routes and source-specific editorial cleanup.
+if(main){
+ const sourceArticle='https://www.drshlemko.com/2026/05/paediatric-fractures-dislocations-and.html';
+ const diagnosis=document.querySelector('.sr-steps .sr-step:nth-child(2)[href]');
+ const back=document.querySelector('.sr-article-nav .sr-back[href]');
+ for(const node of main.querySelectorAll('[data-action="Back Navigation"]')){
+  const label=(node.dataset.label||node.textContent).trim();
+  const isDiagnosis=/^(?:Go to diagnosis|(?:Перейти )?до діагнозу)$/iu.test(label);
+  const isReference=/^(?:Go to reference|Перейти до джерела)$/iu.test(label);
+  if(!isDiagnosis&&!isReference)continue;
+  const destination=isDiagnosis?(diagnosis||back):back;
+  if(!destination){node.dataset.srRedundant='true';continue;}
+  const link=document.createElement('a');link.className='sr-button sr-article-return';link.href=destination.href;
+  link.dataset.srReturn=isDiagnosis?'diagnosis':'reference';
+  link.textContent=isDiagnosis?(uk?'До діагнозу':'Back to diagnosis'):(uk?'До клінічних матеріалів':'Back to clinical resources');
+  node.replaceWith(link);
+ }
+ // Pure source/packaging notes are not clinical content. Preserve all
+ // original source bytes, all linked content and explicit clinical warnings.
+ for(const node of main.querySelectorAll('aside.editorial-note,.editorial-note,.ua-clinical-editorial')){
+  if(node.closest('[data-clinical-warning]')||node.querySelector('img,table,a,[data-clinical-warning]'))continue;
+  const value=node.textContent.replace(/\s+/g,' ').trim();
+  if(/^(?:Редакційна примітка\s*:\s*)?(?:Таблиця строків зрощення у джерелі подана як ілюстрація|The healing times table is provided as an illustration)/iu.test(value)&&/ZIP V14|реєстрі|archive/i.test(value)){
+   node.dataset.srRedundant='true';node.dataset.srTechnical='true';continue;
+  }
+  if(node.matches('aside.editorial-note')&&/^(?:Редакційна примітка\s*:\s*)?(?:Файл ілюстрації відсутній|Ілюстрації потребують встановлення|Графічні файли не замінено|Original image preserved|Image file is missing|Working translation)[^.]*\.?$/iu.test(value)){
+   node.dataset.srRedundant='true';node.dataset.srTechnical='true';
+  }
+ }
+ // The AO PDF was visually checked column-by-column; empty cells remain
+ // empty (shown as an em dash). Do not equate return to school with union.
+ if(/\/further-reading\/healing-times(?:\.uk)?\.html$/.test(location.pathname)){
+  const rows=[
+   ['Фаланги кисті','Phalanges','','',10,'Контрольована мобілізація','Controlled mobilisation','20',''],
+   ['П’ясткові кістки II–IV','Metacarpals II–IV','','',10,'Контрольована мобілізація','Controlled mobilisation','20',''],
+   ['I п’ясткова кістка','First metacarpal','','',14,'','','','28'],
+   ['Променева кістка','Radius','Дистальний відділ','Distal',21,'Відносна іммобілізація за стабільного перелому','Relative immobilisation if stable','','35'],
+   ['Променева кістка','Radius','Діафіз','Shaft',42,'Скоротити строк у дітей до 6 років','Shorten if age under 6','','56'],
+   ['Променева кістка','Radius','Шийка','Neck',20,'Раніша мобілізація за стабільності','Mobilise earlier if stable or stabilised','35',''],
+   ['Ліктьова кістка','Ulna','Дистальний відділ','Distal',21,'Відносна іммобілізація за стабільного перелому','Relative immobilisation if stable','','35'],
+   ['Ліктьова кістка','Ulna','Діафіз','Shaft',42,'Скоротити строк у дітей до 6 років','Shorten if age under 6','','56'],
+   ['Ліктьова кістка','Ulna','Проксимальний відділ','Proximal',21,'','','','35'],
+   ['Плечова кістка','Humerus','Надвиростковий','Supracondylar',21,'Достатньо також після репозиції та фіксації спицями','Also after reduction and wiring','35',''],
+   ['Плечова кістка','Humerus','Латеральний виросток','Lateral condyle',28,'Можливе повільне зрощення','May heal slowly','','42'],
+   ['Плечова кістка','Humerus','Медіальний надвиросток','Medial epicondyle',21,'Мобілізація можлива до рентгенологічного зрощення','Mobilisation may precede radiographic union','35',''],
+   ['Плечова кістка','Humerus','Діафіз','Shaft',42,'Скоротити строк у дітей до 6 років','Shorten if age under 6','','70'],
+   ['Плечова кістка','Humerus','Проксимальний відділ','Proximal',21,'Обережна мобілізація під час зрощення','Gentle mobilisation during healing','35',''],
+   ['Ключиця','Clavicle','','',21,'','','','35'],
+   ['Таз','Pelvis','','',42,'','','42','84'],
+   ['Стегнова кістка','Femur','Проксимальний відділ','Proximal',42,'Зазвичай фіксують','Generally fixed','42','84'],
+   ['Стегнова кістка','Femur','Діафіз','Shaft',42,'Скоротити строк у дітей до 6 років','Shorten if age under 6','42','84'],
+   ['Стегнова кістка','Femur','Дистальний відділ','Distal',42,'','','42','84'],
+   ['Великогомілкова кістка','Tibia','Проксимальний відділ','Proximal',42,'','','35|cast','56'],
+   ['Великогомілкова кістка','Tibia','Діафіз','Shaft',42,'','','28|cast','56'],
+   ['Великогомілкова кістка','Tibia','Дистальний епіфіз','Distal epiphysis',35,'','','21|cast','56'],
+   ['Малогомілкова кістка','Fibula','Діафіз','Shaft',0,'За ізольованого ушкодження','Isolated injury','immediate','21'],
+   ['Гомілковостопний суглоб','Ankle','','','0–21','За стабільного ушкодження','If stable','immediate','35'],
+   ['Стопа','Foot','Плеснові кістки','Metatarsals',21,'Скоротити строк у дітей до 6 років','Shorten if age under 6','','35'],
+   ['Стопа','Foot','Фаланги','Phalanges',14,'','','','21']
+  ];
+  const figure=main.querySelector('img[data-image-id="ab501f1f42c58dc15597"],img[title="00_Essential_Concepts_Ped_Fracturecare_X080_i020"]');
+  if(figure){
+   const block=document.createElement('div');block.className='sr-healing-reference';
+   const title=document.createElement('h3');title.textContent=uk?'Орієнтовні строки (дні)':'Approximate intervals (days)';block.append(title);
+   const scroll=document.createElement('div');scroll.className='sr-table-scroll';scroll.tabIndex=0;scroll.setAttribute('role','region');scroll.setAttribute('aria-label',title.textContent);
+   const table=document.createElement('table');table.dataset.srHealingTable='true';const thead=table.createTHead(),header=thead.insertRow();
+   for(const label of uk?['Кістка / ділянка','Тип / сегмент','Іммобілізація','Навантаження','Повернення до спорту','Особливості']:['Bone / region','Type / segment','Immobilisation','Weight bearing','Return to sport','Notes']){const cell=document.createElement('th');cell.scope='col';cell.textContent=label;header.append(cell);}
+   const body=table.createTBody();const format=v=>v==='immediate'?(uk?'Негайно':'Immediate'):String(v).includes('|cast')?String(v).replace('|cast',uk?' у гіпсі':' in cast'):v===''?'—':String(v);
+   for(const r of rows){const tr=body.insertRow();for(const value of [r[uk?0:1],r[uk?2:3],r[4],r[7],r[8],r[uk?5:6]])tr.insertCell().textContent=format(value);}
+   scroll.append(table);block.append(scroll);
+   const clinical=document.createElement('p');clinical.textContent=uk?'Строки орієнтовні; рішення про навантаження і спорт залежать від стабільності перелому, клінічного стану та контрольного обстеження.':'Intervals are approximate; loading and return to sport depend on fracture stability, clinical findings and follow-up.';block.append(clinical);
+   const link=document.createElement('a');link.className='sr-button';link.href=sourceArticle;link.rel='noopener noreferrer';link.textContent=uk?'Вікова таблиця лікування дитячих переломів — В. Шлемко':'Age-stratified paediatric fracture management — V. Shlemko';block.append(link);
+   const container=figure.parentElement;container.before(block);
+   const original=document.createElement('details');original.className='sr-resource sr-healing-original';const summary=document.createElement('summary');summary.textContent=uk?'Ілюстрація AO':'AO illustration';original.append(summary);container.before(original);original.append(container);
+   for(const n of main.querySelectorAll('.ua-clinical-editorial'))if(/^Уточнення до рисунка\s*:\s*Дрібні написи та частково перекриті клітинки/iu.test(n.textContent.trim())){n.dataset.srRedundant='true';n.dataset.srTechnical='true';}
+  }
+ }
+}
+
 document.documentElement.classList.add('sr-ui-ready');
 }
 function init(){

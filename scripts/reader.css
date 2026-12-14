@@ -790,3 +790,13 @@ html.sr-gallery-open,html.sr-gallery-open body{overflow:hidden!important;overscr
 :root[data-ao-theme=light]{color-scheme:light!important}
 :root[data-ao-theme=dark]{color-scheme:dark!important}
 :root[data-ao-theme] body{background:var(--sr-bg);color:var(--sr-text)}
+
+/* R41: accessible return control and readable clinical matrix. */
+:root[data-ao-theme] body main .sr-article-return{display:inline-flex;min-height:44px;align-items:center;justify-content:center;margin:12px 0;max-width:100%;text-decoration:none}
+:root[data-ao-theme] body main .sr-healing-reference{min-width:0;max-width:100%;margin:12px 0 18px}
+:root[data-ao-theme] body main .sr-healing-reference .sr-table-scroll{max-width:100%;overflow-x:auto;overscroll-behavior-x:contain}
+:root[data-ao-theme] body main .sr-healing-reference table{min-width:720px;width:100%;border-collapse:collapse}
+:root[data-ao-theme] body main .sr-healing-reference :is(th,td){padding:9px;vertical-align:top;white-space:normal}
+:root[data-ao-theme] body main .sr-healing-reference :is(th,td):nth-child(n+3):nth-child(-n+5){text-align:center}
+:root[data-ao-theme] body main .sr-healing-reference a.sr-button{white-space:normal;min-height:44px;max-width:100%;height:auto}
+:root[data-ao-theme] body main .sr-healing-original{margin:12px 0;max-width:100%}

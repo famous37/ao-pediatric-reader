@@ -206,9 +206,34 @@ def audit_r13(source,base,browser):
         assert audit.locator('main [data-sr-auto-alt]:visible').count()==0,(path,width)
         assert audit.evaluate('document.documentElement.scrollWidth<=innerWidth+2'),(path,width)
     audit.set_viewport_size({'width':390,'height':844})
+    # R41: verify both screenshot failures and the distinct source columns.
+    for lang,suffix in [('uk','.uk.html'),('en','.html')]:
+        path='pages/pediatric-trauma/proximal-humerus/further-reading/complications-and-technical-failures'+suffix
+        audit.goto(base+path,wait_until='load')
+        audit.locator('html.sr-ui-ready').wait_for()
+        route=audit.locator('main a[data-sr-return=diagnosis]')
+        assert route.count()==1 and route.is_visible(),path
+        route.click()
+        audit.wait_for_url('**/navigation/'+lang+'/proximal-humerus.html')
+        assert audit.locator('.sr-card').count()>0,path
+        path='pages/pediatric-trauma/further-reading/healing-times'+suffix
+        audit.goto(base+path,wait_until='load')
+        audit.locator('html.sr-ui-ready').wait_for()
+        matrix=audit.locator('[data-sr-healing-table]')
+        assert matrix.locator('tbody tr').count()==26,path
+        assert matrix.locator('tbody tr').nth(3).locator('td').nth(3).inner_text()=='—',path
+        assert matrix.locator('tbody tr').nth(3).locator('td').nth(4).inner_text()=='35',path
+        assert matrix.locator('tbody tr').nth(9).locator('td').nth(3).inner_text()=='35',path
+        assert matrix.locator('tbody tr').nth(9).locator('td').nth(4).inner_text()=='—',path
+        assert audit.locator('main .editorial-note:visible').filter(has_text='ZIP V14').count()==0,path
+        assert audit.locator('.sr-healing-reference a').is_visible(),path
+        assert audit.evaluate('document.documentElement.scrollWidth<=innerWidth+2'),path
+        audit.goto(base+'navigation/'+lang+'/topics.html',wait_until='load')
+        assert audit.locator('#author-clinical-resource a').count()==1,lang
     # R27: real image fit, wheel zoom, mouse drag, keyboard and mobile pinch.
     gallery_path='pages/pediatric-trauma/further-reading/healing-times.uk.html'
     audit.goto(base+gallery_path,wait_until='load')
+    audit.locator('.sr-healing-original summary').click()
     audit.locator('.sr-tappable-image').first.click()
     canvas=audit.locator('.sr-gallery-canvas')
     picture=canvas.locator('img')
@@ -236,6 +261,7 @@ def audit_r13(source,base,browser):
     assert not audit.locator('.sr-gallery').is_visible()
     touch=browser.new_page(viewport={'width':390,'height':844},is_mobile=True,has_touch=True)
     touch.goto(base+gallery_path,wait_until='load')
+    touch.locator('.sr-healing-original summary').tap()
     touch.locator('.sr-tappable-image').first.tap()
     tc=touch.locator('.sr-gallery-canvas')
     touch.wait_for_function('e=>e.querySelector("img").complete&&e.querySelector("img").naturalWidth>0',arg=tc.element_handle())
