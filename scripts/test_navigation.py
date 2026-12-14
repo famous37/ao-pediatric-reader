@@ -72,6 +72,21 @@ def audit_r13(source,base,browser):
         assert all(not item.is_visible() for item in original.all()),(path,label)
         assert audit.locator('.sr-language').is_visible(),path
         assert audit.locator('main img').count()>0,path
+    # Real regression: the exact physis page contained repeated "Ілюстрація: фізис".
+    path='pages/pediatric-trauma/further-reading/the-physis.uk.html'
+    audit.goto(base+path,wait_until='load')
+    audit.locator('html.sr-ui-ready').wait_for()
+    assert audit.locator('main [data-sr-auto-alt]').count()>1,path
+    assert audit.locator('main [data-sr-auto-alt]:visible,main .ua-source-alt:visible,.ao-caption-toggle:visible').count()==0,path
+    assert audit.locator('main img[alt="фізис"]').count()>1,path
+    assert audit.locator('main p:visible').filter(has_text='проростають кровоносні судини').count()>0,path
+    assert audit.locator('main .ua-clinical-editorial:visible').count()>0,path
+    assert audit.locator('.sr-language').is_visible(),path
+    for width in [320,390,1280]:
+        audit.set_viewport_size({'width':width,'height':844})
+        assert audit.locator('main [data-sr-auto-alt]:visible').count()==0,(path,width)
+        assert audit.evaluate('document.documentElement.scrollWidth<=innerWidth+2'),(path,width)
+    audit.set_viewport_size({'width':390,'height':844})
     def layout(page,context):
         assert page.evaluate('document.documentElement.scrollWidth <= innerWidth + 2'),context
         assert page.locator('.sr-top nav a').evaluate_all('els=>els.every(e=>parseFloat(getComputedStyle(e).fontSize)>=16)'),context

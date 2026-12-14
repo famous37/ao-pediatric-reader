@@ -670,3 +670,8 @@ html.sr-fullscreen-child,html.sr-fullscreen-child body{min-height:100%;margin:0;
  html.sr-fullscreen-child .sr-owner-atlas{isolation:auto}
  html.sr-fullscreen-child .sr-owner-atlas.sr-selection-open .sr-quick-panel{position:fixed;inset:auto 0 0;width:100%;max-width:none;max-height:min(65dvh,100%);margin:0;box-sizing:border-box;z-index:100;border-radius:18px 18px 0 0;padding:12px max(16px,env(safe-area-inset-right,0px)) calc(16px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px));overscroll-behavior:contain}
 }
+
+
+/* R26 — no auto-generated alt/provenance captions in clinical reading flow. */
+.sr-ui-ready main [data-sr-auto-alt],.sr-ui-ready main .ua-source-alt,.sr-ui-ready .ao-caption-toggle{display:none!important}
+.sr-gallery-caption[hidden]{display:none!important}

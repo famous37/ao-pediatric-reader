@@ -108,6 +108,14 @@ if(main){
  for(const n of main.querySelectorAll('strong,b,h3,h4,summary,.ua-caption-label')){
   if(/^(?:Український ключ до оригінальних написів|Український ключ до написів оригіналу|Ukrainian key to original labels)\s*:?$/iu.test(compactLabel(n)))n.textContent=uk?'Позначення':'Labels';
  }
+ // R26: alt text is accessibility metadata, not an authored figure caption.
+ // The legacy reader creates these labels from img.alt on every article.
+ for(const n of main.querySelectorAll('.ua-caption,.ua-figcaption')){
+  const label=n.querySelector(':scope > .ua-caption-label');
+  if(label&&/^(?:Опис рисунка\s*\(UA;\s*переклад alt джерела\)|Редакційний опис рисунка\s*\(UA\)|Ілюстрація|Illustration|Image description)\s*:/iu.test(compactLabel(label))){
+   n.dataset.srAutoAlt='true';
+  }
+ }
  const invalid=/Некоректний вихідний альтернативний опис|не використовувати як клінічний підпис|incorrect (?:source |original )?(?:alt|alternative description)/i;
  const correct=/^(?:Редакційний (?:візуальний )?опис(?: рисунка)?\s*(?:\(UA\))?|Графічна легенда\s*\(UA\))\s*:\s*/i;
  for(const note of main.querySelectorAll('.editorial-note,.ua-clinical-editorial')){
@@ -148,6 +156,15 @@ if(main){
    // Keep source description in HTML; do not repeat it in clinical reading flow.
    for(const n of parent.querySelectorAll(':scope > .ua-source-alt'))n.dataset.srRedundant='true';
   }
+  // Keep alt and corrected accessibility descriptions on images; do not print
+  // legacy generated captions or the original-alt disclosure in the reading flow.
+  for(const n of main.querySelectorAll('[data-sr-auto-alt],.ua-source-alt'))n.dataset.srRedundant='true';
+  for(const n of main.querySelectorAll('[class^="ua-graphic-localization-"]')){
+   if(n.dataset.srRedundant)continue;
+   const copy=[...n.childNodes].filter(t=>t.nodeType!==1||!t.dataset.srRedundant).map(t=>t.textContent).join('').trim();
+   if(!copy||/^[\s·.,;:—–-]+$/u.test(copy))n.dataset.srRedundant='true';
+  }
+  document.querySelectorAll('.ao-caption-toggle').forEach(n=>n.dataset.srRedundant='true');
   // Hide old controls only where the new gallery has a verified original/UA pair.
   for(const n of main.querySelectorAll('.ao-v82-controls')){
    const img=[...n.parentElement.children].find(x=>x.matches('img[data-ao-localized-svg][data-ao-original-png]'));
@@ -265,6 +282,9 @@ if(main){
    const dlg=document.createElement('dialog');dlg.className='sr-image-dialog sr-gallery';dlg.setAttribute('aria-label',uk?'Перегляд ілюстрацій':'Image viewer');
    const toolbar=document.createElement('div');toolbar.className='sr-gallery-toolbar';const count=document.createElement('span');count.className='sr-gallery-count';count.setAttribute('aria-live','polite');
    const canvas=document.createElement('div');canvas.className='sr-gallery-canvas';canvas.tabIndex=0;canvas.setAttribute('aria-label',uk?'Область зображення':'Image canvas');
+   const normalizeAlt=s=>(s||'').normalize('NFKC').trim().toLocaleLowerCase(uk?'uk':'en').replace(/[\s\p{P}]+/gu,' ').trim();
+   const altCounts=new Map();
+   for(const img of imgs){const k=normalizeAlt(img.alt);if(k)altCounts.set(k,(altCounts.get(k)||0)+1);}
    const large=document.createElement('img'),caption=document.createElement('p'),notice=document.createElement('p');caption.className='sr-gallery-caption';notice.className='sr-gallery-status';notice.setAttribute('role','status');notice.hidden=true;
    const zoomIcon=svg('<circle cx="10.5" cy="10.5" r="5.5"/><path d="m15 15 5 5M10.5 8v5m-2.5-2.5h5"/>');
    const fitIcon=svg('<rect x="3" y="3" width="18" height="18" rx="2"/><path d="m8 13 3-3 5 5"/>');
@@ -277,7 +297,7 @@ if(main){
    const translation=control('EN',uk?'Показати оригінальну ілюстрацію':'Show original image',()=>{original=!original;render();});translation.classList.add('sr-gallery-language');
    function render(){const img=imgs[index],ua=localImage(img.dataset.aoLocalizedSvg),en=localImage(img.dataset.aoOriginalPng);const paired=Boolean(ua&&en);translation.hidden=!paired;translation.textContent=original?'UA':'EN';translation.setAttribute('aria-pressed',String(original));translation.setAttribute('aria-label',original?'Показати українську ілюстрацію':'Показати оригінальну ілюстрацію');translation.title=translation.getAttribute('aria-label');
     // Retain corrected descriptions; never revive known misleading source alt text.
-    const description=img.alt||'';large.alt=description;caption.textContent=description;caption.hidden=!description;large.src=paired?(original?en:ua):localImage(img.getAttribute('src'));notice.hidden=true;canvas.scrollTop=0;canvas.scrollLeft=0;}
+    const description=img.alt||'';large.alt=description;caption.textContent=description;caption.hidden=!description||((altCounts.get(normalizeAlt(description))||0)>1&&description.trim().split(/\s+/).length<=5);large.src=paired?(original?en:ua):localImage(img.getAttribute('src'));notice.hidden=true;canvas.scrollTop=0;canvas.scrollLeft=0;}
    function show(i){if(i<0||i>=imgs.length)return;index=i;original=false;zoom=false;canvas.classList.remove('sr-gallery-zoom');magnify.innerHTML=zoomIcon;magnify.setAttribute('aria-pressed','false');magnify.setAttribute('aria-label',uk?'Збільшити':'Zoom');magnify.title=magnify.getAttribute('aria-label');count.textContent=(index+1)+' / '+imgs.length;prev.disabled=index===0;next.disabled=index===imgs.length-1;render();}
    close.autofocus=true;toolbar.append(prev,count,next,magnify,translation,close);canvas.append(large);dlg.append(toolbar,canvas,caption,notice);document.body.append(dlg);
    large.addEventListener('error',()=>{if(dlg.open){notice.textContent=uk?'Не вдалося завантажити ілюстрацію.':'Image could not be loaded.';notice.hidden=false;}});
