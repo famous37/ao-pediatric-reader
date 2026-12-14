@@ -277,7 +277,7 @@ if(main){
  // other links and the associated medical image.
  for(const card of main.querySelectorAll('article[data-offset]')){
   const title=card.querySelector('header h2');if(!title)continue;
-  const links=[...card.querySelectorAll('a[href]')].filter(a=>/^(Докладніше|Детальніше|Read more|Learn more)$/i.test(a.textContent.trim()));
+  const links=[...card.querySelectorAll('a[href]')].filter(a=>/^(Докладніше|Детальніше|Read more|Learn more|See details)$/i.test(a.textContent.trim()));
   if(!links.length||new Set(links.map(a=>a.href)).size!==1)continue;
   card.classList.add('sr-related-card');const primary=links.find(a=>a.closest('footer'))||links[links.length-1];
   primary.classList.add('sr-button','sr-primary','sr-related-cta');primary.textContent=uk?'Відкрити статтю':'Open article';
