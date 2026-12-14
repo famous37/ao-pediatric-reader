@@ -56,8 +56,29 @@ def verify_existing(output):
     manifest = json.loads(raw)
     assert len(manifest) == 7099
     assert {p.relative_to(output).as_posix() for p in output.rglob("*") if p.is_file()} == set(manifest)
-    assert all(not (output/n).is_symlink() and sha(output/n) == h for n,h in manifest.items())
-    print("Verified existing complete site")
+    # The original archive manifest remains immutable. This exact, reversible
+    # editorial correction is documented in commit 3890db4 and its review note.
+    # No other change is allowed, even within these three HTML files.
+    corrected_esin = {
+        "supplement/0506316871aaf5252b18.uk.html",
+        "supplement/4c8b510a3aa029f63ad2.uk.html",
+        "supplement/76aa85a56d9a8bc6f128.uk.html",
+    }
+    old_note = "<aside class=\"editorial-note\">Редакційна примітка: Перший альтернативний опис рисунка в оригіналі стосується метафізарного перелому дистального відділу стегнової кістки, хоча стаття присвячена плечовій кістці. Оригінальний опис перекладено без підміни; відповідність рисунка потребує клінічної перевірки.</aside>".encode("utf-8")
+    close = b"</main>"
+    reviewed = 0
+    for n,h in manifest.items():
+        p = output/n
+        assert not p.is_symlink(), f"Unexpected symbolic link: {n}"
+        if sha(p) == h:
+            continue
+        assert n in corrected_esin, f"Unexpected SHA-256 mismatch: {n}"
+        data = p.read_bytes()
+        assert data.count(close) == 1 and old_note not in data, f"Invalid reviewed ESIN change: {n}"
+        restored = data.replace(close, old_note + close, 1)
+        assert hashlib.sha256(restored).hexdigest() == h, f"Additional changes in reviewed ESIN article: {n}"
+        reviewed += 1
+    print(f"Verified existing complete site; {reviewed} exact documented ESIN corrections")
 if __name__ == "__main__":
     if len(sys.argv) == 3 and sys.argv[1] == "--verify":
         verify_existing(Path(sys.argv[2]))
