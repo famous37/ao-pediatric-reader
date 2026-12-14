@@ -57,7 +57,7 @@ def run():
                 page.locator('.sr-module-tabs a[href="#clinical-resources"]').click()
                 assert page.locator('#clinical-resources').is_visible()
                 page.emulate_media(color_scheme='dark')
-                assert page.locator('#clinical-resources h2').evaluate('(el) => getComputedStyle(el).color')=='rgb(22, 59, 78)'
+                assert page.locator('#clinical-resources h2').evaluate('(el) => getComputedStyle(el).color')=='rgb(23, 52, 66)'
                 page.emulate_media(color_scheme='light')
                 assert page.locator('.sr-card:visible').count()==0
                 page.locator('.sr-module-tabs a').first.click()
@@ -128,7 +128,7 @@ def run():
                     for width,height in [(320,640),(390,844),(430,932)]:
                         mobile.set_viewport_size({'width':width,'height':height})
                         mobile.goto(base+'ua/',wait_until='load')
-                        assert mobile.locator('.sr-owner-map').evaluate('''e=>{const r=e.getBoundingClientRect(),a=[...e.querySelectorAll(".sr-owner-zone")].map(x=>x.getBoundingClientRect());return a.every(p=>p.left>=r.left-1&&p.right<=r.right+1&&p.top>=r.top&&p.bottom<=r.bottom&&p.height>=44)&&a.every((p,i)=>a.slice(i+1).every(q=>p.right<=q.left||q.right<=p.left||p.bottom<=q.top||q.bottom<=p.top))}'''),width
+                        assert mobile.locator('.sr-owner-map').evaluate('''e=>{const r=e.getBoundingClientRect(),a=[...e.querySelectorAll(".sr-owner-zone")].map(x=>x.getBoundingClientRect());const labels=[...e.querySelectorAll('.sr-zone-label')];return labels.every(l=>{const p=l.getBoundingClientRect(),b=l.closest('a').getBoundingClientRect();return p.left>=b.left-1&&p.right<=b.right+1&&p.top>=b.top&&p.bottom<=b.bottom})&&a.every(p=>p.left>=r.left-1&&p.right<=r.right+1&&p.top>=r.top&&p.bottom<=r.bottom&&p.height>=44)&&a.every((p,i)=>a.slice(i+1).every(q=>p.right<=q.left||q.right<=p.left||p.bottom<=q.top||q.bottom<=p.top))}'''),width
                         for zone in ['shoulder','elbow','wrist','hip','knee','ankle']:
                             mobile.locator('.sr-owner-zone[data-zone='+zone+']').click()
                             assert mobile.locator('.sr-quick-link:visible').count()==2
