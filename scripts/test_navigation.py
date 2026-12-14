@@ -109,10 +109,37 @@ def run():
                 assert page.locator('.sr-procedure-nav').count()==1
                 assert page.locator('.sr-procedure-section').count()>2
                 assert page.locator('.sr-step.sr-active').inner_text().endswith('Методика')
+                page.locator('#sr-procedure-select').select_option(index=1)
+                section_id=page.locator('#sr-procedure-select').input_value()
+                assert page.url.endswith('#'+section_id)
+                assert page.locator('.sr-procedure-count').inner_text().startswith('2 /')
+                page.locator('.sr-figure-open').first.click()
+                assert page.locator('.sr-gallery').is_visible()
+                assert page.locator('.sr-gallery-count').inner_text().startswith('1 /')
+                page.locator('.sr-gallery button[aria-label="Збільшити"]').click()
+                assert page.locator('.sr-gallery-canvas').evaluate('(e)=>e.classList.contains("sr-gallery-zoom")')
+                page.locator('.sr-gallery button[aria-label="Наступна ілюстрація"]').click()
+                assert page.locator('.sr-gallery-count').inner_text().startswith('2 /')
+                page.locator('.sr-gallery button[aria-label="Закрити"]').click()
+                assert not page.locator('.sr-gallery').is_visible()
+                # Localized graphics can be compared with original pixels in the same viewer.
+                localized=page.locator('img[data-ao-localized-svg]').first
+                if localized.count():
+                    localized.locator('xpath=following-sibling::button[contains(@class,"sr-figure-open")]').first.click()
+                    assert page.locator('.sr-gallery-language').is_visible()
+                    page.locator('.sr-gallery-language').click()
+                    assert page.locator('.sr-gallery-canvas img').get_attribute('src').endswith('.png')
+                    page.locator('.sr-gallery-language').click()
+                    assert page.locator('.sr-gallery-canvas img').get_attribute('src').endswith('.svg')
+                    page.locator('.sr-gallery button[aria-label="Закрити"]').click()
                 page.locator('.sr-language').click()
                 assert page.locator('html').get_attribute('lang')=='en'
                 assert page.locator('.sr-procedure-nav').count()==1
                 assert page.locator('.sr-procedure-section').count()>2
+                page.locator('.sr-figure-open').first.click()
+                assert page.locator('.sr-gallery').is_visible()
+                page.locator('.sr-gallery button[aria-label="Close"]').click()
+                assert not page.locator('.sr-gallery').is_visible()
                 page.goto(base+'ua/',wait_until='load')
                 page.locator('#sr-q').fill('Salter')
                 page.locator('.sr-search button').click()
