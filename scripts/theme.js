@@ -66,6 +66,9 @@ if(main){
  let parents=[];try{parents=JSON.parse(document.body.dataset.srParents||'[]');}catch{}
  const parent=parents.find(p=>p.option===from);
  if(parent){
+  const crumbLinks=[...document.querySelectorAll('.sr-article-nav .sr-crumb a')];
+  if(crumbLinks.length>1)crumbLinks[1].href=new URL(parent.diagnosis,root).href;
+  if(crumbLinks.length>2)crumbLinks[2].href=new URL(parent.option,root).href;
   const back=document.querySelector('.sr-back');if(back)back.href=new URL(parent.option,root).href;
   const stages=[...document.querySelectorAll('.sr-steps .sr-step')];
   const stageTargets=[null,parent.diagnosis,parent.option,location.href];
@@ -77,6 +80,20 @@ if(main){
  // Keep clinical corrections, translated legends and cautions. Only suppress
  // explicit presentation metadata; the immutable source HTML is untouched.
  const text=n=>n.textContent.trim();
+ // R24: remove numbered figure provenance from the reading flow, never clinical captions.
+ const figureProvenance=/^(?:(?:Англомовний|Англійський) оригінал|Оригінал англійською|English original|Original English(?: image)?|Original image|Оригінальне зображення|Оригінал (?:ілюстрації|PNG)|Двомовна графічна копія|Bilingual graphic copy)\s*(?:№|#|No\.?)\s*\d+(?:\s*\(UA\/EN\))?[\s.]*$/iu;
+ const compactLabel=n=>n.textContent.replace(/\s+/g,' ').trim();
+ for(const a of main.querySelectorAll('a[href]')){
+  if(!figureProvenance.test(compactLabel(a)))continue;
+  a.dataset.srRedundant='true';
+  const p=a.parentElement;
+  // Only hide wrappers that contain nothing besides the provenance link.
+  if(p&&p.matches('p,small,span,div')&&p.children.length===1&&compactLabel(p)===compactLabel(a))p.dataset.srRedundant='true';
+ }
+ // Preserve the translated key, but replace technical headings with a clinical label.
+ for(const n of main.querySelectorAll('strong,b,h3,h4,summary,.ua-caption-label')){
+  if(/^(?:Український ключ до оригінальних написів|Український ключ до написів оригіналу|Ukrainian key to original labels)\s*:?$/iu.test(compactLabel(n)))n.textContent=uk?'Позначення':'Labels';
+ }
  const invalid=/Некоректний вихідний альтернативний опис|не використовувати як клінічний підпис|incorrect (?:source |original )?(?:alt|alternative description)/i;
  const correct=/^(?:Редакційний (?:візуальний )?опис(?: рисунка)?\s*(?:\(UA\))?|Графічна легенда\s*\(UA\))\s*:\s*/i;
  for(const note of main.querySelectorAll('.editorial-note,.ua-clinical-editorial')){
@@ -213,7 +230,7 @@ if(main){
   let ticking=false;const follow=()=>{if(ticking||performance.now()<(nav._srJumpUntil||0))return;ticking=true;requestAnimationFrame(()=>{ticking=false;const boundary=Math.max(nav.getBoundingClientRect().bottom+20,90);let n=0;for(let i=0;i<topSections.length;i++){if(topSections[i].getBoundingClientRect().top<=boundary)n=i;else break;}if(select.selectedIndex!==n){select.selectedIndex=n;state();}});};
   addEventListener('scroll',follow,{passive:true});addEventListener('resize',follow);
   const restore=()=>{const hash=location.hash.slice(1);const n=topSections.findIndex(s=>s.id===hash);if(n>=0)jump(n,false);};
-  addEventListener('hashchange',restore);addEventListener('popstate',restore);if(location.hash.startsWith('#sr-section-'))requestAnimationFrame(restore);
+  addEventListener('hashchange',restore);addEventListener('popstate',restore);if(location.hash)requestAnimationFrame(restore);
  }
  if(window.HTMLDialogElement){
   const localImage=(value)=>{try{const u=new URL(value,document.baseURI);return u.href.startsWith(root.href)&&/\.(png|svg|jpe?g|webp)$/i.test(u.pathname)?u.href:null;}catch{return null;}};
