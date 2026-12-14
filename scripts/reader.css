@@ -699,3 +699,27 @@ html.sr-gallery-open,html.sr-gallery-open body{overflow:hidden!important;overscr
 }
 @media(max-width:760px) and (orientation:landscape){:root[data-ao-theme] body .sr-gallery-toolbar{display:flex;flex-wrap:wrap}}
 @media(prefers-reduced-motion:reduce){:root[data-ao-theme] body .sr-gallery[open]{animation:none!important}}
+
+/* R28 — responsive viewer controls and clinical resource directory. */
+:root[data-ao-theme] body .sr-gallery[open]{min-width:0;min-height:0;box-sizing:border-box}
+:root[data-ao-theme] body .sr-gallery-toolbar{box-sizing:border-box;min-width:0;max-width:100%;width:100%}
+:root[data-ao-theme] body .sr-gallery-toolbar button:not([hidden]){box-sizing:border-box;display:grid;place-items:center;flex:0 0 44px;width:44px;height:44px;min-width:44px;min-height:44px;max-width:44px;max-height:44px;padding:0;margin:0;line-height:1}
+:root[data-ao-theme] body .sr-gallery-toolbar :is(.sr-gallery-pagination,.sr-gallery-tools){box-sizing:border-box;display:flex;flex-wrap:wrap;align-items:center;gap:4px;min-width:0;max-width:100%}
+:root[data-ao-theme] body .sr-gallery-toolbar .sr-gallery-level{flex:0 0 auto;min-width:40px}
+@media(max-width:760px){
+ :root[data-ao-theme] body .sr-gallery[open]{position:fixed;inset:0;box-sizing:border-box;width:100vw;width:100dvw;max-width:100vw;max-width:100dvw;height:100vh;height:100dvh;max-height:100vh;max-height:100dvh;margin:0;border:0;border-radius:0;overflow:hidden}
+ :root[data-ao-theme] body .sr-gallery-toolbar{display:grid;grid-template-columns:minmax(0,1fr) 44px;grid-template-areas:"pagination close" "tools tools";justify-content:stretch;align-items:center;column-gap:4px;row-gap:4px}
+ :root[data-ao-theme] body .sr-gallery-toolbar .sr-gallery-pagination{grid-area:pagination;justify-content:flex-start}
+ :root[data-ao-theme] body .sr-gallery-toolbar .sr-gallery-tools{grid-area:tools;justify-content:center}
+ :root[data-ao-theme] body .sr-gallery-toolbar button.sr-gallery-close{grid-area:close;justify-self:end;margin:0}
+}
+@media(max-height:500px) and (orientation:landscape) and (min-width:540px){
+ :root[data-ao-theme] body .sr-gallery-toolbar{display:flex;flex-wrap:wrap;justify-content:space-between}
+}
+.sr-resource-shortcuts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:8px;margin:12px 0 20px}
+.sr-resource-shortcuts .sr-button{justify-content:flex-start;text-align:left;min-width:0;white-space:normal;overflow-wrap:anywhere}
+.sr-directory .sr-resource{min-width:0;overflow-wrap:anywhere}
+.sr-directory .sr-resource ul{margin:0;padding:0 0 0 1.25rem}
+.sr-directory .sr-resource li a{display:block;padding:8px 2px;line-height:1.45}
+.sr-directory .sr-resource summary{padding:8px 0}
+.sr-directory section[id],.sr-resource[id]{scroll-margin-top:110px}

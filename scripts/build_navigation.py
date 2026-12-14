@@ -461,6 +461,8 @@ def main():
             elif r=='tibial-shaft':groups=[('tibia','Великогомілкова кістка','Tibia'),('fibula','Малогомілкова кістка','Fibula')]
             assert set(c['group'] for c in cards[r]) <= {g[0] for g in groups}, (r,[c['group'] for c in cards[r]])
             body+='<nav class="sr-local-nav sr-module-tabs" aria-label="'+T(lang,'Розділи модуля','Module sections')+'">'+''.join(f'<a href="#{g}">{E(T(lang,u,e))}</a>' for g,u,e in groups if any(c['group']==g for c in cards[r]))+'<a href="#clinical-resources">'+T(lang,'Клінічні матеріали','Clinical resources')+'</a></nav>'
+            resource_links=[(seg,u,e) for seg,u,e in [('further-reading','Анатомія та діагностика','Anatomy and assessment'),('approach','Хірургічні доступи','Surgical approaches'),('preparation','Підготовка пацієнта','Patient preparation')] if any(len(x[4])>=3 and x[4][1]==seg for x in regional[r])]
+            body+='<nav class="sr-resource-shortcuts" aria-label="'+T(lang,'Клінічні матеріали','Clinical resources')+'">'+''.join(a(page,page+'#resource-'+seg,T(lang,u,e),'sr-button') for seg,u,e in resource_links)+a(page,f'navigation/{lang}/topics.html#essential',T(lang,'Основні принципи','Essential concepts'),'sr-button')+a(page,f'navigation/{lang}/topics.html#techniques',T(lang,'Базові техніки','Basic techniques'),'sr-button')+'</nav>'
             for key,u,e in groups:
                 cs=[c for c in cards[r] if c['group']==key]
                 if not cs:continue
@@ -472,12 +474,20 @@ def main():
             body+='<section class="sr-section" id="clinical-resources"><h2>'+T(lang,'Клінічні матеріали','Clinical resources')+'</h2><div class="sr-resource-grid">'
             for seg,u,e in [('further-reading','Анатомія, діагностика та додаткові матеріали','Anatomy, assessment and further reading'),('approach','Хірургічні доступи','Approaches'),('preparation','Підготовка та укладання','Patient preparation')]:
                 rr=[x for x in regional[r] if len(x[4])>=3 and x[4][1]==seg];
-                if rr:body+='<details class="sr-resource"><summary>'+T(lang,u,e)+'</summary><ul>'+''.join('<li>'+a(page,x[0 if lang=='uk' else 1],x[2 if lang=='uk' else 3])+'</li>' for x in rr)+'</ul></details>'
+                if rr:body+='<details class="sr-resource" id="resource-'+seg+'"><summary>'+T(lang,u,e)+'</summary><ul>'+''.join('<li>'+a(page,x[0 if lang=='uk' else 1],x[2 if lang=='uk' else 3])+'</li>' for x in rr)+'</ul></details>'
             body+='</div>'+a(page,'pages/pediatric-trauma/'+r+('.uk.html' if lang=='uk' else '.html'),T(lang,'Про розділ','About this section'),'sr-button sr-region-about')+'</section>'
             write(out,page,shell(page,lang,name(r,lang),body,other))
         page=f'navigation/{lang}/topics.html';body=back_link(page,lang,home(lang))+crumb(page,lang,[(None,T(lang,'Загальні принципи','Principles'))])+heading(T(lang,'Загальні принципи','Principles'),T(lang,'Клінічні матеріали та базові техніки','Clinical resources and basic techniques'))
-        for seg,u,e in [('further-reading','Основи дитячої травматології','Essentials of pediatric trauma'),('basic-technique','Базові хірургічні техніки','Basic surgical techniques')]:
-            rr=[x for x in topics if x[4] and x[4][0]==seg];body+='<section class="sr-section"><h2>'+T(lang,u,e)+'</h2><div class="sr-topic-grid">'+''.join(a(page,x[0 if lang=='uk' else 1],x[2 if lang=='uk' else 3],'sr-topic') for x in rr)+'</div></section>'
+        body+='<div class="sr-directory"><nav class="sr-resource-shortcuts" aria-label="'+T(lang,'Розділи довідника','Resource sections')+'">'+''.join(a(page,page+'#'+key,T(lang,u,e),'sr-button') for key,u,e in [('essential','Основні принципи','Essential concepts'),('techniques','Базові техніки','Basic techniques'),('all-approaches','Хірургічні доступи','All approaches'),('all-preparations','Підготовка пацієнта','All preparations'),('all-reading','Анатомія та діагностика','Further reading')])+'</nav>'
+        for seg,key,u,e in [('further-reading','essential','Основи дитячої травматології','Essentials of pediatric trauma'),('basic-technique','techniques','Базові хірургічні техніки','Basic surgical techniques')]:
+            rr=[x for x in topics if x[4] and x[4][0]==seg];body+='<section class="sr-section" id="'+key+'"><h2>'+T(lang,u,e)+'</h2><div class="sr-topic-grid">'+''.join(a(page,x[0 if lang=='uk' else 1],x[2 if lang=='uk' else 3],'sr-topic') for x in rr)+'</div></section>'
+        for seg,key,u,e in [('approach','all-approaches','Хірургічні доступи','All surgical approaches'),('preparation','all-preparations','Підготовка та укладання пацієнта','All patient preparations'),('further-reading','all-reading','Анатомія, діагностика та додаткові матеріали','Regional assessment and further reading')]:
+            body+='<section class="sr-section" id="'+key+'"><h2>'+T(lang,u,e)+'</h2><div class="sr-resource-grid">'
+            for r,_,_ in REGIONS:
+                rr=[x for x in regional[r] if len(x[4])>=3 and x[4][1]==seg]
+                if rr:body+='<details class="sr-resource"><summary>'+E(name(r,lang))+'</summary><ul>'+''.join('<li>'+a(page,x[0 if lang=='uk' else 1],x[2 if lang=='uk' else 3])+'</li>' for x in rr)+'</ul></details>'
+            body+='</div></section>'
+        body+='</div>'
         write(out,page,shell(page,lang,T(lang,'Загальні принципи','Principles'),body,f'navigation/{"en" if lang=="uk" else "uk"}/topics.html'))
     # Landing and old start links remain valid; language route is explicit.
     write(out,'index.html',home_html('index.html','uk'));write(out,'start.html',home_html('start.html','uk'))

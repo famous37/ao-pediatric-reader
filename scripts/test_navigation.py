@@ -131,7 +131,12 @@ def audit_r13(source,base,browser):
     fingers('touchEnd',0)
     touch.wait_for_function('e=>Number(e.dataset.zoom)>1.5',arg=tc.element_handle())
     touch.set_viewport_size({'width':320,'height':640})
-    assert touch.locator('.sr-gallery-toolbar button:visible').evaluate_all('els=>els.every(e=>{const r=e.getBoundingClientRect();return r.left>=-1&&r.right<=innerWidth+1&&r.height>=44})')
+    for width,height in [(320,640),(360,780),(430,932),(640,320),(768,1024)]:
+        touch.set_viewport_size({'width':width,'height':height})
+        touch.evaluate('()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))')
+        controls=touch.locator('.sr-gallery-toolbar button:visible').evaluate_all('els=>els.map(e=>{const r=e.getBoundingClientRect();return {label:e.getAttribute("aria-label"),left:r.left,right:r.right,height:r.height,width:r.width,viewport:innerWidth}})')
+        assert controls and all(c['left']>=-1 and c['right']<=c['viewport']+1 and c['height']>=44 and c['width']>=44 for c in controls),(width,height,controls)
+    touch.set_viewport_size({'width':320,'height':640})
     touch.locator('.sr-gallery button[aria-label="Закрити"]').tap()
     assert not touch.locator('.sr-gallery').is_visible()
     touch.close()
