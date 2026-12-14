@@ -740,3 +740,10 @@ html.sr-gallery-open,html.sr-gallery-open body{overflow:hidden!important;overscr
 :root[data-ao-theme] body .search-result small{color:var(--sr-muted);font-weight:600;overflow-wrap:anywhere}
 :root[data-ao-theme] body :is(.sr-module-tabs a,.sr-article-tabs a){transition-property:border-color,box-shadow!important}
 @media(max-width:520px){:root[data-ao-theme] body .sr-card-image{height:clamp(190px,54vw,260px)}}
+
+/* R30: allow for mobile visual viewport fractional scaling while keeping
+   every physical touch target above the 44 CSS pixel contract. */
+:root[data-ao-theme] body .sr-gallery-toolbar button:not([hidden]){flex-basis:46px;width:46px;height:46px;min-width:46px;min-height:46px;max-width:46px;max-height:46px}
+@media(max-width:760px){
+ :root[data-ao-theme] body .sr-gallery-toolbar{grid-template-columns:minmax(0,1fr) 46px}
+}
