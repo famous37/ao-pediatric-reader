@@ -3,6 +3,7 @@
 import sys, os, re, html, json, shutil, hashlib, posixpath
 from pathlib import Path
 from urllib.parse import urlsplit, unquote
+from urllib.request import Request, urlopen
 from collections import defaultdict
 from bs4 import BeautifulSoup
 
@@ -37,10 +38,10 @@ def top(page,lang,other):
 def crumb(page,lang,items):
     return '<nav class="sr-crumb" aria-label="'+T(lang,'Шлях навігації','Breadcrumb')+'">'+a(page,home(lang),T(lang,'Головна','Home'))+''.join('<span aria-hidden="true">›</span>'+ (a(page,p,l) if p else '<span aria-current="page">'+E(l)+'</span>') for p,l in items)+'</nav>'
 def steps(page,lang,r=None,card=None,stage=1):
-    vals=[(home(lang),T(lang,'Анатомія','Anatomy')),(region_page(r,lang) if r else None,T(lang,'Діагноз','Diagnosis')),(card['links'][lang][1] if card else None,T(lang,'Показання','Indications')),(card['links'][lang][1]+'#ao-treatment-options' if card else None,T(lang,'Лікування','Treatment'))]
+    vals=[(home(lang),T(lang,'Скелет','Skeleton')),(region_page(r,lang) if r else None,T(lang,'Діагноз','Diagnosis')),(card['links'][lang][1] if card else None,T(lang,'Показання','Indications')),(card['links'][lang][1]+'#ao-treatment-options' if card else None,T(lang,'Лікування','Treatment'))]
     out=[]
     for i,(p,l) in enumerate(vals,1):
-        cl='sr-step'+(' sr-active' if i==stage else '')
+        cl='sr-step'+(' sr-active' if i==stage else ' sr-completed' if i<stage else '')
         # Anchor exists on every mapped indication page; use a plain label when unavailable.
         if p:
             path,sep,frag=p.partition('#'); href=rel(page,path)+(sep+frag if sep else '')
@@ -82,11 +83,59 @@ def schematic(page,lang):
         spots.append(f'<a href="{E(rel(page,region_page(r,lang)))}" aria-label="{E(name(r,lang))}" class="sr-hotspot"><title>{E(name(r,lang))}</title><path class="sr-leader" d="M{x} {y} L{cx} {cy}"/><circle class="sr-target" cx="{x}" cy="{y}" r="4"/><circle class="sr-hit" cx="{cx}" cy="{cy}" r="21"/><circle class="sr-marker" cx="{cx}" cy="{cy}" r="17"/><text x="{cx}" y="{cy+5}">{i}</text></a>')
     return '<svg class="sr-skeleton" viewBox="0 0 400 630" xmlns="http://www.w3.org/2000/svg" aria-label="'+T(lang,'Скелет: вибір анатомічної ділянки','Skeleton: anatomical region selector')+'" role="group"><defs><linearGradient id="sr-bone" x1="0" x2="1" y1="0" y2="0"><stop stop-color="#d4dee2"/><stop offset=".48" stop-color="#fffdf5"/><stop offset="1" stop-color="#c4d0d6"/></linearGradient></defs>'+bones+''.join(spots)+'</svg>'
 
+AO_SKELETON='https://assets.aofoundation.org/transform/AOSurgeryReference/3f386327-d0e4-4032-a8a5-9a928277a8bf/00_Pediatric_curriculum'
+AO_COURSE=SRC+'/curriculum/managing-pediatric-fractures'
+SKELETON_LOCAL=None
+# Positions are the centers of the six markers in AO's original 1000 x 742 image.
+ZONES=[
+    ('shoulder','Плече','Shoulder',415,175,('proximal-humerus','humeral-shaft')),
+    ('elbow','Лікоть','Elbow',397,270,('distal-humerus','proximal-forearm')),
+    ('wrist','Передпліччя та зап’ясток','Forearm and wrist',356,401,('forearm-shaft','distal-forearm')),
+    ('hip','Кульша та стегно','Hip and thigh',565,370,('proximal-femur','femoral-shaft')),
+    ('knee','Коліно','Knee',611,522,('distal-femur','proximal-tibia')),
+    ('ankle','Гомілка та гомілковостопний суглоб','Leg and ankle',618,682,('tibial-shaft','distal-tibia-fibula')),
+]
+def cache_skeleton(out):
+    global SKELETON_LOCAL
+    # Copy the original artwork unchanged; if the source is unavailable, the browser
+    # may still load it directly, and the twelve direct region links always remain.
+    try:
+        req=Request(AO_SKELETON,headers={'User-Agent':'AO-Pediatric-reader/1.0 (navigation artwork; attributed)'})
+        with urlopen(req,timeout=15) as response:
+            data=response.read(5_000_001)
+        assert 1000<len(data)<=5_000_000
+        ext='jpg' if data.startswith(b'\xff\xd8\xff') else 'png' if data.startswith(b'\x89PNG\r\n\x1a\n') else 'webp' if data[:4]==b'RIFF' and data[8:12]==b'WEBP' else None
+        assert ext,'unexpected source media'
+        SKELETON_LOCAL='navigation/ao-pediatric-skeleton.'+ext
+        (out/SKELETON_LOCAL).write_bytes(data)
+        print('AO pediatric anatomy source cached:',len(data),hashlib.sha256(data).hexdigest())
+    except Exception as exc:
+        print('AO pediatric anatomy source not cached; use original URL and navigation fallback:',type(exc).__name__)
+def anatomical_map(page,lang):
+    src=rel(page,SKELETON_LOCAL) if SKELETON_LOCAL else AO_SKELETON
+    alttext=T(lang,'Дитячий скелет, фронтальна проєкція. Шість груп анатомічних ділянок.','Pediatric skeleton, anterior view. Six anatomical region groups.')
+    # Only the presentation viewport is cropped; the original file is not edited.
+    # Keep the original AO mark visible in the separate source-credit thumbnail.
+    parts=['<figure class="sr-atlas"><div class="sr-ao-map"><img class="sr-atlas-art" src="'+E(src)+'" alt="'+E(alttext)+'" width="1000" height="742" onerror="this.closest(\'.sr-ao-map\').classList.add(\'sr-art-error\')">']
+    for key,u,e,x,y,rs in ZONES:
+        label=T(lang,u,e)
+        parts.append(f'<a class="sr-zone" href="#zone-{key}" data-zone="{key}" aria-controls="zone-{key}" aria-label="{E(label)}" style="--x:{(x-300)/400*100:.3f}%;--y:{y/742*100:.3f}%"><span class="sr-only">{E(label)}</span></a>')
+    parts.append('<div class="sr-map-fallback">'+schematic(page,lang)+'</div></div>')
+    parts.append('<figcaption><a class="sr-atlas-credit" href="'+AO_COURSE+'"><span class="sr-ao-mark" aria-hidden="true"><img src="'+E(src)+'" alt=""></span><span>'+T(lang,'Ілюстрація: AO Surgery Reference','Illustration: AO Surgery Reference')+'</span></a></figcaption></figure>')
+    return ''.join(parts)
+def region_groups(page,lang):
+    parts=['<div class="sr-zone-list" aria-label="'+T(lang,'Анатомічні ділянки','Anatomical regions')+'">']
+    for key,u,e,x,y,rs in ZONES:
+        parts.append('<section class="sr-zone-group" id="zone-'+key+'"><h2>'+E(T(lang,u,e))+'</h2>')
+        for r in rs:
+            parts.append('<a class="sr-region" href="'+E(rel(page,region_page(r,lang)))+'"><span>'+E(name(r,lang))+'</span><span aria-hidden="true">›</span></a>')
+        parts.append('</section>')
+    return ''.join(parts)+'</div>'
 def home_html(page,lang):
     def group(rows,offset,label):
         return '<div class="sr-limb"><h2>'+E(label)+'</h2>'+''.join('<a class="sr-region" href="'+E(rel(page,region_page(r,lang)))+'"><b>'+str(i)+'</b><span>'+E(name(r,lang))+'</span><span aria-hidden="true">›</span></a>' for i,(r,_,_) in enumerate(rows,offset))+'</div>'
     search='<form class="sr-search" action="'+rel(page,search_page(lang))+'" method="get"><label class="sr-only" for="sr-q">'+T(lang,'Пошук','Search')+'</label><input id="sr-q" type="search" name="q" placeholder="'+T(lang,'Перелом, код AO/OTA, методика…','Fracture, AO/OTA code, technique…')+'" required maxlength="300"><input type="hidden" name="lang" value="'+lang+'"><button>'+T(lang,'Знайти','Search')+'</button></form>'
-    body=crumb(page,lang,[(None,T(lang,'Дитяча травматологія','Pediatric trauma'))])+steps(page,lang)+heading(T(lang,'Дитяча травматологія','Pediatric trauma'),T(lang,'Оберіть анатомічну ділянку','Select an anatomical region'))+search+'<div class="sr-anatomy">'+group(REGIONS[:6],1,T(lang,'Верхня кінцівка','Upper limb'))+'<div class="sr-figure">'+schematic(page,lang)+'<p class="sr-figure-note">'+T(lang,'Оберіть номер на скелеті або назву ділянки.','Select a number on the skeleton or a region name.')+'</p></div>'+group(REGIONS[6:],7,T(lang,'Нижня кінцівка','Lower limb'))+'</div><div class="sr-secondary">'+a(page,f'navigation/{lang}/topics.html',T(lang,'Загальні принципи та базові методики','Principles and basic techniques'),'sr-button')+a(page,'ua/glossary.html',T(lang,'Термінологія','Terminology'),'sr-button')+a(page,'ua/bibliography-v81.html',T(lang,'Література','References'),'sr-button')+'</div>'
+    body=search+steps(page,lang)+heading(T(lang,'Дитяча травматологія','Pediatric trauma'),T(lang,'Оберіть анатомічну ділянку','Select an anatomical region'))+'<div class="sr-atlas-layout">'+anatomical_map(page,lang)+'<div class="sr-region-panel"><h2 class="sr-panel-title">'+T(lang,'Анатомічні ділянки','Anatomical regions')+'</h2>'+region_groups(page,lang)+'</div></div><div class="sr-secondary">'+a(page,f'navigation/{lang}/topics.html',T(lang,'Загальні принципи та базові методики','Principles and basic techniques'),'sr-button')+a(page,'ua/glossary.html',T(lang,'Термінологія','Terminology'),'sr-button')+a(page,'ua/bibliography-v81.html',T(lang,'Література','References'),'sr-button')+'</div>'
     return shell(page,lang,T(lang,'Дитяча травматологія','Pediatric trauma'),body,home('en' if lang=='uk' else 'uk'))
 
 def main():
@@ -94,6 +143,7 @@ def main():
     shutil.copytree(source,out)
     write(out,'navigation/reader.css',css.read_text(encoding='utf-8'))
     write(out,'navigation/theme.js',(css.parent/'theme.js').read_text(encoding='utf-8'))
+    cache_skeleton(out)
     # Source paired index: authoritative titles and exact path pairs.
     raw=(source/'ua/fulltext-data.js').read_text(encoding='utf-8');rows=json.loads(raw.split('=',1)[1].strip().removesuffix(';'));assert len(rows)==963
     meta={}; original={}; stagepaths={}; regional=defaultdict(list); topics=[]
@@ -294,7 +344,7 @@ def main():
     assert sum(len(soup(out/region_page(r,'en')).select('.sr-card')) for r,_,_ in REGIONS)==121
     images=[p for p in source.rglob('*') if p.is_file() and p.suffix in {'.png','.svg'}];assert len(images)==5097
     assert all(sha(p)==sha(out/p.relative_to(source)) for p in images)
-    report={'paired_articles':n,'regions':len(REGIONS),'fracture_cards':count,'navigation_links_checked':checks,'unchanged_images':len(images),'clinical_main_preserved':True,'source_files':sum(p.is_file() for p in source.rglob('*')),'output_files':sum(p.is_file() for p in out.rglob('*')),'output_bytes':sum(p.stat().st_size for p in out.rglob('*') if p.is_file())}
+    report={'paired_articles':n,'regions':len(REGIONS),'fracture_cards':count,'navigation_links_checked':checks,'unchanged_images':len(images),'clinical_main_preserved':True,'pediatric_artwork_cached':bool(SKELETON_LOCAL),'source_files':sum(p.is_file() for p in source.rglob('*')),'output_files':sum(p.is_file() for p in out.rglob('*')),'output_bytes':sum(p.stat().st_size for p in out.rglob('*') if p.is_file())}
     assert report['output_bytes']<1_000_000_000
     print(json.dumps(report,ensure_ascii=False))
 if __name__=='__main__':main()

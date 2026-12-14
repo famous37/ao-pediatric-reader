@@ -20,8 +20,14 @@ def run():
                 page=browser.new_page(viewport={'width':1280,'height':900})
                 page.goto(base+'ua/',wait_until='load')
                 assert page.locator('.sr-region').count()==12
+                assert page.locator('.sr-zone').count()==6
+                assert page.locator('.sr-zone-group').count()==6
                 assert page.locator('.sr-skeleton a').count()==12
-                assert page.locator('.sr-bones path').count()>40
+                if list((source/'navigation').glob('ao-pediatric-skeleton.*')):
+                    assert page.locator('.sr-atlas-art').evaluate('(img) => img.complete && img.naturalWidth > 0')
+                    page.locator('.sr-zone[data-zone=elbow]').click()
+                    assert page.locator('#zone-elbow').evaluate('(el) => el === document.activeElement')
+                assert page.locator('#zone-elbow .sr-region').count()==2
                 page.locator('.sr-theme button[data-theme=dark]').click()
                 assert page.locator('html').get_attribute('data-ao-theme')=='dark'
                 page.reload(wait_until='load')
@@ -63,6 +69,7 @@ def run():
                 mobile=browser.new_page(viewport={'width':390,'height':844},is_mobile=True,has_touch=True)
                 mobile.goto(base+'ua/',wait_until='load')
                 assert mobile.locator('.sr-region').count()==12
+                assert mobile.locator('.sr-zone-group').count()==6
                 mobile.locator('.sr-theme button[data-theme=dark]').click()
                 assert mobile.locator('html').get_attribute('data-ao-theme')=='dark'
                 assert mobile.evaluate('document.documentElement.scrollWidth <= innerWidth + 2')

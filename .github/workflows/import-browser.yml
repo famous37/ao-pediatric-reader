@@ -6,6 +6,7 @@ on:
       - 'site/**'
       - 'scripts/build_navigation.py'
       - 'scripts/reader.css'
+      - 'scripts/theme.js'
       - 'scripts/test_navigation.py'
       - '.github/workflows/import-browser.yml'
   workflow_dispatch:
