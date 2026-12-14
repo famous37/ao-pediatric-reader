@@ -22,7 +22,7 @@ def soup(p):return BeautifulSoup(p.read_text(encoding='utf-8'),'html.parser')
 UI_CSS=''
 UI_VERSION='dev'
 # Previously published asset URLs remain valid for cached HTML in embedded readers.
-COMPAT_VERSIONS=('79eb0bd1df9a','f48288c9ff56','9a27ca9aaf0d','ca58449e53c3','5ff9ba3c7f5d','7d221ecb945c','a57556b702f4','2ce5286af728','590313708837','b8db0fac7ef1','f6ec61abde3a')
+COMPAT_VERSIONS=('79eb0bd1df9a','f48288c9ff56','9a27ca9aaf0d','ca58449e53c3','5ff9ba3c7f5d','7d221ecb945c','a57556b702f4','2ce5286af728','590313708837','b8db0fac7ef1','f6ec61abde3a','746fc4a74c5d')
 def rel(page,target):return posixpath.relpath(target,posixpath.dirname(page) or '.')
 def asset(page,filename):
     stem,ext=filename.rsplit('.',1)
@@ -115,6 +115,13 @@ SKELETON_LOCAL=None
 USER_ART=False
 USER_ART_PATH='navigation/pediatric-navigation-alpha.webp'
 USER_ART_MODEL='legacy'
+USER_MODELS={}
+# Owner-supplied navigation illustrations, independent joint coordinates (1024 × 1536).
+R23_MODELS={
+ 'boy':{'file':'ao-pediatric-boy-r23.webp','sha':'65095ec11d2f7a84e711cd1ecbba64f82e4219b2c651bea8fb98cf87a5c1810a','joints':{'shoulder':(650,365),'elbow':(700,578),'wrist':(738,766),'hip':(592,750),'knee':(584,1057),'ankle':(601,1400)}},
+ 'girl':{'file':'ao-pediatric-girl-r23.webp','sha':'335a663eb76dcc236e9464e0cc9ef3eab529348ddf9ef69b031efe99534c5b10','joints':{'shoulder':(650,369),'elbow':(695,594),'wrist':(742,779),'hip':(598,755),'knee':(583,1080),'ankle':(597,1410)}}
+}
+R23_BUTTONS={'shoulder':(1054,330),'elbow':(1054,550),'wrist':(1054,780),'hip':(174,750),'knee':(1054,1065),'ankle':(1054,1390)}
 # Original 1024 x 1536 image supplied by the reader owner. Bone anchor, button center.
 USER_POINTS={'shoulder':(630,359,788,350),'elbow':(663,555,788,548),'wrist':(701,736,788,760),'hip':(595,725,224,725),'knee':(565,1028,788,1028),'ankle':(578,1347,788,1347)}
 # Positions are the centers of the six markers in AO's original 1000 x 742 image.
@@ -127,8 +134,26 @@ ZONES=[
     ('ankle','Гомілка та гомілковостопний суглоб','Leg and ankle',618,682,('tibial-shaft','distal-tibia-fibula')),
 ]
 def cache_skeleton(out):
-    global SKELETON_LOCAL,USER_ART,USER_ART_PATH,USER_ART_MODEL,USER_POINTS
+    global SKELETON_LOCAL,USER_ART,USER_ART_PATH,USER_ART_MODEL,USER_POINTS,USER_MODELS
     assets=Path(__file__).parent/'assets'
+    # Never publish a partial two-model installation.
+    supplied_r23=[(assets/m['file']).is_file() for m in R23_MODELS.values()]
+    if any(supplied_r23):
+        assert all(supplied_r23),'Both R23 navigation models are required'
+        for model,m in R23_MODELS.items():
+            data=(assets/m['file']).read_bytes()
+            assert data[:4]==b'RIFF' and data[8:12]==b'WEBP' and hashlib.sha256(data).hexdigest()==m['sha'],model
+            target='navigation/'+m['file']
+            (out/target).write_bytes(data)
+            USER_MODELS[model]={'path':target,'joints':{k:(x+102,y) for k,(x,y) in m['joints'].items()}}
+        USER_ART=True;USER_ART_MODEL='r23';USER_ART_PATH=USER_MODELS['boy']['path'];SKELETON_LOCAL=USER_ART_PATH
+        # Cached R15 pages still reference the previous artwork/coordinates.
+        legacy=assets/'pediatric-navigation-r15.webp'
+        legacy_data=legacy.read_bytes() if legacy.is_file() else (assets/R23_MODELS['boy']['file']).read_bytes()
+        for filename in ['pediatric-navigation-r15.webp','pediatric-navigation-alpha.webp','pediatric-navigation.webp']:
+            (out/'navigation'/filename).write_bytes(legacy_data)
+        print('R23: two verified transparent navigation models')
+        return
     new_model=assets/'pediatric-navigation-r15.webp'
     supplied=new_model if new_model.is_file() else assets/'pediatric-navigation.webp'
     if supplied==new_model:
@@ -160,6 +185,7 @@ def cache_skeleton(out):
     except Exception as exc:
         print('AO pediatric anatomy source not cached; use original URL and navigation fallback:',type(exc).__name__)
 def owner_anatomical_map(page,lang):
+    if USER_MODELS:return dual_anatomical_map(page,lang)
     src=rel(page,USER_ART_PATH)
     parts=['<figure class="sr-atlas sr-owner-atlas" data-sr-model="'+USER_ART_MODEL+'"><div class="sr-map-intro"><span class="sr-map-tag">'+T(lang,'Анатомічна карта','Anatomical map')+'</span></div><div class="sr-owner-map" style="position:relative;overflow:hidden;aspect-ratio:2/3"><img class="sr-owner-art" src="'+E(src)+'" width="1024" height="1536" style="position:absolute;inset:0;width:100%;height:100%;max-width:100%;object-fit:contain" alt="'+T(lang,'Дитина з візуалізацією кісток лівої половини тіла','Child with bones visualized on the left side of the body')+'"><svg class="sr-owner-lines" viewBox="0 0 1024 1536" aria-hidden="true" style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none">']
     for key,u,e,x,y,rs in ZONES:
@@ -171,6 +197,25 @@ def owner_anatomical_map(page,lang):
         bx,by,mx,my=USER_POINTS[key];mx=174 if key=='hip' else 850;label=T(lang,*short[key])
         parts.append(f'<a class="sr-zone sr-owner-zone" href="#zone-{key}" data-zone="{key}" aria-controls="sr-zone-picker" aria-expanded="false" aria-label="{E(T(lang,u,e))}" style="--x:{mx/1024*100:.4f}%;--y:{my/1536*100:.4f}%"><span class="sr-zone-plus" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></span><span class="sr-zone-label">{E(label)}</span></a>')
     parts.append('</div><div class="sr-quick-panel" id="sr-zone-picker" hidden role="region" aria-labelledby="sr-zone-heading"><div class="sr-quick-head"><h2 id="sr-zone-heading" tabindex="-1"></h2><button type="button" class="sr-quick-close" aria-label="'+T(lang,'Закрити вибір','Close selection')+'">×</button></div><div class="sr-quick-links"></div></div><figcaption class="sr-owner-caption">'+T(lang,'Натисніть на потрібну ділянку.','Tap an anatomical region.')+'</figcaption></figure>')
+    return ''.join(parts)
+def dual_anatomical_map(page,lang):
+    # Widen the coordinate space instead of shrinking or obscuring the original figure.
+    labels={'boy':T(lang,'Хлопчик','Boy'),'girl':T(lang,'Дівчинка','Girl')}
+    config={model:{'src':rel(page,m['path']),'joints':m['joints'],'alt':T(lang,('Хлопчик' if model=='boy' else 'Дівчинка')+' — анатомічна модель',('Boy' if model=='boy' else 'Girl')+' — anatomical model')} for model,m in USER_MODELS.items()}
+    controls='<div class="sr-model-switch" role="group" aria-label="'+T(lang,'Анатомічна модель','Anatomical model')+'">'
+    for model,symbol in [('boy','♂'),('girl','♀')]:
+        controls+=f'<button type="button" data-model="{model}" aria-label="{E(labels[model])}" title="{E(labels[model])}" aria-pressed="{"true" if model=="boy" else "false"}"><span aria-hidden="true">{symbol}</span></button>'
+    controls+='</div>'
+    parts=['<figure class="sr-atlas sr-owner-atlas sr-dual-atlas" data-sr-model="r23" data-selected-model="boy" data-models="'+E(json.dumps(config,ensure_ascii=False,separators=(',',':')))+'"><div class="sr-map-intro"><span class="sr-map-tag">'+T(lang,'Анатомічна карта','Anatomical map')+'</span>'+controls+'</div><div class="sr-owner-map" style="position:relative;overflow:hidden;aspect-ratio:1228/1536"><img class="sr-owner-art" src="'+E(config['boy']['src'])+'" width="1024" height="1536" style="position:absolute;inset:0 auto 0 8.3062%;width:83.3876%;height:100%;object-fit:contain" alt="'+E(config['boy']['alt'])+'"><svg class="sr-owner-lines" viewBox="0 0 1228 1536" aria-hidden="true" style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none">']
+    for key,u,e,x,y,rs in ZONES:
+        bx,by=USER_MODELS['boy']['joints'][key];mx,my=R23_BUTTONS[key]
+        parts.append(f'<g data-leader="{key}" data-end-x="{mx}" data-end-y="{my}"><path d="M{bx} {by} L{mx} {my}"/><circle cx="{bx}" cy="{by}" r="8"/></g>')
+    parts.append('</svg>')
+    short={'shoulder':('Плече','Shoulder'),'elbow':('Лікоть','Elbow'),'wrist':('Зап’ясток','Wrist'),'hip':('Кульша','Hip'),'knee':('Коліно','Knee'),'ankle':('Гомілка','Ankle')}
+    for key,u,e,x,y,rs in ZONES:
+        mx,my=R23_BUTTONS[key]
+        parts.append(f'<a class="sr-zone sr-owner-zone" href="#zone-{key}" data-zone="{key}" aria-controls="sr-zone-picker" aria-expanded="false" aria-label="{E(T(lang,u,e))}" style="--x:{mx/1228*100:.4f}%;--y:{my/1536*100:.4f}%"><span class="sr-zone-plus" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></span><span class="sr-zone-label">{E(T(lang,*short[key]))}</span></a>')
+    parts.append('</div><div class="sr-model-status sr-only" role="status"></div><div class="sr-quick-panel" id="sr-zone-picker" hidden role="region" aria-labelledby="sr-zone-heading"><div class="sr-quick-head"><h2 id="sr-zone-heading" tabindex="-1"></h2><button type="button" class="sr-quick-close" aria-label="'+T(lang,'Закрити вибір','Close selection')+'">×</button></div><div class="sr-quick-links"></div></div><figcaption class="sr-owner-caption">'+T(lang,'Натисніть на потрібну ділянку.','Tap an anatomical region.')+'</figcaption></figure>')
     return ''.join(parts)
 def anatomical_map(page,lang):
     if USER_ART:return owner_anatomical_map(page,lang)
@@ -598,7 +643,7 @@ def main():
     assert sum(len(soup(out/region_page(r,'en')).select('.sr-card')) for r,_,_ in REGIONS)==121
     images=[p for p in source.rglob('*') if p.is_file() and p.suffix in {'.png','.svg'}];assert len(images)==5097
     assert all(sha(p)==sha(out/p.relative_to(source)) for p in images)
-    report={'preview_audit':preview_report,'paired_articles':n,'regions':len(REGIONS),'fracture_cards':count,'navigation_links_checked':checks,'unchanged_images':len(images),'clinical_main_preserved':True,'presentation_inventory':dict(presentation_inventory),'pediatric_artwork_cached':bool(SKELETON_LOCAL),'owner_artwork':USER_ART,'ui_version':UI_VERSION,'source_files':sum(p.is_file() for p in source.rglob('*')),'output_files':sum(p.is_file() for p in out.rglob('*')),'output_bytes':sum(p.stat().st_size for p in out.rglob('*') if p.is_file())}
+    report={'preview_audit':preview_report,'paired_articles':n,'regions':len(REGIONS),'fracture_cards':count,'navigation_links_checked':checks,'unchanged_images':len(images),'clinical_main_preserved':True,'presentation_inventory':dict(presentation_inventory),'pediatric_artwork_cached':bool(SKELETON_LOCAL),'owner_artwork':USER_ART,'navigation_models':sorted(USER_MODELS),'ui_version':UI_VERSION,'source_files':sum(p.is_file() for p in source.rglob('*')),'output_files':sum(p.is_file() for p in out.rglob('*')),'output_bytes':sum(p.stat().st_size for p in out.rglob('*') if p.is_file())}
     assert report['output_bytes']<1_000_000_000
     print(json.dumps(report,ensure_ascii=False))
 if __name__=='__main__':main()

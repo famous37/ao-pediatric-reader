@@ -74,6 +74,23 @@ def audit_r13(source,base,browser):
             for mode in ['dark','light']:
                 audit.locator('.sr-theme button[data-theme='+mode+']').click()
                 assert audit.locator('html').get_attribute('data-ao-theme')==mode,(lang,width,mode)
+            if audit.locator('.sr-dual-atlas').count():
+                for model in ['girl','boy']:
+                    switch=audit.locator('.sr-model-switch button[data-model='+model+']')
+                    switch.click()
+                    audit.wait_for_function('m=>document.querySelector(".sr-dual-atlas").dataset.selectedModel===m',arg=model)
+                    assert switch.get_attribute('aria-pressed')=='true',(lang,width,model)
+                    assert audit.locator('.sr-owner-art').evaluate('e=>e.src.includes("pediatric-"+e.closest(".sr-dual-atlas").dataset.selectedModel+"-r23.webp")&&e.complete&&e.naturalWidth===1024'),(lang,width,model)
+                    assert audit.locator('.sr-owner-map').evaluate('''e=>{const r=e.getBoundingClientRect(),bs=[...e.querySelectorAll(".sr-owner-zone")].map(n=>n.getBoundingClientRect());return bs.every(b=>b.left>=r.left-1&&b.right<=r.right+1&&b.height>=44)&&bs.every((b,i)=>bs.slice(i+1).every(q=>b.right<=q.left||q.right<=b.left||b.bottom<=q.top||q.bottom<=b.top))}'''),(lang,width,model)
+                    for mode in ['dark','light']:
+                        audit.locator('.sr-theme button[data-theme='+mode+']').click()
+                        assert audit.locator('.sr-dual-atlas').get_attribute('data-selected-model')==model
+                audit.locator('.sr-model-switch button[data-model=girl]').click()
+                audit.wait_for_function('()=>document.querySelector(".sr-dual-atlas").dataset.selectedModel==="girl"')
+                audit.reload(wait_until='load')
+                audit.wait_for_function('()=>document.querySelector(".sr-dual-atlas").dataset.selectedModel==="girl"')
+                audit.locator('.sr-model-switch button[data-model=boy]').click()
+                audit.wait_for_function('()=>document.querySelector(".sr-dual-atlas").dataset.selectedModel==="boy"')
             if audit.locator('.sr-owner-map').count():
                 assert audit.locator('.sr-owner-map').evaluate('''e=>[...e.querySelectorAll('.sr-owner-zone')].every(a=>{const p=a.getBoundingClientRect(),r=e.getBoundingClientRect(),l=a.querySelector('.sr-zone-label').getBoundingClientRect();return p.left>=r.left-1&&p.right<=r.right+1&&p.top>=r.top-1&&p.bottom<=r.bottom+1&&p.height>=43&&l.left>=p.left-1&&l.right<=p.right+1&&l.top>=p.top-1&&l.bottom<=p.bottom+1})'''),(lang,width)
                 zone=audit.locator('.sr-owner-zone[data-zone=shoulder]')
@@ -155,12 +172,12 @@ def audit_r13(source,base,browser):
         layout(audit,(path,'CSS unavailable'))
         assert audit.locator('.sr-about').evaluate('e=>getComputedStyle(e).display')=='grid'
         audit.unroute('**/navigation/reader.*.css')
-    for version in ['79eb0bd1df9a','f48288c9ff56','9a27ca9aaf0d','ca58449e53c3','5ff9ba3c7f5d','7d221ecb945c','a57556b702f4','2ce5286af728','590313708837','b8db0fac7ef1','f6ec61abde3a']:
+    for version in ['79eb0bd1df9a','f48288c9ff56','9a27ca9aaf0d','ca58449e53c3','5ff9ba3c7f5d','7d221ecb945c','a57556b702f4','2ce5286af728','590313708837','b8db0fac7ef1','f6ec61abde3a','746fc4a74c5d']:
         for stem,ext in [('reader','css'),('theme','js'),('routes','js'),('previews','json')]:
             res=audit.request.get(base+f'navigation/{stem}.{version}.{ext}')
             assert res.ok,(version,stem,res.status)
             assert res.body()==(source/f'navigation/{stem}.{ext}').read_bytes(),(version,stem)
-    print('R21: bilingual about pages survive unavailable CSS; 44 previous resource URLs verified.')
+    print('R21: bilingual about pages survive unavailable CSS; 48 previous resource URLs verified.')
     preview_file=source/'navigation/previews.json'
     assert all(p.read_bytes()==preview_file.read_bytes() for p in (source/'navigation').glob('previews.*.json'))
     upgrades=json.loads(preview_file.read_text(encoding='utf-8'))
@@ -266,7 +283,7 @@ def run():
                     assert page.locator('.sr-owner-art').evaluate('(img) => img.complete && img.naturalWidth===1024 && img.naturalHeight===1536')
                     assert page.locator('.sr-owner-lines g').count()==6
                     assert page.locator('.sr-owner-art').evaluate('(img) => {const c=document.createElement("canvas");c.width=1;c.height=1;const x=c.getContext("2d");x.drawImage(img,0,0,1,1,0,0,1,1);return x.getImageData(0,0,1,1).data[3]===0}')
-                    assert page.locator('.sr-owner-map').evaluate('(e) => {const i=e.querySelector("img"),r=e.getBoundingClientRect(),a=i.getBoundingClientRect();return Math.abs(r.width-a.width)<1 && Math.abs(r.height-a.height)<1 && Math.abs(r.height/r.width-1.5)<.02 && getComputedStyle(i).position==="absolute"}')
+                    assert page.locator('.sr-owner-map').evaluate('(e) => {const i=e.querySelector("img"),r=e.getBoundingClientRect(),a=i.getBoundingClientRect();const dual=e.closest('.sr-dual-atlas');return Math.abs(r.width*(dual?1024/1228:1)-a.width)<1 && Math.abs(r.height-a.height)<1 && Math.abs(r.height/r.width-(dual?1536/1228:1.5))<.02 && getComputedStyle(i).position==="absolute"}')
                     page.locator('.sr-zone[data-zone=hip]').click()
                     assert page.locator('#zone-hip').get_attribute('data-selected')=='true'
                     assert page.locator('.sr-quick-panel').is_visible()
@@ -450,7 +467,7 @@ def run():
                     # Simulate an embedded browser with missing/stale external CSS.
                     mobile.route('**/navigation/reader.*.css',lambda route:route.abort())
                     mobile.goto(base+'ua/',wait_until='load')
-                    assert mobile.locator('.sr-owner-art').evaluate('(img) => {const a=img.getBoundingClientRect(),r=img.parentElement.getBoundingClientRect();return a.width<=innerWidth && Math.abs(a.width-r.width)<1 && Math.abs(a.height-r.height)<1}')
+                    assert mobile.locator('.sr-owner-art').evaluate('(img) => {const a=img.getBoundingClientRect(),r=img.parentElement.getBoundingClientRect();const dual=img.closest('.sr-dual-atlas');return a.width<=innerWidth && Math.abs(a.width-r.width*(dual?1024/1228:1))<1 && Math.abs(a.height-r.height)<1}')
                     assert mobile.locator('.sr-owner-zone').first.evaluate('(a) => getComputedStyle(a).position==="absolute"')
                     mobile.unroute('**/navigation/reader.*.css')
                 if mobile.locator('.sr-owner-map').count():

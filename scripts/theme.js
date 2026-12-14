@@ -349,6 +349,35 @@ const quick=document.querySelector('.sr-quick-panel');let current=null;
 const artwork=document.querySelector('.sr-owner-art'),fallback=document.querySelector('[data-map-fallback]');
 if(artwork&&fallback){const fail=()=>{document.documentElement.classList.add('sr-art-unavailable');fallback.open=true;};artwork.addEventListener('error',fail,{once:true});if(artwork.complete&&!artwork.naturalWidth)fail();}
 
+const dual=document.querySelector('.sr-dual-atlas');
+if(dual&&artwork){
+ const modelKey='ao-pediatric-model:'+root.href,buttons=[...dual.querySelectorAll('.sr-model-switch button')],status=dual.querySelector('.sr-model-status');
+ let models={};try{models=JSON.parse(dual.dataset.models||'{}');}catch{}
+ let request=0;
+ function stored(){try{return localStorage.getItem(modelKey)||'boy';}catch{return 'boy';}}
+ function selectModel(name,persist=true){
+  const model=models[name];if(!model)return;
+  const ticket=++request;
+  const applyModel=()=>{
+   if(ticket!==request)return;
+   artwork.src=model.src;artwork.alt=model.alt;dual.dataset.selectedModel=name;
+   for(const [zone,point] of Object.entries(model.joints)){
+    const g=dual.querySelector('[data-leader="'+zone+'"]');if(!g)continue;
+    const [x,y]=point;g.querySelector('path').setAttribute('d','M'+x+' '+y+' L'+g.dataset.endX+' '+g.dataset.endY);g.querySelector('circle').setAttribute('cx',x);g.querySelector('circle').setAttribute('cy',y);
+   }
+   buttons.forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.model===name)));
+   if(persist)try{localStorage.setItem(modelKey,name);}catch{}
+   if(status)status.textContent=model.alt;
+   document.documentElement.classList.remove('sr-art-unavailable');if(fallback)fallback.open=false;
+  };
+  if(new URL(model.src,document.baseURI).href===artwork.src&&artwork.complete&&artwork.naturalWidth){applyModel();return;}
+  const preload=new Image();preload.onload=applyModel;preload.onerror=()=>{if(ticket===request&&status)status.textContent=document.documentElement.lang==='uk'?'Не вдалося завантажити модель':'Could not load model';};preload.src=model.src;
+ }
+ buttons.forEach(b=>b.addEventListener('click',()=>{reset();current=null;selectModel(b.dataset.model);}));
+ selectModel(stored(),false);
+ addEventListener('storage',e=>{if(e.key===modelKey)selectModel(stored(),false);});
+ addEventListener('pageshow',()=>{if(stored()!==dual.dataset.selectedModel)selectModel(stored(),false);});
+}
 const motion=()=>matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth';
 function reset(){document.querySelectorAll('.sr-zone').forEach(n=>{n.removeAttribute('aria-current');if(n.hasAttribute('aria-expanded'))n.setAttribute('aria-expanded','false');});document.querySelectorAll('.sr-zone-group').forEach(n=>n.removeAttribute('data-selected'));document.querySelectorAll('[data-leader]').forEach(n=>n.removeAttribute('data-active'));if(quick)quick.hidden=true;document.querySelector('.sr-owner-atlas')?.classList.remove('sr-selection-open');}
 document.querySelectorAll('.sr-zone').forEach(a=>a.addEventListener('click',e=>{
