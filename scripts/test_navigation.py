@@ -109,6 +109,25 @@ def audit_r13(source,base,browser):
         audit.keyboard.press('Enter')
         assert audit.locator('main').evaluate('e=>document.activeElement===e'),path
         assert audit.locator('.sr-language').get_attribute('hreflang')==('en' if '/uk/' in path or path.startswith('ua/') else 'uk'),path
+    # R40: persist model selection before image decode, and keep explicit theme
+    # on a cold page load even when the OS prefers dark.
+    pref=browser.new_page(viewport={'width':390,'height':844},color_scheme='dark')
+    pref.goto(base+'ua/index.html',wait_until='load')
+    pref.locator('html.sr-ui-ready').wait_for()
+    pref.locator('.sr-theme button[data-theme=light]').click()
+    pref.locator('.sr-model-switch button[data-model=girl]').click()
+    assert pref.evaluate("Object.entries(localStorage).some(([k,v])=>k.startsWith('ao-pediatric-model:')&&v==='girl')")
+    pref.goto(base+'en/index.html',wait_until='load')
+    pref.locator('html.sr-ui-ready').wait_for()
+    assert pref.locator('.sr-dual-atlas').get_attribute('data-selected-model')=='girl'
+    assert pref.locator('html').get_attribute('data-ao-theme')=='light'
+    pref.add_init_script("""window.srThemeChanges=[];new MutationObserver(()=>{const v=document.documentElement?.dataset.aoTheme;if(v)window.srThemeChanges.push(v)}).observe(document,{subtree:true,attributes:true,attributeFilter:['data-ao-theme']});""")
+    pref.goto(base+'pages/pediatric-trauma/further-reading/the-physis.uk.html',wait_until='load')
+    pref.locator('html.sr-ui-ready').wait_for()
+    assert pref.evaluate("window.srThemeChanges.every(x=>x==='light')")
+    pref.goto(base+'ua/index.html',wait_until='load')
+    assert pref.locator('.sr-dual-atlas').get_attribute('data-selected-model')=='girl'
+    pref.close()
     # R37: touch navigation uses the existing tab routes and ignores vertical gestures.
     touch_page=browser.new_page(viewport={'width':390,'height':844},has_touch=True,is_mobile=True)
     touch_page.goto(base+'navigation/uk/proximal-humerus.html',wait_until='load')
@@ -146,7 +165,11 @@ def audit_r13(source,base,browser):
         for mode in ['light','dark']:
             audit.locator('.sr-theme button[data-theme='+mode+']').click()
             assert audit.locator('main .ua-editorial:visible, main [data-sr-editorial-panel=true]:visible').count()==0,(path,mode)
-            assert audit.locator('main h2:visible, main h3:visible').filter(has_text=re.compile(r'^(Клінічні застереження|Clinical cautions)
+            assert audit.locator('main h2:visible, main h3:visible').filter(has_text=re.compile(r'^(Клінічні застереження|Clinical cautions)\Z',re.I)).count()==0,(path,mode)
+            for warning in audit.locator('main [data-clinical-warning]').all():
+                assert warning.is_visible(),(path,mode)
+    audit.locator('.sr-theme button[data-theme=light]').click()
+    print(f'R39: checked every editorial-panel page ({len(editorial_examples)}) in both themes.')
     # Verify real numbered figure provenance is hidden, not deleted from the source.
     samples=sorted(original_examples,key=lambda x: ('288' not in x[1],x[0]))[:5]
     for path,label in samples:

@@ -1,8 +1,12 @@
 (()=>{'use strict';
 const script=document.currentScript,root=new URL('../',script.src),key='ao-pediatric-l14:'+root.href,allowed=['light','dark'];
-let memoryTheme=null;const read=()=>{try{return JSON.parse(localStorage.getItem(key)||'{}')||{}}catch{return memoryTheme?{theme:memoryTheme}:{}}};
-function apply(mode){if(!allowed.includes(mode))mode='light';document.documentElement.dataset.aoTheme=mode;const dark=mode==='dark';document.documentElement.style.colorScheme=dark?'dark':'light';document.documentElement.style.backgroundColor=dark?'#111f29':'#f4f8f7';document.querySelectorAll('.sr-theme button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.theme===mode)));}
-function set(mode){if(!allowed.includes(mode))return;memoryTheme=mode;const legacy=document.querySelector('.ao-l15-theme-label select');if(legacy&&legacy.value!==mode){legacy.value=mode;legacy.dispatchEvent(new Event('change',{bubbles:true}));}else{try{localStorage.setItem(key,JSON.stringify({...read(),theme:mode}));}catch{}}apply(mode);}
+const themeKey='ao-pediatric-theme:'+root.href,modelKey='ao-pediatric-model:'+root.href;
+function preference(k){try{const v=localStorage.getItem(k);if(v)return v;}catch{}try{return sessionStorage.getItem(k);}catch{return null;}}
+function rememberPreference(k,v){try{localStorage.setItem(k,v);}catch{}try{sessionStorage.setItem(k,v);}catch{}}
+let memoryTheme=null;const read=()=>{let data={};try{data=JSON.parse(localStorage.getItem(key)||'{}')||{};}catch{}const pref=preference(themeKey)||memoryTheme||data.theme||document.documentElement.dataset.aoTheme;return {...data,theme:pref==='dark'?'dark':'light'};};
+function apply(mode){if(!allowed.includes(mode))mode='light';const h=document.documentElement;h.dataset.aoTheme=mode;h.style.colorScheme=mode;h.style.backgroundColor=mode==='dark'?'#111f29':'#f4f8f7';document.querySelector('meta[name="color-scheme"]')?.setAttribute('content',mode);document.querySelector('meta[name="theme-color"]')?.setAttribute('content',h.style.backgroundColor);document.querySelectorAll('.sr-theme button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.theme===mode)));}
+function set(mode){if(!allowed.includes(mode))return;memoryTheme=mode;rememberPreference(themeKey,mode);const legacy=document.querySelector('.ao-l15-theme-label select');if(legacy&&legacy.value!==mode){legacy.value=mode;legacy.dispatchEvent(new Event('change',{bubbles:true}));}try{localStorage.setItem(key,JSON.stringify({...read(),theme:mode}));}catch{}apply(mode);}
+apply(read().theme);
 function enhance(){
 const routes=window.AO_READER_ROUTES||{};
 const uk=document.documentElement.lang!=='en';
@@ -668,12 +672,13 @@ if(artwork&&fallback){const fail=()=>{document.documentElement.classList.add('sr
 
 const dual=document.querySelector('.sr-dual-atlas');
 if(dual&&artwork){
- const modelKey='ao-pediatric-model:'+root.href,buttons=[...dual.querySelectorAll('.sr-model-switch button')],status=dual.querySelector('.sr-model-status');
+ const buttons=[...dual.querySelectorAll('.sr-model-switch button')],status=dual.querySelector('.sr-model-status');
  let models={};try{models=JSON.parse(dual.dataset.models||'{}');}catch{}
  let request=0;
- function stored(){try{return localStorage.getItem(modelKey)||'boy';}catch{return 'boy';}}
+ function stored(){const value=preference(modelKey)||document.documentElement.dataset.srPreferredModel;return value==='girl'?'girl':'boy';}
  function selectModel(name,persist=true){
   const model=models[name];if(!model)return;
+  if(persist){rememberPreference(modelKey,name);document.documentElement.dataset.srPreferredModel=name;}
   const ticket=++request;
   const applyModel=()=>{
    if(ticket!==request)return;
@@ -683,7 +688,7 @@ if(dual&&artwork){
     const [x,y]=point;g.querySelector('path').setAttribute('d','M'+x+' '+y+' L'+g.dataset.endX+' '+g.dataset.endY);g.querySelector('circle').setAttribute('cx',x);g.querySelector('circle').setAttribute('cy',y);
    }
    buttons.forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.model===name)));
-   if(persist)try{localStorage.setItem(modelKey,name);}catch{}
+   document.documentElement.dataset.srPreferredModel=name;
    if(status)status.textContent=model.alt;
    document.documentElement.classList.remove('sr-art-unavailable');if(fallback)fallback.open=false;
   };
@@ -710,7 +715,7 @@ addEventListener('resize',positionPanel);
 document.addEventListener('pointerdown',e=>{if(quick&&!quick.hidden&&!quick.contains(e.target)&&!e.target.closest('.sr-zone')){reset();current=null;}});
 quick?.querySelector('.sr-quick-close')?.addEventListener('click',()=>{reset();current?.focus({preventScroll:true});current=null;});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&quick&&!quick.hidden){reset();current?.focus({preventScroll:true});current=null;}});
-enhance();const initial=read().theme==='dark'?'dark':'light';const legacy=document.querySelector('.ao-l15-theme-label select');if(legacy){if(legacy.value!==initial)set(initial);legacy.addEventListener('change',()=>apply(legacy.value));legacy.closest('label').hidden=true;}apply(initial);document.querySelectorAll('.sr-theme button').forEach(b=>b.addEventListener('click',()=>set(b.dataset.theme)));addEventListener('storage',e=>{if(e.key===key)apply(read().theme||'light');});addEventListener('pageshow',()=>apply(read().theme||'light'));}
+enhance();const initial=read().theme==='dark'?'dark':'light';const legacy=document.querySelector('.ao-l15-theme-label select');if(legacy){if(legacy.value!==initial)set(initial);legacy.addEventListener('change',()=>apply(legacy.value));legacy.closest('label').hidden=true;}apply(initial);document.querySelectorAll('.sr-theme button').forEach(b=>b.addEventListener('click',()=>set(b.dataset.theme)));addEventListener('storage',e=>{if(e.key===key||e.key===themeKey){const mode=read().theme;apply(mode);const control=document.querySelector('.ao-l15-theme-label select');if(control&&control.value!==mode){control.value=mode;control.dispatchEvent(new Event('change',{bubbles:true}));}}});addEventListener('pageshow',()=>apply(read().theme||'light'));}
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});else init();
 })();
 /* R28: anchored resource shortcuts expose their matching disclosure. */

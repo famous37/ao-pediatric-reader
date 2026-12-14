@@ -785,3 +785,8 @@ html.sr-gallery-open,html.sr-gallery-open body{overflow:hidden!important;overscr
 .sr-ui-ready main [data-sr-editorial-panel="true"],
 .sr-ui-ready main [data-sr-technical="true"]{display:none!important}
 :root[data-ao-theme] body .sr-editorial-archive{font-size:var(--sr-type-small);line-height:1.5}
+
+/* R40 — stable first paint and explicit user theme. */
+:root[data-ao-theme=light]{color-scheme:light!important}
+:root[data-ao-theme=dark]{color-scheme:dark!important}
+:root[data-ao-theme] body{background:var(--sr-bg);color:var(--sr-text)}

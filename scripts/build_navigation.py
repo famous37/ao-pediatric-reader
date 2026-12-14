@@ -78,7 +78,7 @@ def footer(lang,page=None):
     return '<footer class="sr-footer"><span>AO Pediatric</span> · <a href="'+SRC+'">AO Surgery Reference</a>'+(' · '+a(page,T(lang,'ua/release-v100.html','en/about.html'),T(lang,'Про редакцію','About the edition')) if page else '')+'</footer>'
 def theme_boot(page):
     root=rel(page,'.')+'/'
-    return '<meta name="theme-color" content="#123d58"><script>(function(){try{var k="ao-pediatric-l14:"+new URL('+json.dumps(root)+',location.href).href;var t=JSON.parse(localStorage.getItem(k)||"{}").theme;if(t!=="dark")t="light";document.documentElement.dataset.aoTheme=t;var d=t==="dark";document.documentElement.style.colorScheme=d?"dark":"light";document.documentElement.style.backgroundColor=d?"#111f29":"#f4f8f7";}catch(e){document.documentElement.dataset.aoTheme="light";document.documentElement.style.colorScheme="light";}})();</script>'
+    return '<meta name="color-scheme" content="light"><meta name="theme-color" content="#f4f8f7"><script>(function(){var t="light",m="boy",r=new URL('+json.dumps(root)+',location.href).href;try{var q=localStorage.getItem("ao-pediatric-theme:"+r);t=q==="dark"||q==="light"?q:(JSON.parse(localStorage.getItem("ao-pediatric-l14:"+r)||"{}").theme==="dark"?"dark":"light");m=localStorage.getItem("ao-pediatric-model:"+r)||sessionStorage.getItem("ao-pediatric-model:"+r)||"boy";}catch(e){try{t=sessionStorage.getItem("ao-pediatric-theme:"+r)==="dark"?"dark":"light";m=sessionStorage.getItem("ao-pediatric-model:"+r)||"boy";}catch(e2){}}var h=document.documentElement;h.dataset.aoTheme=t;h.dataset.srPreferredModel=m==="girl"?"girl":"boy";h.style.colorScheme=t;h.style.backgroundColor=t==="dark"?"#111f29":"#f4f8f7";document.querySelector("meta[name=color-scheme]").content=t;document.querySelector("meta[name=theme-color]").content=h.style.backgroundColor;})();</script>'
 def shell(page,lang,label,body,other):
     # Inline the full stylesheet on anatomy landing pages: they remain usable even
     # when a stale service/CDN cache or embedded browser fails to load CSS.
@@ -222,6 +222,8 @@ def dual_anatomical_map(page,lang):
         mx,my=R23_BUTTONS[key]
         parts.append(f'<a class="sr-zone sr-owner-zone" href="#zone-{key}" data-zone="{key}" aria-controls="sr-zone-picker" aria-expanded="false" aria-label="{E(T(lang,u,e))}" style="--x:{mx/1228*100:.4f}%;--y:{my/1536*100:.4f}%"><span class="sr-zone-plus" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></span><span class="sr-zone-label">{E(T(lang,*short[key]))}</span></a>')
     parts.append('</div><div class="sr-model-status sr-only" role="status"></div><div class="sr-quick-panel" id="sr-zone-picker" hidden role="region" aria-labelledby="sr-zone-heading"><div class="sr-quick-head"><h2 id="sr-zone-heading" tabindex="-1"></h2><button type="button" class="sr-quick-close" aria-label="'+T(lang,'Закрити вибір','Close selection')+'">×</button></div><div class="sr-quick-links"></div></div><figcaption class="sr-owner-caption">'+T(lang,'Натисніть на потрібну ділянку.','Tap an anatomical region.')+'</figcaption></figure>')
+    # Apply the saved model before the browser can paint the default artwork.
+    parts.append("""<script>(function(){var a=document.querySelector(".sr-dual-atlas"),m=document.documentElement.dataset.srPreferredModel;if(!a||m!=="girl")return;try{var c=JSON.parse(a.dataset.models)[m],i=a.querySelector(".sr-owner-art");if(!c)return;a.dataset.selectedModel=m;i.src=c.src;i.alt=c.alt;for(var k in c.joints){var g=a.querySelector('[data-leader="'+k+'"]'),p=c.joints[k];if(!g)continue;g.querySelector("path").setAttribute("d","M"+p[0]+" "+p[1]+" L"+g.dataset.endX+" "+g.dataset.endY);g.querySelector("circle").setAttribute("cx",p[0]);g.querySelector("circle").setAttribute("cy",p[1]);}a.querySelectorAll("[data-model]").forEach(function(b){b.setAttribute("aria-pressed",String(b.dataset.model===m));});}catch(e){}})();</script>""")
     return ''.join(parts)
 def anatomical_map(page,lang):
     if USER_ART:return owner_anatomical_map(page,lang)
@@ -356,6 +358,14 @@ def main():
     UI_CSS=css.read_text(encoding='utf-8');ui_js=(css.parent/'theme.js').read_text(encoding='utf-8')
     UI_VERSION=hashlib.sha256((UI_CSS+'\n'+ui_js).encode()).hexdigest()[:12]
     shutil.copytree(source,out)
+    # The archived legacy reader defaults to system and writes its own theme
+    # before the modern reader initializes. Normalize only the generated copy.
+    legacy=(source/'ua/reader-l14.js').read_text(encoding='utf-8')
+    assert 'let state=read();function save()' in legacy
+    legacy=legacy.replace('let state=read();function save()','let state=read();state.theme=document.documentElement.dataset.aoTheme==="dark"?"dark":"light";function save()',1)
+    assert 'function applyTheme(){document.documentElement.dataset.aoTheme=state.theme;themeSelect.value=state.theme;}' in legacy
+    legacy=legacy.replace('function applyTheme(){document.documentElement.dataset.aoTheme=state.theme;themeSelect.value=state.theme;}','function applyTheme(){state.theme=state.theme==="dark"?"dark":"light";document.documentElement.dataset.aoTheme=state.theme;themeSelect.value=state.theme;}',1)
+    write(out,'ua/reader-l14.js',legacy)
     write(out,'navigation/reader.css',UI_CSS)
     write(out,'navigation/theme.js',ui_js)
     write(out,f'navigation/reader.{UI_VERSION}.css',UI_CSS)
