@@ -6,6 +6,111 @@ from pathlib import Path
 from playwright.sync_api import sync_playwright
 class QuietHandler(SimpleHTTPRequestHandler):
     def log_message(self,*args): pass
+
+def audit_r13(source,base,browser):
+    """Exhaustive bilingual route checks plus responsive browser/iframe tests."""
+    import json, posixpath
+    from urllib.parse import urlsplit, unquote
+    from bs4 import BeautifulSoup
+    def parse(path):
+        return BeautifulSoup((source/path).read_text(encoding='utf-8'),'html.parser')
+    def target(path,href):
+        u=urlsplit(href)
+        assert not u.scheme and not u.netloc, (path,href)
+        return posixpath.normpath(posixpath.join(posixpath.dirname(path),unquote(u.path))) if u.path else path,unquote(u.fragment)
+    route_file=list((source/'navigation').glob('routes.*.js'))
+    assert len(route_file)==1
+    pairs=json.loads(route_file[0].read_text(encoding='utf-8').split('=',1)[1].strip().removesuffix(';'))
+    assert len(pairs)==1926 and all(pairs.get(b)==a and (source/a).is_file() for a,b in pairs.items())
+    for a,b in pairs.items():
+        assert a.endswith('.uk.html') != b.endswith('.uk.html'), (a,b)
+        doc=parse(a)
+        switch=doc.select_one('.sr-language')
+        assert switch and target(a,switch['href'])==(b,''), a
+    region_paths=sorted(p.relative_to(source).as_posix() for p in (source/'navigation/uk').glob('*.html') if p.name!='topics.html')
+    assert len(region_paths)==12
+    cards=0;destinations=set()
+    for uk_path in region_paths:
+        en_path=uk_path.replace('/uk/','/en/',1)
+        docs=[parse(uk_path),parse(en_path)]
+        cardsets=[{c['id']:c for c in d.select('.sr-card')} for d in docs]
+        assert cardsets[0].keys()==cardsets[1].keys(),uk_path
+        cards+=len(cardsets[0])
+        for anchor in cardsets[0]:
+            links=[]
+            for path,cs in zip([uk_path,en_path],cardsets):
+                actions=cs[anchor].select('.sr-card-actions a')
+                assert len(actions)==2,(path,anchor)
+                ts=[target(path,a['href'])[0] for a in actions]
+                for stage,dest in enumerate(ts,2):
+                    assert dest in pairs,(path,anchor,dest)
+                    destinations.add(dest)
+                    article=parse(dest)
+                    assert article.body.get('data-sr-stage')==str(stage),dest
+                    assert target(dest,article.select('.sr-steps .sr-step')[1]['href'])==(path,anchor),dest
+                    assert target(dest,article.select_one('.sr-language')['href'])==(pairs[dest],''),dest
+                links.append(ts)
+            assert [pairs[t] for t in links[0]]==links[1],(uk_path,anchor)
+    assert cards==121 and len(destinations)==484,(cards,len(destinations))
+    audit=browser.new_page(viewport={'width':390,'height':844})
+    def layout(page,context):
+        assert page.evaluate('document.documentElement.scrollWidth <= innerWidth + 2'),context
+        assert page.locator('.sr-top').evaluate('''e=>[...e.querySelectorAll("button:not([hidden]),nav a")].filter(a=>a.getClientRects().length).every(a=>{const r=a.getBoundingClientRect();return r.left>=-1&&r.right<=innerWidth+1&&r.height>=43&&a.getAttribute("aria-label")!==""})'''),context
+    for lang in ['ua','en']:
+        for width,height in [(320,640),(390,844),(430,932),(768,1024),(1280,900)]:
+            audit.set_viewport_size({'width':width,'height':height})
+            audit.goto(base+lang+'/',wait_until='load')
+            audit.locator('.sr-fullscreen').wait_for()
+            layout(audit,(lang,width,height))
+            for mode in ['dark','light','system']:
+                audit.locator('.sr-theme button[data-theme='+mode+']').click()
+                assert audit.locator('html').get_attribute('data-ao-theme')==mode,(lang,width,mode)
+            if audit.locator('.sr-owner-map').count():
+                assert audit.locator('.sr-owner-map').evaluate('''e=>[...e.querySelectorAll('.sr-owner-zone')].every(a=>{const p=a.getBoundingClientRect(),r=e.getBoundingClientRect(),l=a.querySelector('.sr-zone-label').getBoundingClientRect();return p.left>=r.left-1&&p.right<=r.right+1&&p.top>=r.top-1&&p.bottom<=r.bottom+1&&p.height>=43&&l.left>=p.left-1&&l.right<=p.right+1&&l.top>=p.top-1&&l.bottom<=p.bottom+1})'''),(lang,width)
+                zone=audit.locator('.sr-owner-zone[data-zone=shoulder]')
+                zone.focus();zone.press('Enter')
+                assert audit.locator('.sr-quick-link:visible').count()==2,(lang,width)
+                audit.keyboard.press('Escape')
+                assert not audit.locator('.sr-quick-panel').is_visible()
+                assert zone.evaluate('e=>document.activeElement===e')
+    audit.set_viewport_size({'width':390,'height':844})
+    for uk_path in region_paths:
+        for path in [uk_path,uk_path.replace('/uk/','/en/',1)]:
+            audit.goto(base+path,wait_until='load')
+            audit.locator('.sr-fullscreen').wait_for()
+            layout(audit,path)
+            assert audit.locator('.sr-card').count()>0,path
+            for tab in audit.locator('.sr-module-tabs a').all():
+                tab.click()
+                assert tab.get_attribute('aria-current')=='true',path
+                assert audit.evaluate('document.documentElement.scrollWidth <= innerWidth + 2'),(path,tab.inner_text())
+    # Fullscreen is exercised through a genuine user gesture, when supported.
+    audit.set_viewport_size({'width':1280,'height':900})
+    audit.goto(base+'ua/',wait_until='load')
+    button=audit.locator('.sr-fullscreen')
+    assert button.get_attribute('aria-pressed')=='false'
+    if audit.evaluate('document.fullscreenEnabled'):
+        button.click()
+        audit.wait_for_function('Boolean(document.fullscreenElement)')
+        assert button.get_attribute('aria-pressed')=='true'
+        button.click()
+        audit.wait_for_function('!document.fullscreenElement')
+        assert button.get_attribute('aria-pressed')=='false'
+    # Embedded reader: same-origin fixture reproduces a narrow host iframe.
+    for lang in ['ua','en']:
+        audit.set_content('<iframe title="Reader" allow="fullscreen" allowfullscreen width="390" height="700" src="'+base+lang+'/"></iframe>')
+        frame=audit.frame_locator('iframe')
+        frame.locator('.sr-fullscreen').wait_for()
+        assert frame.locator('html').evaluate('e=>e.classList.contains("sr-embedded")')
+        assert frame.locator('html').evaluate('e=>e.scrollWidth<=e.ownerDocument.defaultView.innerWidth+2')
+        if frame.locator('.sr-owner-zone').count():
+            frame.locator('.sr-owner-zone[data-zone=knee]').click()
+            assert frame.locator('.sr-quick-link:visible').count()==2
+            assert frame.locator('.sr-quick-panel').evaluate('e=>getComputedStyle(e).position')=='absolute'
+            frame.locator('.sr-quick-close').click()
+    audit.close()
+    print('R13: 1926 exact language switches; 121 bilingual fracture cards; 484 treatment/definition targets; 24 region pages; 10 responsive home layouts; keyboard, themes, fullscreen and iframe checks passed.')
+
 def run():
     source=Path(sys.argv[1]).resolve()
     with tempfile.TemporaryDirectory() as temp:
@@ -224,6 +329,7 @@ def run():
                 assert page.locator('main.article').evaluate('(e)=>[getComputedStyle(e).color,getComputedStyle(document.body).backgroundColor]')==palette
                 page.locator('.sr-theme button[data-theme=light]').click()
                 assert page.locator('main.article').evaluate('(e)=>getComputedStyle(e).color')!=palette[0]
+                audit_r13(source,base,browser)
                 browser.close()
         finally:
             server.shutdown()
