@@ -1,62 +1,51 @@
-name: Import and deploy AO Pediatric Browser RC
+name: Deploy AO Pediatric reader
 on:
   push:
     branches: [main]
-    paths: ['.github/workflows/import-browser.yml']
+    paths:
+      - 'site/**'
+      - 'scripts/build_navigation.py'
+      - 'scripts/reader.css'
+      - 'scripts/test_navigation.py'
+      - '.github/workflows/import-browser.yml'
   workflow_dispatch:
-    inputs:
-      drive_folder:
-        description: 'Google Drive URL of the browser-only v85 transfer folder'
-        required: true
-        default: 'https://drive.google.com/drive/folders/1pCAHKHBbxMSLUa7SmbnJzkI1gmU3g0LZ'
-        type: string
 permissions:
   contents: read
 concurrency:
   group: ao-pediatric-pages
   cancel-in-progress: false
 jobs:
-  import:
+  build:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 30
     permissions:
-      contents: write
+      contents: read
       pages: read
     steps:
       - uses: actions/checkout@v4
-      - name: Configure Pages
-        uses: actions/configure-pages@v5
-      - name: Download authorized browser-only package
-        env:
-          DRIVE_FOLDER: ${{ inputs.drive_folder || 'https://drive.google.com/drive/folders/1pCAHKHBbxMSLUa7SmbnJzkI1gmU3g0LZ' }}
+      - uses: actions/configure-pages@v5
+      - name: Verify immutable clinical corpus
+        run: python3 scripts/import_browser.py --verify site
+      - name: Prepare reader navigation
         run: |
           set -euo pipefail
-          if test -d site; then exit 0; fi
-          python3 -m venv "$RUNNER_TEMP/venv"
-          "$RUNNER_TEMP/venv/bin/pip" install gdown==5.2.0
-          mkdir "$RUNNER_TEMP/parts"
-          "$RUNNER_TEMP/venv/bin/gdown" --folder "$DRIVE_FOLDER" -O "$RUNNER_TEMP/parts/"
-      - name: Verify every byte and import
+          python3 -m venv "$RUNNER_TEMP/reader-venv"
+          "$RUNNER_TEMP/reader-venv/bin/pip" install beautifulsoup4==4.13.4 playwright==1.51.0
+          "$RUNNER_TEMP/reader-venv/bin/python" scripts/build_navigation.py site "$RUNNER_TEMP/ao-site" scripts/reader.css
+      - name: Test desktop and mobile browser navigation
         run: |
           set -euo pipefail
-          if test ! -d site; then
-            python3 scripts/import_browser.py "$RUNNER_TEMP/parts" site
-            git config user.name "github-actions[bot]"
-            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-            git add -- site scripts/site-sha256.json
-            git commit -m "Import verified AO Pediatric browser-only v85 RC"
-            git push origin HEAD:main
+          if ! command -v google-chrome >/dev/null && ! command -v google-chrome-stable >/dev/null && ! command -v chromium >/dev/null; then
+            "$RUNNER_TEMP/reader-venv/bin/python" -m playwright install chromium
           fi
-          python3 scripts/import_browser.py --verify site
-          test "$(git rev-parse HEAD)" = "$(git ls-remote origin refs/heads/main | cut -f1)"
-          test "$(git ls-tree -r --name-only HEAD site | wc -l)" -eq 7099
-      - name: Upload verified Pages artifact
+          "$RUNNER_TEMP/reader-venv/bin/python" scripts/test_navigation.py "$RUNNER_TEMP/ao-site"
+      - name: Upload clean browser edition
         uses: actions/upload-pages-artifact@v4
         with:
-          path: site
+          path: ${{ runner.temp }}/ao-site
   deploy:
-    needs: import
+    needs: build
     runs-on: ubuntu-latest
     permissions:
       pages: write
@@ -65,6 +54,6 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
-      - name: Deploy browser-only edition
+      - name: Deploy browser edition
         id: deployment
         uses: actions/deploy-pages@v4

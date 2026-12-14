@@ -1,0 +1,53 @@
+#!/usr/bin/env python3
+"""Browser smoke tests at the GitHub project URL layout."""
+import functools, shutil, sys, tempfile, threading
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from playwright.sync_api import sync_playwright
+class QuietHandler(SimpleHTTPRequestHandler):
+    def log_message(self,*args): pass
+def run():
+    source=Path(sys.argv[1]).resolve()
+    with tempfile.TemporaryDirectory() as temp:
+        Path(temp,'ao-pediatric-reader').symlink_to(source,target_is_directory=True)
+        server=ThreadingHTTPServer(('127.0.0.1',0),functools.partial(QuietHandler,directory=temp))
+        threading.Thread(target=server.serve_forever,daemon=True).start()
+        base=f'http://127.0.0.1:{server.server_port}/ao-pediatric-reader/'
+        try:
+            with sync_playwright() as p:
+                chrome=shutil.which('google-chrome') or shutil.which('google-chrome-stable') or shutil.which('chromium')
+                browser=p.chromium.launch(headless=True,**({'executable_path':chrome} if chrome else {}))
+                page=browser.new_page(viewport={'width':1280,'height':900})
+                page.goto(base+'ua/',wait_until='load')
+                assert page.locator('.sr-region').count()==12
+                assert page.locator('.sr-skeleton a').count()==12
+                page.locator('.sr-region[href*="proximal-humerus"]').click()
+                assert page.locator('.sr-card').count()==4
+                img=page.locator('.sr-card img').first
+                img.scroll_into_view_if_needed()
+                page.wait_for_function('(img) => img.complete && img.naturalWidth > 0',arg=img.element_handle())
+                page.locator('.sr-card-actions a').first.click()
+                assert page.locator('.sr-step.sr-active').count()==1
+                page.locator('.sr-article-nav .sr-local-nav a').last.click()
+                assert page.locator('#ao-treatment-options').count()==1
+                page.locator('main a[href$=".uk.html"]').first.click()
+                assert page.locator('.sr-article-nav').count()==1
+                page.locator('.sr-language').click()
+                assert page.locator('html').get_attribute('lang')=='en'
+                page.goto(base+'ua/',wait_until='load')
+                page.locator('#sr-q').fill('Salter')
+                page.locator('.sr-search button').click()
+                page.locator('.search-result').first.wait_for(timeout=30000)
+                mobile=browser.new_page(viewport={'width':390,'height':844},is_mobile=True,has_touch=True)
+                mobile.goto(base+'ua/',wait_until='load')
+                assert mobile.locator('.sr-region').count()==12
+                assert mobile.evaluate('document.documentElement.scrollWidth <= innerWidth + 2')
+                mobile.locator('.sr-region[href*="distal-tibia-fibula"]').click()
+                assert mobile.locator('.sr-card').count()>0
+                assert mobile.evaluate('document.documentElement.scrollWidth <= innerWidth + 2')
+                browser.close()
+        finally:
+            server.shutdown()
+            server.server_close()
+    print('Desktop/mobile navigation, fracture cards, treatment, UA/EN, and search smoke tests passed.')
+if __name__=='__main__':run()
