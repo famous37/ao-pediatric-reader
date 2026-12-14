@@ -55,12 +55,12 @@ def audit_r13(source,base,browser):
     audit=browser.new_page(viewport={'width':390,'height':844})
     def layout(page,context):
         assert page.evaluate('document.documentElement.scrollWidth <= innerWidth + 2'),context
-        assert page.locator('.sr-top nav a').evaluate_all('els=>els.every(e=>parseFloat(getComputedStyle(e).fontSize)>=14)'),context
+        assert page.locator('.sr-top nav a').evaluate_all('els=>els.every(e=>parseFloat(getComputedStyle(e).fontSize)>=16)'),context
         steps=page.locator('.sr-step-label:visible').evaluate_all('''els=>els.map(e=>{const s=getComputedStyle(e),r=e.getBoundingClientRect(),p=e.closest(".sr-step").getBoundingClientRect();return {label:e.textContent,font:parseFloat(s.fontSize),width:r.width,height:r.height,scrollWidth:e.scrollWidth,clientWidth:e.clientWidth,inside:r.left>=p.left-1&&r.right<=p.right+1&&r.top>=p.top-1&&r.bottom<=p.bottom+1}})''')
-        assert all(s['font']>=14 and s['width']>0 and s['height']>0 and s['inside'] and s['scrollWidth']<=s['clientWidth']+2 for s in steps),(context,steps)
-        if page.locator('.sr-steps').count() and page.evaluate('innerWidth<=360'):
+        assert all(s['font']>=16 and s['width']>0 and s['height']>0 and s['inside'] and s['scrollWidth']<=s['clientWidth']+2 for s in steps),(context,steps)
+        if page.locator('.sr-steps').count() and page.evaluate('innerWidth<=380'):
             assert page.locator('.sr-steps').evaluate('e=>getComputedStyle(e).gridTemplateColumns.split(" ").length')==2,context
-        assert page.locator('.sr-zone-label:visible').evaluate_all('els=>els.every(e=>parseFloat(getComputedStyle(e).fontSize)>=14)'),context
+        assert page.locator('.sr-zone-label:visible').evaluate_all('els=>els.every(e=>parseFloat(getComputedStyle(e).fontSize)>=15)'),context
         assert page.locator('.sr-card-actions a:visible,.sr-module-tabs a:visible,.sr-secondary .sr-button:visible').evaluate_all('els=>els.every(e=>parseFloat(getComputedStyle(e).fontSize)>=16)'),context
         assert page.locator('.sr-top').evaluate('''e=>[...e.querySelectorAll("button:not([hidden]),nav a")].filter(a=>a.getClientRects().length).every(a=>{const r=a.getBoundingClientRect();return r.left>=-1&&r.right<=innerWidth+1&&r.height>=43&&a.getAttribute("aria-label")!==""})'''),context
     for lang in ['ua','en']:
@@ -125,7 +125,7 @@ def audit_r13(source,base,browser):
             assert frame.locator('.sr-quick-panel').evaluate('e=>getComputedStyle(e).position')=='absolute'
             frame.locator('.sr-quick-close').click()
     audit.close()
-    print('R16 typography: minimum 14px labels, 16px controls and responsive text bounds verified.')
+    print('R17 typography: 16px navigation and pathway labels, 15px anatomy labels, larger clinical previews and responsive bounds verified.')
     print('R13: 1926 exact language switches; 121 bilingual fracture cards; 484 treatment/definition targets; 24 region pages; 10 responsive home layouts; keyboard, themes, fullscreen and iframe checks passed.')
 
 def run():
@@ -224,6 +224,17 @@ def run():
                 assert stage3.evaluate('e=>{const s=getComputedStyle(e),p=e.closest(".sr-step").getBoundingClientRect(),r=e.getBoundingClientRect();return s.color===getComputedStyle(document.body).color&&r.width>0&&r.height>0&&r.left>=p.left-1&&r.right<=p.right+1&&r.bottom<=p.bottom+1}')
                 assert page.locator('body').get_attribute('data-sr-options')=='true'
                 assert page.locator('.sr-method-card').count()>0
+                # Real treatment thumbnails must occupy the reading column rather than
+                # remain at their tiny intrinsic size, without stretching anatomy.
+                preview=page.locator('.sr-method-card img').first
+                preview.scroll_into_view_if_needed()
+                page.wait_for_function('e=>e.complete&&e.naturalWidth>0',arg=preview.element_handle())
+                for viewport_width in [320,390,430,1280]:
+                    page.set_viewport_size({'width':viewport_width,'height':900})
+                    bounds=preview.evaluate('''e=>{const r=e.getBoundingClientRect(),p=e.parentElement.getBoundingClientRect(),s=getComputedStyle(e);return {width:r.width,height:r.height,available:p.width,fit:s.objectFit,ratio:e.naturalWidth/e.naturalHeight}}''')
+                    assert bounds['width']>=min(220,bounds['available']-2) and bounds['height']>0 and bounds['fit']=='contain',(viewport_width,bounds)
+                    assert page.evaluate('document.documentElement.scrollWidth<=innerWidth+2'),viewport_width
+                page.set_viewport_size({'width':1280,'height':900})
                 assert page.locator('main .ua-caption:visible').filter(has_text='Некоректний вихідний альтернативний опис').count()==0
                 assert page.locator('main img[data-sr-corrected-alt]').count()>0
                 assert page.locator('main img[data-sr-corrected-alt]').first.get_attribute('alt').startswith('Дві схеми')

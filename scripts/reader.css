@@ -430,3 +430,52 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
  :root[data-ao-theme] body .sr-steps .sr-step:nth-child(2){border-right:0}
  :root[data-ao-theme] body .sr-steps .sr-step:nth-child(-n+2){border-bottom:1px solid var(--sr-line)}
 }
+
+
+/* R17: final optical hierarchy, larger clinical previews and consistent spacing. */
+:root{--sr-type-small:15px;--sr-type-ui:16px;--sr-type-body:18px;--sr-type-subheading:21px;--sr-type-heading:clamp(25px,4vw,36px);--sr-panel-radius:14px;--sr-panel-gap:14px}
+:root[data-ao-theme] body .sr-top nav a{font-size:16px;line-height:1.25;min-width:0;white-space:normal;overflow-wrap:anywhere;padding-block:10px}
+:root[data-ao-theme] body .sr-top nav{align-items:stretch}
+:root[data-ao-theme] body .sr-steps .sr-step{min-height:86px;justify-content:center;gap:7px;padding:8px 4px}
+:root[data-ao-theme] body .sr-steps .sr-step .sr-step-label{font-size:16px;line-height:1.22;font-weight:650}
+:root[data-ao-theme] body .sr-steps .sr-step b{width:32px;height:32px;font-size:17px}
+:root[data-ao-theme] body .sr-owner-zone .sr-zone-label{font-size:15px;line-height:1.2;overflow-wrap:anywhere}
+:root[data-ao-theme] body .sr-owner-atlas .sr-owner-zone{width:min(130px,43%)!important;min-height:46px!important;height:46px!important;padding:0 5px;gap:4px}
+:root[data-ao-theme] body .sr-owner-atlas .sr-owner-map{width:min(100%,440px,max(255px,43svh))}
+:root[data-ao-theme] body .sr-owner-atlas .sr-map-intro{padding:12px 14px;min-height:46px}
+:root[data-ao-theme] body .sr-owner-atlas .sr-owner-caption{padding:12px 14px}
+:root[data-ao-theme] body :is(.sr-card,.sr-method-card,.sr-procedure-section,.sr-credits,.sr-resource,.sr-method-meta,.sr-availability-note,.ao-l14-bar){border-radius:var(--sr-panel-radius)}
+:root[data-ao-theme] body :is(.sr-method-card,.sr-procedure-section){margin-block:0 var(--sr-panel-gap);padding:clamp(14px,3vw,24px)}
+:root[data-ao-theme] body :is(.sr-method-card h2,.sr-procedure-section>h2){font-size:clamp(21px,3.5vw,26px);line-height:1.35;letter-spacing:-.015em}
+:root[data-ao-theme] body :is(.sr-method-card h3,.sr-procedure-section h3,.sr-card h3){font-size:18px;line-height:1.4}
+:root[data-ao-theme] body :is(.sr-credits summary,.sr-toolbar-details>summary,.sr-availability-note>summary,.sr-method-meta summary){font-size:16px!important;line-height:1.4;min-height:48px}
+:root[data-ao-theme] body .sr-method-card .sr-method-cta{font-size:17px;min-height:50px;margin-block:12px 8px}
+:root[data-ao-theme] body .sr-method-card img:not(.sr-gallery img){display:block;width:min(100%,340px);max-width:100%;height:auto;max-height:340px;object-fit:contain;object-position:center;margin:12px auto;background:var(--sr-paper);border-radius:8px}
+:root[data-ao-theme] body .sr-card-image{height:auto;min-height:190px;aspect-ratio:4/3;padding:10px}
+:root[data-ao-theme] body .sr-card-image img{display:block;width:100%;height:100%;max-height:100%;max-width:100%;object-fit:contain}
+:root[data-ao-theme] body main.article .sr-tappable-image:not(.sr-method-card img){width:min(100%,var(--sr-figure-width,480px));height:auto;max-width:100%;object-fit:contain;margin:12px auto}
+:root[data-ao-theme] body main.article .sr-tappable-image[data-sr-tall-figure]{max-height:none}
+:root[data-ao-theme] body main.article :is(.ua-caption,.ua-figcaption,.sr-figure-legend,.ua-clinical-editorial){font-size:max(15px,.94em);line-height:1.55}
+:root[data-ao-theme] body .sr-gallery-caption{font-size:16px;line-height:1.5}
+:root[data-ao-theme] body .sr-gallery .sr-gallery-canvas:not(.sr-gallery-zoom) img{width:min(100%,720px);height:auto;max-height:68dvh;object-fit:contain}
+:root[data-ao-theme] body .sr-footer{font-size:15px;line-height:1.6;padding:20px 14px}
+:root[data-ao-theme] body :is(#search-form input,#search-form select,#search-form button){font-size:16px;min-height:44px}
+:root[data-ao-theme] body .search-result :is(p,small){font-size:15px;line-height:1.5}
+@media(max-width:760px){
+ :root[data-ao-theme] body .sr-top nav{grid-template-columns:minmax(0,1fr) minmax(0,1.45fr) minmax(0,.85fr) 44px;gap:3px}
+ :root[data-ao-theme] body .sr-top nav a{font-size:16px;padding-inline:2px}
+ :root[data-ao-theme] body .sr-card-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr))}
+ :root[data-ao-theme] body .sr-card-image{min-height:0;max-height:280px}
+ :root[data-ao-theme] body .sr-procedure-nav select{font-size:16px!important}
+}
+@media(max-width:380px){
+ :root[data-ao-theme] body .sr-steps{grid-template-columns:repeat(2,minmax(0,1fr))}
+ :root[data-ao-theme] body .sr-steps .sr-step{min-height:76px;padding:8px 6px}
+ :root[data-ao-theme] body .sr-steps .sr-step:nth-child(2){border-right:0}
+ :root[data-ao-theme] body .sr-steps .sr-step:nth-child(-n+2){border-bottom:1px solid var(--sr-line)}
+ :root[data-ao-theme] body .sr-owner-zone .sr-zone-label{font-size:15px}
+}
+@media(max-width:350px){
+ :root[data-ao-theme] body .sr-top nav{grid-template-columns:repeat(2,minmax(0,1fr))}
+ :root[data-ao-theme] body .sr-owner-zone .sr-zone-plus{display:none}
+}
