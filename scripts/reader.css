@@ -772,3 +772,7 @@ html.sr-gallery-open,html.sr-gallery-open body{overflow:hidden!important;overscr
 #clinical-resources .sr-resource{min-width:0}
 #clinical-resources .sr-region-about{margin-top:12px}
 :root[data-ao-theme] body .sr-article-nav~main .sr-compact-caution{font-size:var(--sr-type-small);line-height:1.5;padding:10px 12px;border:1px solid var(--sr-line);border-inline-start:3px solid #b78642;border-radius:10px;background:var(--sr-surface);color:var(--sr-text)}
+
+/* R37 — a concise local illustration caution; no extra header or toolbar. */
+:root[data-ao-theme] body .sr-method-card .sr-verified-mismatch{margin:8px 0 12px;padding:9px 11px;font-size:var(--sr-type-small);line-height:1.45;background:var(--sr-soft);border:0;border-inline-start:3px solid #b78642;border-radius:6px;color:var(--sr-text)}
+@media(pointer:coarse){:root[data-ao-theme] body :is(.sr-module-tabs a,.sr-article-tabs a,.sr-method-cta,.sr-back){min-height:48px}}

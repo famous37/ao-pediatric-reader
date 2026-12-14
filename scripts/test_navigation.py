@@ -103,6 +103,20 @@ def audit_r13(source,base,browser):
         audit.keyboard.press('Enter')
         assert audit.locator('main').evaluate('e=>document.activeElement===e'),path
         assert audit.locator('.sr-language').get_attribute('hreflang')==('en' if '/uk/' in path or path.startswith('ua/') else 'uk'),path
+    # R37: touch navigation uses the existing tab routes and ignores vertical gestures.
+    touch_page=browser.new_page(viewport={'width':390,'height':844},has_touch=True,is_mobile=True)
+    touch_page.goto(base+'navigation/uk/proximal-humerus.html',wait_until='load')
+    touch_page.locator('html.sr-ui-ready').wait_for()
+    def swipe(page,dx,dy):
+        page.locator('main').evaluate("""(el,d)=>{const t=(x,y)=>new Touch({identifier:1,target:el,clientX:x,clientY:y});const x=d[0]<0?300:90,y=300;const a=t(x,y),b=t(x+d[0],y+d[1]);el.dispatchEvent(new TouchEvent('touchstart',{bubbles:true,touches:[a],changedTouches:[a]}));el.dispatchEvent(new TouchEvent('touchmove',{bubbles:true,touches:[b],changedTouches:[b]}));el.dispatchEvent(new TouchEvent('touchend',{bubbles:true,touches:[],changedTouches:[b]}));}""",[dx,dy])
+    active=touch_page.locator('.sr-module-tabs a[aria-current=true]').get_attribute('href')
+    swipe(touch_page,0,150)
+    assert touch_page.locator('.sr-module-tabs a[aria-current=true]').get_attribute('href')==active
+    swipe(touch_page,-140,0)
+    assert touch_page.locator('.sr-module-tabs a[aria-current=true]').get_attribute('href')!=active
+    swipe(touch_page,140,0)
+    assert touch_page.locator('.sr-module-tabs a[aria-current=true]').get_attribute('href')==active
+    touch_page.close()
     # Verify real numbered figure provenance is hidden, not deleted from the source.
     samples=sorted(original_examples,key=lambda x: ('288' not in x[1],x[0]))[:5]
     for path,label in samples:

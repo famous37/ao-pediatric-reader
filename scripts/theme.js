@@ -142,10 +142,10 @@ if(main){
    const copy=compactLabel(note);
    const bridgeMismatch=/^(?:Редакційна примітка\s*:\s*)?картка лікування в оригіналі називає мостоподібний остеосинтез,\s*але альтернативний опис останньої ілюстрації\s*[—–-]\s*компресійний остеосинтез\.\s*Обидва формулювання збережено окремо;\s*перевіряти відповідну методику\.?$/iu;
    if(bridgeMismatch.test(copy)&&!note.querySelector('a,img,table')){
-     note.textContent='Назва методики: мостоподібний остеосинтез. Опис останньої ілюстрації в джерелі вказує на компресійний остеосинтез. Перед застосуванням перевірте відповідну методику.';
-     note.classList.add('sr-compact-caution');
+     note.textContent='Ілюстрація: опис у джерелі не відповідає назві методики. Звірте її з описом мостоподібного остеосинтезу.';
+     note.classList.add('sr-compact-caution','sr-verified-mismatch');
    }
-   else if(!note.querySelector('a,img,table')&&/^(?:Редакційна примітка\s*:\s*)?(?:Формулювання англомовного джерела збережено в EN|Оригінальну мініатюру збережено|Оригінальний опис збережено без змін)\.?$/iu.test(copy))note.dataset.srRedundant='true';
+   else if(!note.querySelector('a,img,table')&&/^(?:Редакційна примітка\s*:\s*)?(?:Формулювання англомовного джерела збережено в EN|Оригінальну мініатюру збережено|Оригінальний опис збережено без змін|Оригінальний опис перекладено без підміни|Оригінальні зображення збережено без змін|Графічні файли не замінено|Original image preserved|Original wording retained)\.?$/iu.test(copy))note.dataset.srRedundant='true';
  }
  for(const note of main.querySelectorAll('.editorial-note,.ua-clinical-editorial')){
    const walker=document.createTreeWalker(note,NodeFilter.SHOW_TEXT);let first=walker.nextNode();while(first&&!first.nodeValue.trim())first=walker.nextNode();
@@ -489,6 +489,16 @@ if(main){
   const update=()=>{const overflow=wrap.scrollWidth>wrap.clientWidth+2;if(overflow){wrap.tabIndex=0;wrap.setAttribute('role','region');wrap.setAttribute('aria-label',label);}else{wrap.removeAttribute('tabindex');wrap.removeAttribute('role');wrap.removeAttribute('aria-label');}};
   if(window.ResizeObserver)new ResizeObserver(update).observe(wrap);else window.addEventListener('resize',update);update();
  }
+ // R37: place a verified illustration discrepancy next to the actual method,
+ // not above the entire treatment directory. Never remove the clinical warning.
+ for(const note of main.querySelectorAll('.sr-verified-mismatch')){
+  const cards=[...main.querySelectorAll('.sr-method-card')];
+  const matching=cards.filter(card=>[...card.querySelectorAll('h2,h3,h4')].some(h=>/мостоподібн|bridge plat/i.test(h.textContent)));
+  if(matching.length===1){
+   const card=matching[0],cta=card.querySelector('.sr-method-cta');
+   if(cta){cta.before(note);}else card.append(note);
+  }
+ }
  // Source article indexes use nested headers and duplicate Read more links.
  // Convert only cards with one unambiguous article target, preserving all
  // other links and the associated medical image.
@@ -542,6 +552,48 @@ if(directory){
  const language=document.querySelector('.sr-language');
  const syncDirectory=()=>{if(!language)return;const id=location.hash.slice(1);const section=document.getElementById(id);const url=new URL(language.href);url.hash=section&&directory.contains(section)?id:'';language.href=url.href;};
  syncDirectory();window.addEventListener('hashchange',syncDirectory);window.addEventListener('popstate',syncDirectory);
+}
+// R37: deliberate single-finger horizontal swipes on the reading surface.
+// Keep the OS edge-back gesture, vertical scrolling, pinch and image viewer native.
+if(mainLandmark){
+ let touch=null,ignoreClickUntil=0;
+ const excluded='a,button,input,select,textarea,label,summary,details,img,svg,canvas,video,table,pre,code,[contenteditable],.sr-table-scroll,.sr-gallery,.sr-owner-atlas,.sr-quick-panel,.sr-tappable-image';
+ const cancel=()=>{touch=null;};
+ mainLandmark.addEventListener('touchstart',e=>{
+  cancel();if(e.touches.length!==1||e.target.closest(excluded)||window.visualViewport?.scale>1.05||document.querySelector('.sr-gallery[open]'))return;
+  const p=e.touches[0],w=document.documentElement.clientWidth;
+  if(p.clientX<28||p.clientX>w-28||window.getSelection()?.toString())return;
+  touch={id:p.identifier,x:p.clientX,y:p.clientY,time:performance.now(),vertical:false};
+ },{passive:true});
+ mainLandmark.addEventListener('touchmove',e=>{
+  if(!touch)return;if(e.touches.length!==1){cancel();return;}
+  const p=e.touches[0],dx=Math.abs(p.clientX-touch.x),dy=Math.abs(p.clientY-touch.y);
+  if(dy>22&&dy>dx*1.1)touch.vertical=true;
+ },{passive:true});
+ mainLandmark.addEventListener('touchcancel',cancel,{passive:true});
+ mainLandmark.addEventListener('touchend',e=>{
+  const start=touch;cancel();if(!start||start.vertical||e.touches.length||window.getSelection()?.toString()||document.querySelector('.sr-gallery[open]'))return;
+  const p=[...e.changedTouches].find(t=>t.identifier===start.id);if(!p)return;
+  const dx=p.clientX-start.x,dy=p.clientY-start.y;
+  if(performance.now()-start.time>700||Math.abs(dx)<Math.max(85,Math.min(150,innerWidth*.23))||Math.abs(dx)<Math.abs(dy)*2.2)return;
+  const direction=dx<0?1:-1;
+  const nav=document.querySelector('.sr-module-tabs');
+  const articleTabs=document.querySelector('.sr-article-tabs');
+  const procedure=document.querySelector('.sr-procedure-nav');
+  let action=null;
+  if(nav){
+   const links=[...nav.querySelectorAll('a')],i=links.findIndex(a=>a.getAttribute('aria-current')==='true');action=links[i+direction]||null;
+  }else if(procedure){
+   const buttons=procedure.querySelectorAll('button');const b=buttons[direction>0?1:0];if(b&&!b.disabled)action=b;
+  }else if(articleTabs){
+   const links=[...articleTabs.querySelectorAll('a')],i=links.findIndex(a=>a.getAttribute('aria-current')==='page');
+   if(i>=0)action=links[i+direction]||null;
+  }
+  if(!action&&direction<0&&!nav&&!procedure)action=document.querySelector('.sr-back[href]');
+  if(!action)return;
+  ignoreClickUntil=performance.now()+350;action.click();
+ },{passive:true});
+ mainLandmark.addEventListener('click',e=>{if(performance.now()<ignoreClickUntil&&e.isTrusted){e.preventDefault();e.stopPropagation();}},true);
 }
 // Use one SVG chevron for the entire disclosure system. Existing native
 // details behavior and accessible names are preserved.
