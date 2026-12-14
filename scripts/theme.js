@@ -10,6 +10,26 @@ const icons={light:svg('<circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2
 document.querySelectorAll('.sr-theme button').forEach(b=>{if(icons[b.dataset.theme])b.innerHTML=icons[b.dataset.theme];});
 const switcher=document.querySelector('.sr-language');
 if(switcher){const target=new URL(switcher.href,location.href);document.querySelectorAll('header a,main a,.ao-l14-actions a').forEach(a=>{if(a===switcher)return;const u=new URL(a.href,location.href);const label=a.textContent.trim();if(u.origin===target.origin&&u.pathname===target.pathname||/^(EN\s*[·:—-]?\s*(оригінал|original)?|English|UA|Українська)$/i.test(label))a.dataset.srRedundant='true';});}
+const main=document.querySelector('main.article');
+if(main){
+if(lang==='uk'){
+main.querySelectorAll('.ua-source-alt,.ao-v82-controls,[class^="ua-graphic-localization-"]').forEach(n=>n.dataset.srRedundant='true');
+main.querySelectorAll('.ua-caption,.ua-figcaption').forEach(n=>{const label=n.querySelector('.ua-caption-label');const value=n.textContent.replace(label?.textContent||'','').trim();if(label)label.textContent='Ілюстрація: ';if(/^\d{2}[a-z]?\s*[-/]?\s*[a-z]\s*[-/]?\s*\d+$/i.test(value))n.dataset.srRedundant='true';});
+}
+main.querySelectorAll('.ao-l14-image-button').forEach(b=>{b.textContent=lang==='uk'?'Переглянути':'View';b.insertAdjacentHTML('afterbegin',svg('<circle cx="10.5" cy="10.5" r="5.5"/><path d="m15 15 5 5M10.5 8v5m-2.5-2.5h5"/>'));});
+if(document.body.dataset.srOptions==='true'){
+main.classList.add('sr-options-main');const articles=[...main.querySelectorAll(':scope > article')];const urls=new Set();
+for(const item of articles){
+item.classList.add('sr-method-card');
+const links=[...item.querySelectorAll('a[data-original-href]')].filter(a=>/^(Відкрити опис методики|Read more|View technique|Treatment technique)/i.test(a.textContent.trim()));
+for(const a of links){urls.add(a.href);a.classList.add('sr-method-cta');}
+const ratings=[...item.querySelectorAll('p')].filter(p=>/^(Рівень навичок:|Оснащення:|Skill level:|Equipment:)/i.test(p.textContent.trim()));
+if(ratings.length){const d=document.createElement('details');d.className='sr-method-meta';const s=document.createElement('summary');s.textContent=lang==='uk'?'Навички та оснащення':'Skills and equipment';d.append(s,...ratings);item.append(d);}
+for(const n of item.querySelectorAll('[data-source-lacuna="indications"]')){n.classList.add('sr-indication-note');}
+}
+for(const list of main.querySelectorAll(':scope > ul,:scope > ol')){const a=[...list.querySelectorAll('a[href]')];if(a.length>0&&a.every(x=>urls.has(x.href))&&list.querySelectorAll('li').length===a.length){list.dataset.srRedundant='true';const h=list.previousElementSibling;if(h?.matches('h2,h3')&&/^(Методики лікування|Treatment options|Treatment techniques)$/i.test(h.textContent.trim()))h.dataset.srRedundant='true';}}
+}
+}
 const bar=document.querySelector('.ao-l14-bar');
 if(bar&&!bar.querySelector('.sr-toolbar-details')){
 const details=document.createElement('details');details.className='sr-toolbar-details';const summary=document.createElement('summary');summary.textContent=lang==='uk'?'Налаштування читання':'Reading tools';details.append(summary);[...bar.children].forEach(n=>details.append(n));bar.append(details);
@@ -26,13 +46,13 @@ document.documentElement.classList.add('sr-ui-ready');
 function init(){
 const quick=document.querySelector('.sr-quick-panel');let current=null;
 const motion=()=>matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth';
-function reset(){document.querySelectorAll('.sr-zone').forEach(n=>n.removeAttribute('aria-current'));document.querySelectorAll('.sr-zone-group').forEach(n=>n.removeAttribute('data-selected'));document.querySelectorAll('[data-leader]').forEach(n=>n.removeAttribute('data-active'));if(quick)quick.hidden=true;}
+function reset(){document.querySelectorAll('.sr-zone').forEach(n=>n.removeAttribute('aria-current'));document.querySelectorAll('.sr-zone-group').forEach(n=>n.removeAttribute('data-selected'));document.querySelectorAll('[data-leader]').forEach(n=>n.removeAttribute('data-active'));if(quick)quick.hidden=true;document.querySelector('.sr-owner-atlas')?.classList.remove('sr-selection-open');}
 document.querySelectorAll('.sr-zone').forEach(a=>a.addEventListener('click',e=>{
 const target=document.getElementById('zone-'+a.dataset.zone);if(!target)return;
 if(quick&&a.classList.contains('sr-owner-zone')){e.preventDefault();const again=current===a&&!quick.hidden;reset();if(again){current=null;return;}current=a;
 a.setAttribute('aria-current','location');target.setAttribute('data-selected','true');document.querySelector('[data-leader="'+a.dataset.zone+'"]')?.setAttribute('data-active','true');
 const heading=quick.querySelector('h2'),links=quick.querySelector('.sr-quick-links');heading.textContent=target.querySelector('h2').textContent;links.replaceChildren(...[...target.querySelectorAll('.sr-region')].map(n=>{const link=n.cloneNode(true);link.className='sr-quick-link';return link;}));
-quick.hidden=false;heading.focus({preventScroll:true});const rect=quick.getBoundingClientRect();if(rect.bottom>innerHeight||rect.top<0)quick.scrollIntoView({behavior:motion(),block:'nearest'});
+quick.hidden=false;document.querySelector('.sr-owner-atlas')?.classList.add('sr-selection-open');heading.focus({preventScroll:true});
 }else{reset();a.setAttribute('aria-current','location');target.setAttribute('data-selected','true');target.tabIndex=-1;target.focus({preventScroll:true});}
 }));
 quick?.querySelector('.sr-quick-close')?.addEventListener('click',()=>{reset();current?.focus({preventScroll:true});current=null;});

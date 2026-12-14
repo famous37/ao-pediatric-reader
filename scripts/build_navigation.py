@@ -297,7 +297,7 @@ def main():
         extra+='</div>'
         # Strip only technical header metadata; preserve authors, navigation to source and clinical cautions.
         match=re.search(r'<body\b[^>]*>',old,re.I);assert match,path
-        old=old[:match.end()]+extra+old[match.end():]
+        old=old[:match.start()]+match.group(0)[:-1]+' data-sr-stage="'+str(stage)+'" data-sr-options="'+('true' if card_stage and stage==3 else 'false')+'">'+extra+old[match.end():]
         old=old.replace('<head>','<head>'+theme_boot(path),1)
         old=old.replace('</head>','<link rel="stylesheet" href="'+asset(path,'reader.css')+'"></head>',1)
         hmatch=re.search(r'<header\b[^>]*>.*?</header>',old,re.S|re.I)
@@ -312,16 +312,25 @@ def main():
                 if target in ['index.html','ua/index.html','supplement/index.html','start.html']:
                     link['href']=rel(path,home(lang));link.string=T(lang,'Анатомія','Anatomy')
                 elif 'image-catalog' in href:link.decompose()
-            # Remove duplicated home-only links but keep source, paired language, and clinical navigation.
+            # Remove duplicated navigation; the header switcher is the sole paired-language route.
             seen={rel(path,home(lang)),rel(path,m['other'])}
             for link in header.select('a'):
                 href=link.get('href','');
-                if href in seen:link.decompose()
+                if href in seen or local(path,href)==m['other']:link.decompose()
                 else:seen.add(href)
             for tag in list(header.find_all(['p','small'],recursive=False)):
                 if re.match(r'^(Автори розділу|Автори:|Authors|Section authors|Editor|Відповідальний редактор)',title(tag),re.I):
                     details=BeautifulSoup('<details class="sr-credits"><summary>'+T(lang,'Автори та редактори','Authors and editors')+'</summary></details>','html.parser').details
                     tag.replace_with(details);details.append(tag)
+            for link in list(header.select('nav a')):
+                if link.get('href','').startswith(SRC):
+                    credit=header.select_one('.sr-credits')
+                    if not credit:
+                        credit=BeautifulSoup('<details class="sr-credits"><summary>'+T(lang,'Джерело та автори','Source and authors')+'</summary></details>','html.parser').details
+                        header.append(credit)
+                    link.extract();credit.append(link)
+            for nav in header.select('nav'):
+                if not nav.find('a'):nav.decompose()
             if r and len(m['parts'])==1:
                 l=BeautifulSoup(a(path,region_page(r,lang),T(lang,'Обрати тип перелому','Choose fracture type'),'sr-button sr-primary'),'html.parser').a;header.append(l)
             old=old[:hmatch.start()]+str(header)+old[hmatch.end():]

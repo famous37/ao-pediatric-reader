@@ -86,3 +86,21 @@
 .sr-footer{border-top:1px solid var(--sr-line);font-size:12px;padding:18px 14px}
 @media(max-width:760px){.sr-atlas-layout:has(.sr-owner-atlas){max-width:440px}.sr-steps .sr-step{font-size:11px;min-height:58px}.sr-owner-atlas .sr-owner-map{width:min(100%,360px,max(235px,40svh))}.sr-owner-atlas .sr-owner-zone{width:38px!important;height:38px!important;min-width:38px!important;min-height:38px!important}.sr-zone-label{font-size:10px}.sr-card h3{font-size:14px}.sr-card-body{padding:10px}.sr-article-nav{padding:9px 12px 0}.sr-resource summary{font-size:14px}.sr-resource li a{font-size:14px}}
 @media(prefers-reduced-motion:reduce){.sr-module-tabs a,.sr-quick-link,.sr-resource a,.ao-l14-actions :is(button,a){transition:none!important}}
+
+/* Compact clinical treatment pages and anatomical selection drawer */
+.sr-owner-atlas.sr-selection-open{display:grid;grid-template-columns:minmax(0,1fr) minmax(220px,1fr);align-items:center}
+.sr-owner-atlas.sr-selection-open .sr-map-intro,.sr-owner-atlas.sr-selection-open .sr-owner-caption{grid-column:1/-1}
+.sr-owner-atlas.sr-selection-open .sr-owner-map{grid-column:1}
+.sr-owner-atlas.sr-selection-open .sr-quick-panel{grid-column:2;margin:12px;align-self:center}
+.sr-owner-atlas .sr-owner-caption{font-size:11px}
+@media(max-width:760px){.sr-owner-atlas.sr-selection-open{display:block}.sr-owner-atlas.sr-selection-open .sr-quick-panel{position:fixed;bottom:0;left:0;right:0;z-index:100;margin:0;max-width:none;border-radius:20px 20px 0 0;padding:16px 14px calc(14px + env(safe-area-inset-bottom));background:var(--sr-surface);box-shadow:0 -14px 54px #091f3850;max-height:65dvh;overflow:auto;animation:sr-drawer-in .22s ease-out}.sr-quick-panel::before{content:"";display:block;width:36px;height:4px;margin:0 auto 10px;background:var(--sr-line);border-radius:4px}.sr-quick-close{min-height:44px;min-width:44px}}
+@keyframes sr-drawer-in{from{transform:translateY(30%);opacity:.3}to{transform:translateY(0);opacity:1}}
+.sr-method-card{border:1px solid var(--sr-line);border-radius:14px;background:var(--sr-surface);padding:clamp(14px,3vw,22px);margin:0 0 12px;overflow:hidden}
+.sr-method-card h2{font-size:clamp(20px,4vw,27px);margin:0 0 12px}.sr-method-card h3{font-size:17px;margin:12px 0 6px}.sr-method-card img{display:block;margin:8px 0;max-height:250px}
+.sr-method-card .sr-method-cta{display:inline-flex;align-items:center;justify-content:center;border-radius:9px;background:#00648a;color:#fff!important;text-decoration:none;font-weight:650;min-height:46px;padding:10px 16px;margin:8px 0;gap:10px}.sr-method-card .sr-method-cta::after{content:"›";font-size:20px}
+.sr-method-meta{border:1px solid var(--sr-line);border-radius:9px;padding:8px 12px;margin:8px 0 0;font-size:13px;color:var(--sr-muted)}.sr-method-meta summary{cursor:pointer;font-weight:600}.sr-method-meta p{margin:6px 0}.sr-indication-note{border-left:3px solid #c58b37;padding:8px 12px;background:var(--sr-bg);color:var(--sr-text);font-size:.92em}
+.ao-l14-image-button{display:inline-flex;align-items:center;justify-content:center;gap:7px;border-radius:8px;min-height:44px;font-size:13px!important}.ao-l14-image-button svg{height:18px;width:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round}
+.sr-article-nav ~ main .editorial-note{border-left:3px solid #c58b37;background:var(--sr-bg);color:var(--sr-text);padding:10px 12px;border-radius:7px;margin:12px 0;line-height:1.6}
+:root[data-ao-theme] .sr-article-nav + header :is(.sr-credits, .sr-credits a){color:var(--sr-text)!important}
+.sr-article-nav + header nav:empty{display:none}
+@media(prefers-reduced-motion:reduce){.sr-owner-atlas .sr-quick-panel{animation:none!important}}

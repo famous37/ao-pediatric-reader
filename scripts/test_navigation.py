@@ -56,17 +56,22 @@ def run():
                 assert page.locator('.sr-module-tabs a[aria-current=true]').count()==1
                 page.locator('.sr-module-tabs a[href="#clinical-resources"]').click()
                 assert page.locator('#clinical-resources').is_visible()
+                page.emulate_media(color_scheme='dark')
+                assert page.locator('#clinical-resources h2').evaluate('(el) => getComputedStyle(el).color')=='rgb(22, 59, 78)'
+                page.emulate_media(color_scheme='light')
                 assert page.locator('.sr-card:visible').count()==0
                 page.locator('.sr-module-tabs a').first.click()
                 assert page.locator('.sr-card:visible').count()>0
                 assert page.locator('html').get_attribute('data-ao-theme')=='light'
-                img=page.locator('.sr-card img').first
+                img=page.locator('.sr-card:visible img').first
                 img.scroll_into_view_if_needed()
                 page.wait_for_function('(img) => img.complete && img.naturalWidth > 0',arg=img.element_handle())
                 page.locator('.sr-card:visible .sr-card-actions a').first.click()
                 assert page.locator('.sr-step.sr-active').count()==1
                 page.locator('.sr-article-nav .sr-local-nav a').last.click()
                 assert page.locator('#ao-treatment-options').count()==1
+                assert page.locator('body').get_attribute('data-sr-options')=='true'
+                assert page.locator('.sr-method-card').count()>0
                 page.locator('main a[href$=".uk.html"]').first.click()
                 assert page.locator('.sr-article-nav').count()==1
                 page.locator('.sr-language').click()
