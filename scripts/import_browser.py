@@ -45,6 +45,18 @@ def main():
             dest.write_bytes(data)
         assert {p.relative_to(output).as_posix() for p in output.rglob("*") if p.is_file()} == set(manifest)
         assert all(sha(output / n) == h for n,h in manifest.items())
+    (output.parent / "scripts" / "site-sha256.json").write_bytes(raw)
     print("Verified and extracted 7099 browser files, 4481 PNG, 616 SVG")
+def verify_existing(output):
+    raw = (output.parent / "scripts" / "site-sha256.json").read_bytes()
+    assert hashlib.sha256(raw).hexdigest() == MANIFEST
+    manifest = json.loads(raw)
+    assert len(manifest) == 7099
+    assert {p.relative_to(output).as_posix() for p in output.rglob("*") if p.is_file()} == set(manifest)
+    assert all(not (output/n).is_symlink() and sha(output/n) == h for n,h in manifest.items())
+    print("Verified existing complete site")
 if __name__ == "__main__":
-    main()
+    if len(sys.argv) == 3 and sys.argv[1] == "--verify":
+        verify_existing(Path(sys.argv[2]))
+    else:
+        main()
