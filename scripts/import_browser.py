@@ -16,9 +16,12 @@ def main():
     archive = source.parent / "browser-v85.zip"
     with archive.open("wb") as dst:
         for i, expected in enumerate(PARTS):
-            p = source / f"ao-browser-v85.part-{i:02d}"
-            assert p.is_file() and sha(p) == expected, f"Part {i} mismatch"
-            assert p.stat().st_size == (41943040 if i < 15 else 2100480)
+            name = f"ao-browser-v85.part-{i:02d}"
+            matches = [p for p in source.rglob(name) if p.is_file() and not p.is_symlink()]
+            assert len(matches) == 1, f"Part {i}: expected exactly one file, found {len(matches)}"
+            p = matches[0]
+            assert p.stat().st_size == (41943040 if i < 15 else 2100480), f"Part {i}: size mismatch"
+            assert sha(p) == expected, f"Part {i}: SHA-256 mismatch"
             with p.open("rb") as src:
                 shutil.copyfileobj(src, dst)
     assert archive.stat().st_size == 631246080 and sha(archive) == ARCHIVE
