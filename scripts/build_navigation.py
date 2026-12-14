@@ -53,13 +53,16 @@ def steps(page,lang,r=None,card=None,stage=1):
             out.append(f'<a class="{cl}" href="{E(href)}"'+(' aria-current="step"' if i==stage else '')+f'><b>{i}</b>{E(l)}</a>')
         else:out.append(f'<span class="{cl}"><b>{i}</b>{E(l)}</span>')
     return '<nav class="sr-steps" aria-label="'+T(lang,'Клінічний маршрут','Clinical pathway')+'">'+''.join(out)+'</nav>'
-def footer(lang):
-    return '<footer class="sr-footer">'+E(T(lang,'Українська редакція AO Pediatric. Незалежне клінічне рецензування не завершено; звіряйте клінічно значущі рішення з оригіналом.','AO Pediatric Ukrainian edition. Independent clinical review is pending; consult the original for clinical decisions.'))+' · <a href="'+SRC+'">AO Surgery Reference</a></footer>'
+def footer(lang,page=None):
+    return '<footer class="sr-footer"><span>AO Pediatric</span> · <a href="'+SRC+'">AO Surgery Reference</a>'+(' · '+a(page,'ua/release-v100.html',T(lang,'Про редакцію','About the edition')) if page else '')+'</footer>'
+def theme_boot(page):
+    root=rel(page,'.')+'/'
+    return '<script>(function(){try{var k="ao-pediatric-l14:"+new URL('+json.dumps(root)+',location.href).href;var t=JSON.parse(localStorage.getItem(k)||"{}").theme;if(!["light","dark","system"].includes(t))t="system";document.documentElement.dataset.aoTheme=t;var d=t==="dark"||(t==="system"&&matchMedia("(prefers-color-scheme: dark)").matches);document.documentElement.style.colorScheme=d?"dark":"light";document.documentElement.style.backgroundColor=d?"#101d26":"#f3f6f7";}catch(e){}})();</script>'
 def shell(page,lang,label,body,other):
     # Inline the full stylesheet on anatomy landing pages: they remain usable even
     # when a stale service/CDN cache or embedded browser fails to load CSS.
     inline='<style>'+UI_CSS+'</style>' if 'sr-owner-map' in body else ''
-    return '<!doctype html><html lang="'+lang+'"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+E(label)+' | AO Pediatric</title><link rel="stylesheet" href="'+asset(page,'reader.css')+'">'+inline+'</head><body class="sr-nav-page">'+top(page,lang,other)+'<main class="sr-container">'+body+'</main>'+footer(lang)+'</body></html>'
+    return '<!doctype html><html lang="'+lang+'"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+E(label)+' | AO Pediatric</title>'+theme_boot(page)+'<link rel="stylesheet" href="'+asset(page,'reader.css')+'">'+inline+'</head><body class="sr-nav-page">'+top(page,lang,other)+'<main class="sr-container">'+body+'</main>'+footer(lang,page)+'</body></html>'
 def heading(label,desc=''):
     return '<div class="sr-heading"><h1>'+E(label)+'</h1>'+('<p>'+E(desc)+'</p>' if desc else '')+'</div>'
 
@@ -134,7 +137,7 @@ def cache_skeleton(out):
         print('AO pediatric anatomy source not cached; use original URL and navigation fallback:',type(exc).__name__)
 def owner_anatomical_map(page,lang):
     src=rel(page,USER_ART_PATH)
-    parts=['<figure class="sr-atlas sr-owner-atlas"><div class="sr-map-intro"><span class="sr-map-tag">'+T(lang,'АНАТОМІЧНИЙ ВИБІР','ANATOMICAL SELECTOR')+'</span><span>'+T(lang,'6 ділянок · 12 модулів','6 regions · 12 modules')+'</span></div><div class="sr-owner-map" style="position:relative;overflow:hidden;aspect-ratio:2/3"><img class="sr-owner-art" src="'+E(src)+'" width="1024" height="1536" style="position:absolute;inset:0;width:100%;height:100%;max-width:100%;object-fit:contain" alt="'+T(lang,'Дитина з візуалізацією кісток лівої половини тіла','Child with bones visualized on the left side of the body')+'"><svg class="sr-owner-lines" viewBox="0 0 1024 1536" aria-hidden="true" style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none">']
+    parts=['<figure class="sr-atlas sr-owner-atlas"><div class="sr-map-intro"><span class="sr-map-tag">'+T(lang,'Оберіть ділянку','Choose a region')+'</span></div><div class="sr-owner-map" style="position:relative;overflow:hidden;aspect-ratio:2/3"><img class="sr-owner-art" src="'+E(src)+'" width="1024" height="1536" style="position:absolute;inset:0;width:100%;height:100%;max-width:100%;object-fit:contain" alt="'+T(lang,'Дитина з візуалізацією кісток лівої половини тіла','Child with bones visualized on the left side of the body')+'"><svg class="sr-owner-lines" viewBox="0 0 1024 1536" aria-hidden="true" style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none">']
     for key,u,e,x,y,rs in ZONES:
         bx,by,mx,my=USER_POINTS[key]
         parts.append(f'<g data-leader="{key}"><path d="M{bx} {by} L{mx} {my}"/><circle cx="{bx}" cy="{by}" r="8"/></g>')
@@ -170,7 +173,7 @@ def home_html(page,lang):
     def group(rows,offset,label):
         return '<div class="sr-limb"><h2>'+E(label)+'</h2>'+''.join('<a class="sr-region" href="'+E(rel(page,region_page(r,lang)))+'"><b>'+str(i)+'</b><span>'+E(name(r,lang))+'</span><span aria-hidden="true">›</span></a>' for i,(r,_,_) in enumerate(rows,offset))+'</div>'
     search='<form class="sr-search" action="'+rel(page,search_page(lang))+'" method="get"><label class="sr-only" for="sr-q">'+T(lang,'Пошук','Search')+'</label><input id="sr-q" type="search" name="q" placeholder="'+T(lang,'Перелом, код AO/OTA, методика…','Fracture, AO/OTA code, technique…')+'" required maxlength="300"><input type="hidden" name="lang" value="'+lang+'"><button>'+T(lang,'Знайти','Search')+'</button></form>'
-    body=search+steps(page,lang)+heading(T(lang,'Дитяча травматологія','Pediatric trauma'),T(lang,'Оберіть анатомічну ділянку','Select an anatomical region'))+'<div class="sr-atlas-layout">'+anatomical_map(page,lang)+'<div class="sr-region-panel"><h2 class="sr-panel-title">'+T(lang,'Анатомічні ділянки','Anatomical regions')+'</h2>'+region_groups(page,lang)+'</div></div><div class="sr-secondary">'+a(page,f'navigation/{lang}/topics.html',T(lang,'Загальні принципи та базові методики','Principles and basic techniques'),'sr-button')+a(page,'ua/glossary.html',T(lang,'Термінологія','Terminology'),'sr-button')+a(page,'ua/bibliography-v81.html',T(lang,'Література','References'),'sr-button')+'</div>'
+    body=search+steps(page,lang)+heading(T(lang,'Дитяча травматологія','Pediatric trauma'),T(lang,'Оберіть анатомічну ділянку','Select an anatomical region'))+'<div class="sr-atlas-layout">'+anatomical_map(page,lang)+'<div class="sr-region-panel"'+(' data-map-fallback' if USER_ART else '')+'><h2 class="sr-panel-title">'+T(lang,'Анатомічні ділянки','Anatomical regions')+'</h2>'+region_groups(page,lang)+'</div></div><div class="sr-secondary">'+a(page,f'navigation/{lang}/topics.html',T(lang,'Загальні принципи та базові методики','Principles and basic techniques'),'sr-button')+a(page,'ua/glossary.html',T(lang,'Термінологія','Terminology'),'sr-button')+a(page,'ua/bibliography-v81.html',T(lang,'Література','References'),'sr-button')+'</div>'
     return shell(page,lang,T(lang,'Дитяча травматологія','Pediatric trauma'),body,home('en' if lang=='uk' else 'uk'))
 
 def main():
@@ -260,7 +263,7 @@ def main():
             elif r=='forearm-shaft':groups=[('both','Обидві кістки','Both bones'),('radius','Променева кістка','Radius'),('ulna','Ліктьова кістка','Ulna')]
             elif r=='tibial-shaft':groups=[('tibia','Великогомілкова кістка','Tibia'),('fibula','Малогомілкова кістка','Fibula')]
             assert set(c['group'] for c in cards[r]) <= {g[0] for g in groups}, (r,[c['group'] for c in cards[r]])
-            body+='<nav class="sr-local-nav" aria-label="'+T(lang,'Розділи модуля','Module sections')+'">'+''.join(f'<a href="#{g}">{E(T(lang,u,e))}</a>' for g,u,e in groups if any(c['group']==g for c in cards[r]))+'<a href="#clinical-resources">'+T(lang,'Клінічні матеріали','Clinical resources')+'</a></nav>'
+            body+='<nav class="sr-local-nav sr-module-tabs" aria-label="'+T(lang,'Розділи модуля','Module sections')+'">'+''.join(f'<a href="#{g}">{E(T(lang,u,e))}</a>' for g,u,e in groups if any(c['group']==g for c in cards[r]))+'<a href="#clinical-resources">'+T(lang,'Клінічні матеріали','Clinical resources')+'</a></nav>'
             for key,u,e in groups:
                 cs=[c for c in cards[r] if c['group']==key]
                 if not cs:continue
@@ -272,8 +275,8 @@ def main():
             body+='<section class="sr-section" id="clinical-resources"><h2>'+T(lang,'Клінічні матеріали','Clinical resources')+'</h2><div class="sr-resource-grid">'
             for seg,u,e in [('further-reading','Анатомія, діагностика та додаткові матеріали','Anatomy, assessment and further reading'),('approach','Хірургічні доступи','Approaches'),('preparation','Підготовка та укладання','Patient preparation')]:
                 rr=[x for x in regional[r] if len(x[4])>=3 and x[4][1]==seg];
-                if rr:body+='<details class="sr-resource" open><summary>'+T(lang,u,e)+'</summary><ul>'+''.join('<li>'+a(page,x[0 if lang=='uk' else 1],x[2 if lang=='uk' else 3])+'</li>' for x in rr)+'</ul></details>'
-            body+='</div>'+a(page,'pages/pediatric-trauma/'+r+('.uk.html' if lang=='uk' else '.html'),T(lang,'Огляд модуля та автори','Module overview and authors'))+'</section>'
+                if rr:body+='<details class="sr-resource"><summary>'+T(lang,u,e)+'</summary><ul>'+''.join('<li>'+a(page,x[0 if lang=='uk' else 1],x[2 if lang=='uk' else 3])+'</li>' for x in rr)+'</ul></details>'
+            body+='</div>'+a(page,'pages/pediatric-trauma/'+r+('.uk.html' if lang=='uk' else '.html'),T(lang,'Про розділ','About this section'))+'</section>'
             write(out,page,shell(page,lang,name(r,lang),body,other))
         page=f'navigation/{lang}/topics.html';body=crumb(page,lang,[(None,T(lang,'Загальні принципи','Principles'))])+heading(T(lang,'Загальні принципи','Principles'),T(lang,'Клінічні матеріали та базові техніки','Clinical resources and basic techniques'))
         for seg,u,e in [('further-reading','Основи дитячої травматології','Essentials of pediatric trauma'),('basic-technique','Базові хірургічні техніки','Basic surgical techniques')]:
@@ -290,11 +293,12 @@ def main():
         if card and stage==4:items.append((card['links'][lang][1],card['titles'][lang]))
         items.append((None,T(lang,'Визначення','Definition') if card_stage and stage==2 else T(lang,'Вибір лікування','Treatment options') if card_stage and stage==3 else m['title']))
         extra=top(path,lang,m['other'])+'<div class="sr-article-nav">'+crumb(path,lang,items)+steps(path,lang,r,card,stage)
-        if card:extra+='<nav class="sr-local-nav">'+a(path,card['links'][lang][0],T(lang,'Визначення перелому','Fracture definition'))+a(path,card['links'][lang][1],T(lang,'Методи лікування','Treatment options'))+'</nav>'
+        if card:extra+='<nav class="sr-local-nav sr-article-tabs">'+a(path,card['links'][lang][0],T(lang,'Визначення перелому','Fracture definition'))+a(path,card['links'][lang][1],T(lang,'Методи лікування','Treatment options'))+'</nav>'
         extra+='</div>'
         # Strip only technical header metadata; preserve authors, navigation to source and clinical cautions.
         match=re.search(r'<body\b[^>]*>',old,re.I);assert match,path
         old=old[:match.end()]+extra+old[match.end():]
+        old=old.replace('<head>','<head>'+theme_boot(path),1)
         old=old.replace('</head>','<link rel="stylesheet" href="'+asset(path,'reader.css')+'"></head>',1)
         hmatch=re.search(r'<header\b[^>]*>.*?</header>',old,re.S|re.I)
         if hmatch:
@@ -314,6 +318,10 @@ def main():
                 href=link.get('href','');
                 if href in seen:link.decompose()
                 else:seen.add(href)
+            for tag in list(header.find_all(['p','small'],recursive=False)):
+                if re.match(r'^(Автори розділу|Автори:|Authors|Section authors|Editor|Відповідальний редактор)',title(tag),re.I):
+                    details=BeautifulSoup('<details class="sr-credits"><summary>'+T(lang,'Автори та редактори','Authors and editors')+'</summary></details>','html.parser').details
+                    tag.replace_with(details);details.append(tag)
             if r and len(m['parts'])==1:
                 l=BeautifulSoup(a(path,region_page(r,lang),T(lang,'Обрати тип перелому','Choose fracture type'),'sr-button sr-primary'),'html.parser').a;header.append(l)
             old=old[:hmatch.start()]+str(header)+old[hmatch.end():]
@@ -322,13 +330,16 @@ def main():
         original_main=re.search(r'<main\b[^>]*>.*?</main>',p.read_text(encoding='utf-8'),re.S|re.I)
         result_main=re.search(r'<main\b[^>]*>.*?</main>',old,re.S|re.I)
         assert original_main and result_main and original_main.group(0)==result_main.group(0).replace('<span id="ao-treatment-options"></span>',''),path
-        old=old.replace('</body>',footer(lang)+'</body>',1)
+        old=old.replace('</body>',footer(lang,path)+'</body>',1)
+        # Keep original clinical markup; hide redundant paired-language controls only at presentation level.
         write(out,path,old);n+=1
     assert n==1926
     # Keep search behavior, remove purely technical wording on search landing.
-    p=out/'ua/fulltext-v100.html';h=soup(p);h.head.append(h.new_tag('link',rel='stylesheet',href=asset('ua/fulltext-v100.html','reader.css')));h.body.insert(0,BeautifulSoup(top('ua/fulltext-v100.html','uk','en/search.html'),'html.parser'))
+    p=out/'ua/fulltext-v100.html';h=soup(p);h.head.insert(0,BeautifulSoup(theme_boot('ua/fulltext-v100.html'),'html.parser'));h.head.append(h.new_tag('link',rel='stylesheet',href=asset('ua/fulltext-v100.html','reader.css')));h.body.insert(0,BeautifulSoup(top('ua/fulltext-v100.html','uk','en/search.html'),'html.parser'))
     for x in h.select('header > p, #search-form + p.hint'):x.decompose()
     h.select_one('#status').string='Введіть клінічний термін або код класифікації.'
+    for node in h.select('main p.hint'):
+        if 'Незалежна клінічна' in title(node):node.string='Пошук не відновлює відсутні фрагменти джерела.'
     write(out,'ua/fulltext-v100.html',str(h))
     page='ua/fulltext-v100.js';js=(source/page).read_text(encoding='utf-8')
     js=js.replace('Не вдалося завантажити локальний індекс.','Пошук тимчасово недоступний.').replace('Знайдено ${found.length} пар сторінок. Показано ${shown}.','Знайдено: ${found.length}. Показано: ${shown}.').replace('Індекс готовий: ${index.length} пар сторінок.','Введіть клінічний термін або код класифікації.')
@@ -336,11 +347,13 @@ def main():
     # English search interface reuses the same canonical search index.
     p=out/'ua/fulltext-v100.html';h=soup(p)
     for x in h.select('header > nav'):x.decompose()
+    for x in h.select('label[for=language],#language'):x['hidden']='hidden'
     write(out,'ua/fulltext-v100.html',str(h))
     h.html['lang']='en'
+    h.head.find('script',string=lambda t:t and 'ao-pediatric-l14:' in t).replace_with(BeautifulSoup(theme_boot('en/search.html'),'html.parser'))
     h.select_one('.sr-top').replace_with(BeautifulSoup(top('en/search.html','en','ua/fulltext-v100.html'),'html.parser'))
     h.title.string='AO Pediatric · Full-text search'
-    labels={'Повнотекстовий пошук':'Full-text search','Клінічний термін, методика або класифікаційний код':'Clinical term, technique or classification code','Наприклад: фізарний місток':'Example: physeal bridge','Мова пошуку':'Search language','Клінічний розділ':'Clinical section','Усі розділи':'All sections','Українська + English':'Ukrainian + English','Українська':'Ukrainian','Знайти':'Search','Очистити':'Clear','Результати пошуку':'Search results','Показати наступні 30 результатів':'Show next 30 results','Введіть клінічний термін або код класифікації.':'Enter a clinical term or classification code.','Для пошуку потрібно увімкнути JavaScript. Зміст доступний без нього.':'Enable JavaScript to search. Anatomical navigation remains available without it.','Робочий переклад. Незалежна клінічна верифікація не завершена. Пошук не відновлює відсутні фрагменти джерела.':'Working translation. Independent clinical review is pending. Search cannot recover missing source passages.'}
+    labels={'Повнотекстовий пошук':'Full-text search','Клінічний термін, методика або класифікаційний код':'Clinical term, technique or classification code','Наприклад: фізарний місток':'Example: physeal bridge','Мова пошуку':'Search language','Клінічний розділ':'Clinical section','Усі розділи':'All sections','Українська + English':'Ukrainian + English','Українська':'Ukrainian','Знайти':'Search','Очистити':'Clear','Результати пошуку':'Search results','Показати наступні 30 результатів':'Show next 30 results','Введіть клінічний термін або код класифікації.':'Enter a clinical term or classification code.','Для пошуку потрібно увімкнути JavaScript. Зміст доступний без нього.':'Enable JavaScript to search. Anatomical navigation remains available without it.','Пошук не відновлює відсутні фрагменти джерела.':'Search cannot recover missing source passages.'}
     for node in list(h.find_all(string=True)):
         if node.strip() in labels:node.replace_with(labels[node.strip()])
     for node in h.find_all(True):
@@ -355,6 +368,10 @@ def main():
     js=(out/'ua/fulltext-v100.js').read_text(encoding='utf-8')
     js=js.replace("const initial=readState", "const switcher=document.querySelector('.sr-language');function updateSwitch(){if(!switcher)return;const u=new URL(switcher.getAttribute('href'),location.href);u.search=stateParams(q.value,l.value,s.value).toString();switcher.href=u.href;}\nconst initial=readState")
     js=js.replace("s.value=initial.section;", "s.value=initial.section;updateSwitch();").replace("function remember(){", "function remember(){updateSwitch();")
+    js=js.replace("nav.append(link('UA',r[0],'uk'),link('EN',r[1],'en'));el.append(g,h,p,nav);","el.append(g,h,p);")
+    js=js.replace("const initial=readState(new URLSearchParams(location.search),sections);","const initial=readState(new URLSearchParams(location.search),sections);initial.lang=document.documentElement.lang==='en'?'en':'uk';")
+    js=js.replace("l.value='both'","l.value=document.documentElement.lang==='en'?'en':'uk'")
+    js=js.replace("if(lang!=='both')p.set('lang',lang);","if(lang!=='both')p.set('lang',lang);")
     write(out,'ua/fulltext-v100.js',js)
     for u,e in {'Пошук тимчасово недоступний.':'Search is temporarily unavailable.','Знайдено: ':'Found: ','. Показано: ':'. Showing: ','Введіть клінічний термін або код класифікації.':'Enter a clinical term or classification code.','Введіть пошуковий запит.':'Enter a search query.','Мовні версії документа':'Article languages'}.items():js=js.replace(u,e)
     section_names={r:e for r,u,e in REGIONS}

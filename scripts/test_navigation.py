@@ -46,13 +46,24 @@ def run():
                 assert page.locator('.sr-theme button[data-theme=dark]').get_attribute('aria-pressed')=='true'
                 page.locator('.sr-theme button[data-theme=light]').click()
                 assert page.locator('html').get_attribute('data-ao-theme')=='light'
-                page.locator('.sr-region[href*="proximal-humerus"]').click()
+                if page.locator('.sr-owner-map').count():
+                    assert not page.locator('[data-map-fallback]').is_visible()
+                    page.locator('.sr-zone[data-zone=shoulder]').click()
+                    page.locator('.sr-quick-link[href*="proximal-humerus"]').click()
+                else:
+                    page.locator('.sr-region[href*="proximal-humerus"]').click()
                 assert page.locator('.sr-card').count()==4
+                assert page.locator('.sr-module-tabs a[aria-current=true]').count()==1
+                page.locator('.sr-module-tabs a[href="#clinical-resources"]').click()
+                assert page.locator('#clinical-resources').is_visible()
+                assert page.locator('.sr-card:visible').count()==0
+                page.locator('.sr-module-tabs a').first.click()
+                assert page.locator('.sr-card:visible').count()>0
                 assert page.locator('html').get_attribute('data-ao-theme')=='light'
                 img=page.locator('.sr-card img').first
                 img.scroll_into_view_if_needed()
                 page.wait_for_function('(img) => img.complete && img.naturalWidth > 0',arg=img.element_handle())
-                page.locator('.sr-card-actions a').first.click()
+                page.locator('.sr-card:visible .sr-card-actions a').first.click()
                 assert page.locator('.sr-step.sr-active').count()==1
                 page.locator('.sr-article-nav .sr-local-nav a').last.click()
                 assert page.locator('#ao-treatment-options').count()==1
@@ -99,9 +110,20 @@ def run():
                 mobile.locator('.sr-theme button[data-theme=dark]').click()
                 assert mobile.locator('html').get_attribute('data-ao-theme')=='dark'
                 assert mobile.evaluate('document.documentElement.scrollWidth <= innerWidth + 2')
-                mobile.locator('.sr-region[href*="distal-tibia-fibula"]').click()
+                if mobile.locator('.sr-owner-map').count():
+                    mobile.locator('.sr-zone[data-zone=ankle]').click()
+                    mobile.locator('.sr-quick-link[href*="distal-tibia-fibula"]').click()
+                else:
+                    mobile.locator('.sr-region[href*="distal-tibia-fibula"]').click()
                 assert mobile.locator('.sr-card').count()>0
                 assert mobile.evaluate('document.documentElement.scrollWidth <= innerWidth + 2')
+                mobile.emulate_media(color_scheme='dark')
+                mobile.locator('.sr-theme button[data-theme=light]').click()
+                mobile.route('**/navigation/theme.*.js',lambda route:route.abort())
+                mobile.goto(base+'ua/',wait_until='load')
+                assert mobile.locator('html').get_attribute('data-ao-theme')=='light'
+                assert mobile.evaluate('getComputedStyle(document.documentElement).colorScheme')=='light'
+                mobile.unroute('**/navigation/theme.*.js')
                 browser.close()
         finally:
             server.shutdown()
