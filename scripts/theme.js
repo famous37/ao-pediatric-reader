@@ -1,7 +1,7 @@
 (()=>{'use strict';
-const script=document.currentScript,root=new URL('../',script.src),key='ao-pediatric-l14:'+root.href,allowed=['light','dark','system'];
+const script=document.currentScript,root=new URL('../',script.src),key='ao-pediatric-l14:'+root.href,allowed=['light','dark'];
 let memoryTheme=null;const read=()=>{try{return JSON.parse(localStorage.getItem(key)||'{}')||{}}catch{return memoryTheme?{theme:memoryTheme}:{}}};
-function apply(mode){if(!allowed.includes(mode))mode='system';document.documentElement.dataset.aoTheme=mode;const dark=mode==='dark'||(mode==='system'&&matchMedia('(prefers-color-scheme:dark)').matches);document.documentElement.style.colorScheme=dark?'dark':'light';document.documentElement.style.backgroundColor=dark?'#111f29':'#f4f8f7';document.querySelectorAll('.sr-theme button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.theme===mode)));}
+function apply(mode){if(!allowed.includes(mode))mode='light';document.documentElement.dataset.aoTheme=mode;const dark=mode==='dark';document.documentElement.style.colorScheme=dark?'dark':'light';document.documentElement.style.backgroundColor=dark?'#111f29':'#f4f8f7';document.querySelectorAll('.sr-theme button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.theme===mode)));}
 function set(mode){if(!allowed.includes(mode))return;memoryTheme=mode;const legacy=document.querySelector('.ao-l15-theme-label select');if(legacy&&legacy.value!==mode){legacy.value=mode;legacy.dispatchEvent(new Event('change',{bubbles:true}));}else{try{localStorage.setItem(key,JSON.stringify({...read(),theme:mode}));}catch{}}apply(mode);}
 function enhance(){
 const routes=window.AO_READER_ROUTES||{};
@@ -19,6 +19,7 @@ for(const a of document.querySelectorAll('main a[href],header a[href]')){
 const lang=document.documentElement.lang==='en'?'en':'uk';
 const svg=(d)=>'<svg viewBox="0 0 24 24" aria-hidden="true">'+d+'</svg>';
 const icons={light:svg('<circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4m11.2 11.2L19 19M5 19l1.4-1.4M17.6 6.4 19 5"/>'),dark:svg('<path d="M20 15.2A8.8 8.8 0 0 1 8.8 4 8.9 8.9 0 1 0 20 15.2Z"/>'),system:svg('<rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8m-4-4v4"/>')};
+document.querySelectorAll('.sr-theme button[data-theme="system"]').forEach(b=>b.remove());
 document.querySelectorAll('.sr-theme button').forEach(b=>{if(icons[b.dataset.theme])b.innerHTML=icons[b.dataset.theme];});
 const glyphs={expand:svg('<path d="M8 3H3v5m13-5h5v5M3 16v5h5m13-5v5h-5"/>'),shrink:svg('<path d="M3 8h5V3m13 5h-5V3M8 21v-5H3m13 5v-5h5"/>'),close:svg('<path d="m6 6 12 12M18 6 6 18"/>'),right:svg('<path d="m9 18 6-6-6-6"/>'),left:svg('<path d="m15 18-6-6 6-6"/>'),info:svg('<circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-8h.01"/>')};
 const themeBar=document.querySelector('.sr-theme');
@@ -58,6 +59,21 @@ if(switcher){const target=new URL(switcher.href,location.href);document.querySel
  }
 if(window.self!==window.top)document.documentElement.classList.add('sr-embedded');
 if(main){
+ // Inert source-site navigation placeholders have no usable href; the real AO source is retained in the header.
+ for(const n of main.querySelectorAll('[data-action="Back Navigation"]'))if(!n.matches('a[href],button')&&!n.querySelector('a[href],button')&&/^(?:Перейти до джерела|Go to reference|Back)?$/i.test(n.textContent.trim()))n.dataset.srRedundant='true';
+ // Restore exact treatment parent for shared techniques, including after language switching.
+ const from=new URL(location.href).searchParams.get('sr-from');
+ let parents=[];try{parents=JSON.parse(document.body.dataset.srParents||'[]');}catch{}
+ const parent=parents.find(p=>p.option===from);
+ if(parent){
+  const back=document.querySelector('.sr-back');if(back)back.href=new URL(parent.option,root).href;
+  const stages=[...document.querySelectorAll('.sr-steps .sr-step')];
+  const stageTargets=[null,parent.diagnosis,parent.option,location.href];
+  for(let i=0;i<stages.length;i++){let step=stages[i];if(i>0&&stageTargets[i]){if(step.tagName!=='A'){const a=document.createElement('a');a.className=step.className;a.append(...step.childNodes);step.replaceWith(a);step=a;}step.href=new URL(stageTargets[i],root).href;step.removeAttribute('aria-disabled');}step.classList.toggle('sr-active',i===3);step.classList.toggle('sr-completed',i<3);if(i===3)step.setAttribute('aria-current','step');else step.removeAttribute('aria-current');}
+  if(switcher&&routes[parent.option]){const to=new URL(switcher.href);to.searchParams.set('sr-from',routes[parent.option]);switcher.href=to.href;}
+  const oldBack=document.querySelector('.sr-back-to-options');if(oldBack)oldBack.href=new URL(parent.option,root).href;
+  const tabs=document.querySelectorAll('.sr-article-tabs a');if(tabs.length===2){tabs[0].href=new URL(parent.definition,root).href;tabs[1].href=new URL(parent.option,root).href;}
+ }
  // Keep clinical corrections, translated legends and cautions. Only suppress
  // explicit presentation metadata; the immutable source HTML is untouched.
  const text=n=>n.textContent.trim();
@@ -125,24 +141,32 @@ if(main){
  }
 if(document.body.dataset.srOptions==='true'){
 main.classList.add('sr-options-main');const articles=[...main.querySelectorAll(':scope > article')];const urls=new Set();
-const missing=articles.filter(a=>a.querySelector('[data-source-lacuna="indications"]'));
+const emptyIndications=new Map();
+for(const item of articles){
+ const h=[...item.querySelectorAll('h2,h3,h4')].find(n=>/^(Основні показання|Main indications)$/i.test(n.textContent.trim()));
+ if(!h)continue;
+ const box=h.parentElement,others=[...box.children].filter(n=>n!==h&&n.textContent.trim()&&!n.matches('[data-source-lacuna="indications"]'));
+ if(!others.length&&!item.querySelector('[data-source-lacuna="indications"]')&&!h.nextElementSibling?.textContent.trim())emptyIndications.set(item,h);
+}
+const missing=articles.filter(a=>a.querySelector('[data-source-lacuna="indications"]')||emptyIndications.has(a));
 if(missing.length){
  const note=document.createElement('details');note.className='sr-availability-note';const summary=document.createElement('summary');summary.innerHTML=glyphs.info+(uk?'Показання':'Indications');const message=document.createElement('p');
  message.textContent=missing.length===articles.length?(uk?'Показання до цих методик не наведено.':'Indications for these techniques are not specified.'):(uk?'Показання до окремих методик не наведено.':'Indications for some techniques are not specified.');
  note.append(summary,message);main.prepend(note);
  for(const a of missing){
-  const n=a.querySelector('[data-source-lacuna="indications"]');
-  if(missing.length===articles.length){n.dataset.srRedundant='true';const h=n.previousElementSibling;if(h?.matches('h3,h4'))h.dataset.srRedundant='true';}
-  else n.textContent=uk?'Показання не наведено.':'Indications not specified.';
+  const n=a.querySelector('[data-source-lacuna="indications"]'),h=n?.previousElementSibling||emptyIndications.get(a);
+  if(missing.length===articles.length){if(n)n.dataset.srRedundant='true';if(h?.matches('h2,h3,h4'))h.dataset.srRedundant='true';}
+  else if(n)n.textContent=uk?'Показання не наведено.':'Indications not specified.';
+  else if(h){const p=document.createElement('p');p.className='sr-indication-note';p.textContent=uk?'Показання не наведено.':'Indications not specified.';h.after(p);}
  }
 }
 
 for(const item of articles){
 item.classList.add('sr-method-card');
-const links=[...item.querySelectorAll('a[data-original-href]')].filter(a=>/^(Відкрити опис методики|Read more|View technique|Treatment technique)/i.test(a.textContent.trim()));
-for(const a of links){urls.add(a.href);a.classList.add('sr-method-cta');a.textContent=uk?'Обрати методику':'Choose treatment';}
+const links=[...item.querySelectorAll('a[data-original-href]')].filter(a=>/^(Відкрити опис методики|Обрати методику|Choose treatment|Read more|View technique|Treatment technique)/i.test(a.textContent.trim()));
+for(const a of links){urls.add(a.href);a.classList.add('sr-method-cta');a.textContent=uk?'Обрати методику':'Choose treatment';const target=new URL(a.href);const current=decodeURIComponent(location.pathname.slice(root.pathname.length));if(target.href.startsWith(root.href)&&routes[current]&&routes[decodeURIComponent(target.pathname.slice(root.pathname.length))]){target.searchParams.set('sr-from',current);a.href=target.href;}}
 const ratings=[...item.querySelectorAll('p')].filter(p=>/^(Рівень (?:навичок|хірургічної майстерності):|Оснащення:|Skill level:|Equipment:)/i.test(p.textContent.trim()));
-if(ratings.length){const d=document.createElement('details');d.className='sr-method-meta';const s=document.createElement('summary');s.textContent=lang==='uk'?'Навички та оснащення':'Skills and equipment';for(const p of ratings)p.textContent=p.textContent.replace(/\s*\(показник джерела\)/g,'');d.append(s,...ratings);item.append(d);}
+if(ratings.length){const d=document.createElement('details');d.className='sr-method-meta';const s=document.createElement('summary');s.textContent=lang==='uk'?'Навички та оснащення':'Skills and equipment';for(const p of ratings)p.textContent=p.textContent.replace(/\s*\((?:показник джерела|source indicator)\)/gi,'');d.append(s,...ratings);item.append(d);}
 for(const n of item.querySelectorAll('[data-source-lacuna="indications"]')){n.classList.add('sr-indication-note');}
 }
 for(const list of main.querySelectorAll(':scope > ul,:scope > ol')){const a=[...list.querySelectorAll('a[href]')];if(a.length>0&&a.every(x=>urls.has(x.href))&&list.querySelectorAll('li').length===a.length){list.dataset.srRedundant='true';const h=list.previousElementSibling;if(h?.matches('h2,h3')&&/^(Методики лікування|Treatment options|Treatment techniques)$/i.test(h.textContent.trim()))h.dataset.srRedundant='true';}}
@@ -297,6 +321,13 @@ if(bar&&!bar.querySelector('.sr-toolbar-details')){
 const details=document.createElement('details');details.className='sr-toolbar-details';const summary=document.createElement('summary');summary.textContent=lang==='uk'?'Налаштування читання':'Reading tools';details.append(summary);[...bar.children].forEach(n=>details.append(n));bar.append(details);
 bar.querySelectorAll('.ao-l14-actions a').forEach(a=>{if(/^(Зміст|Пошук|Contents|Search|EN\s*·)/i.test(a.textContent.trim()))a.dataset.srRedundant='true';});
 }
+if(main&&!bar&&lang==='en'){
+ const panel=document.createElement('details');panel.className='sr-toolbar-details sr-reader-tools';const summary=document.createElement('summary');summary.textContent='Reading settings';const controls=document.createElement('div');controls.className='sr-reading-controls';const value=document.createElement('span');value.setAttribute('aria-live','polite');
+ const font=()=>[15,17,19,21,23].includes(read().font)?read().font:17;
+ const update=n=>{document.documentElement.style.setProperty('--ao-reading-font',n+'px');value.textContent=n+' px';};
+ for(const [label,delta,name] of [['A−',-2,'Decrease font size'],['A+',2,'Increase font size']]){const b=document.createElement('button');b.type='button';b.textContent=label;b.setAttribute('aria-label',name);b.onclick=()=>{const n=Math.min(23,Math.max(15,font()+delta));try{localStorage.setItem(key,JSON.stringify({...read(),font:n}));}catch{}update(n);};controls.append(b);if(delta<0)controls.append(value);}
+ panel.append(summary,controls);main.before(panel);update(font());
+}
 const tabs=document.querySelector('.sr-module-tabs');
 if(tabs){
 const links=[...tabs.querySelectorAll('a[href^="#"]')],panels=links.map(a=>document.getElementById(a.hash.slice(1))).filter(Boolean);
@@ -333,6 +364,6 @@ addEventListener('resize',positionPanel);
 document.addEventListener('pointerdown',e=>{if(quick&&!quick.hidden&&!quick.contains(e.target)&&!e.target.closest('.sr-zone')){reset();current=null;}});
 quick?.querySelector('.sr-quick-close')?.addEventListener('click',()=>{reset();current?.focus({preventScroll:true});current=null;});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&quick&&!quick.hidden){reset();current?.focus({preventScroll:true});current=null;}});
-enhance();apply(read().theme||'system');document.querySelectorAll('.sr-theme button').forEach(b=>b.addEventListener('click',()=>set(b.dataset.theme)));const legacy=document.querySelector('.ao-l15-theme-label select');if(legacy){legacy.addEventListener('change',()=>apply(legacy.value));legacy.closest('label').hidden=true;}addEventListener('storage',e=>{if(e.key===key)apply(read().theme||'system');});addEventListener('pageshow',()=>apply(read().theme||'system'));matchMedia('(prefers-color-scheme:dark)').addEventListener('change',()=>{if(read().theme==='system')apply('system');});}
+enhance();const initial=read().theme==='dark'?'dark':'light';const legacy=document.querySelector('.ao-l15-theme-label select');if(legacy){if(legacy.value!==initial)set(initial);legacy.addEventListener('change',()=>apply(legacy.value));legacy.closest('label').hidden=true;}apply(initial);document.querySelectorAll('.sr-theme button').forEach(b=>b.addEventListener('click',()=>set(b.dataset.theme)));addEventListener('storage',e=>{if(e.key===key)apply(read().theme||'light');});addEventListener('pageshow',()=>apply(read().theme||'light'));}
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});else init();
 })();

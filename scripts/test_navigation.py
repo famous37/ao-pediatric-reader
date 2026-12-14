@@ -71,7 +71,7 @@ def audit_r13(source,base,browser):
             audit.goto(base+lang+'/',wait_until='load')
             audit.locator('.sr-fullscreen').wait_for()
             layout(audit,(lang,width,height))
-            for mode in ['dark','light','system']:
+            for mode in ['dark','light']:
                 audit.locator('.sr-theme button[data-theme='+mode+']').click()
                 assert audit.locator('html').get_attribute('data-ao-theme')==mode,(lang,width,mode)
             if audit.locator('.sr-owner-map').count():
@@ -92,7 +92,7 @@ def audit_r13(source,base,browser):
             for width in [320,390,430,1280]:
                 audit.set_viewport_size({'width':width,'height':844})
                 assert audit.locator('.sr-module-tabs').evaluate('''e=>{const r=e.getBoundingClientRect();return [...e.querySelectorAll("a")].every(a=>{const b=a.getBoundingClientRect();return b.left>=r.left-1&&b.right<=r.right+1&&a.scrollWidth<=a.clientWidth+2&&a.scrollHeight<=a.clientHeight+2})}'''),(path,width)
-                for mode in ['light','dark','system']:
+                for mode in ['light','dark']:
                     audit.locator('.sr-theme button[data-theme='+mode+']').click()
                     for tab in audit.locator('.sr-module-tabs a').all():
                         tab.click()
@@ -155,12 +155,12 @@ def audit_r13(source,base,browser):
         layout(audit,(path,'CSS unavailable'))
         assert audit.locator('.sr-about').evaluate('e=>getComputedStyle(e).display')=='grid'
         audit.unroute('**/navigation/reader.*.css')
-    for version in ['79eb0bd1df9a','f48288c9ff56','9a27ca9aaf0d','ca58449e53c3','5ff9ba3c7f5d','7d221ecb945c','a57556b702f4','2ce5286af728','590313708837']:
+    for version in ['79eb0bd1df9a','f48288c9ff56','9a27ca9aaf0d','ca58449e53c3','5ff9ba3c7f5d','7d221ecb945c','a57556b702f4','2ce5286af728','590313708837','b8db0fac7ef1','f6ec61abde3a']:
         for stem,ext in [('reader','css'),('theme','js'),('routes','js'),('previews','json')]:
             res=audit.request.get(base+f'navigation/{stem}.{version}.{ext}')
             assert res.ok,(version,stem,res.status)
             assert res.body()==(source/f'navigation/{stem}.{ext}').read_bytes(),(version,stem)
-    print('R21: bilingual about pages survive unavailable CSS; 36 previous resource URLs verified.')
+    print('R21: bilingual about pages survive unavailable CSS; 44 previous resource URLs verified.')
     preview_file=source/'navigation/previews.json'
     assert all(p.read_bytes()==preview_file.read_bytes() for p in (source/'navigation').glob('previews.*.json'))
     upgrades=json.loads(preview_file.read_text(encoding='utf-8'))
@@ -221,6 +221,27 @@ def audit_r13(source,base,browser):
             if 'nonaccidental' in path and suffix=='.uk.html':
                 assert audit.locator('[data-clinical-warning="source-verification"]').is_visible(),path
     print('R21: legacy article layouts, 10 bilingual screenshot regression pages, direct gallery access and clinical warnings verified.')
+    # Actual paired treatment page from the reported screenshot, not a synthetic fixture.
+    for suffix in ['.uk.html','.html']:
+        uk=suffix=='.uk.html'
+        path='supplement/93030b51e5316c01cd87'+suffix
+        audit.goto(base+path,wait_until='load')
+        audit.locator('html.sr-ui-ready').wait_for()
+        assert audit.locator('.sr-method-card').count()==5,path
+        assert audit.locator('.sr-method-cta:visible').count()==5,path
+        assert audit.locator('.sr-method-card h3:visible').filter(has_text='Основні показання' if uk else 'Main indications').count()==0,path
+        assert audit.locator('.sr-availability-note').count()==1,path
+        assert audit.locator('.sr-toolbar-details').count()==1,path
+        assert audit.locator('.sr-back').get_attribute('href').endswith('0da1ddf87cb3bb3f3683'+suffix),path
+        for mode in ['light','dark']:
+            audit.locator('.sr-theme button[data-theme='+mode+']').click()
+            cta=audit.locator('.sr-method-cta').first
+            assert cta.evaluate('e=>getComputedStyle(e).display==="flex"&&e.getBoundingClientRect().height>=48'),(path,mode)
+        audit.locator('.sr-method-cta').first.click()
+        assert audit.locator('.sr-back').evaluate('e=>new URL(e.href).pathname.endsWith("93030b51e5316c01cd87'+suffix+'")'),path
+        audit.locator('.sr-back').click()
+        assert audit.url.endswith(path),path
+    print('R22: bilingual treatment CTAs, empty indications, reading tools and contextual return verified.')
     audit.close()
     print('R17 typography: 16px navigation and pathway labels, 15px anatomy labels, larger clinical previews and responsive bounds verified.')
     print('R13: 1926 exact language switches; 121 bilingual fracture cards; 484 treatment/definition targets; 24 region pages; 10 responsive home layouts; keyboard, themes, fullscreen and iframe checks passed.')
@@ -267,11 +288,15 @@ def run():
                 assert page.locator('.sr-theme button[data-theme=dark]').get_attribute('aria-pressed')=='true'
                 dark_palette=page.evaluate("getComputedStyle(document.documentElement).getPropertyValue('--sr-bg').trim()")
                 page.emulate_media(color_scheme='dark')
-                page.locator('.sr-theme button[data-theme=system]').click()
+                assert page.locator('.sr-theme button').count()==2
                 assert page.evaluate("getComputedStyle(document.documentElement).getPropertyValue('--sr-bg').trim()")==dark_palette
-                assert page.evaluate("getComputedStyle(document.documentElement).getPropertyValue('--ao-bg').trim()")==dark_palette
                 page.emulate_media(color_scheme='light')
-                assert page.evaluate("getComputedStyle(document.documentElement).getPropertyValue('--sr-bg').trim()")=='#f4f8f7'
+                assert page.evaluate("getComputedStyle(document.documentElement).getPropertyValue('--sr-bg').trim()")==dark_palette
+                fresh=browser.new_page(viewport={'width':390,'height':844},color_scheme='dark')
+                fresh.goto(base+'ua/',wait_until='load')
+                assert fresh.locator('html').get_attribute('data-ao-theme')=='light'
+                assert fresh.locator('.sr-theme button[data-theme=light]').get_attribute('aria-pressed')=='true'
+                fresh.close()
                 page.locator('.sr-theme button[data-theme=light]').click()
                 assert page.locator('html').get_attribute('data-ao-theme')=='light'
                 if page.locator('.sr-owner-map').count():
@@ -457,12 +482,12 @@ def run():
                 assert mobile.locator('html').get_attribute('data-ao-theme')=='light'
                 assert mobile.evaluate('getComputedStyle(document.documentElement).colorScheme')=='light'
                 mobile.unroute('**/navigation/theme.*.js')
-                # Explicit and automatic themes must resolve identically on a real article.
+                # Explicit theme must persist independently of the operating system.
                 page.goto(base+'supplement/c49fa88b5cf345205cea.uk.html',wait_until='load')
                 page.emulate_media(color_scheme='dark')
                 page.locator('.sr-theme button[data-theme=dark]').click()
                 palette=page.locator('main.article').evaluate('(e)=>[getComputedStyle(e).color,getComputedStyle(document.body).backgroundColor]')
-                page.locator('.sr-theme button[data-theme=system]').click()
+                page.emulate_media(color_scheme='light')
                 assert page.locator('main.article').evaluate('(e)=>[getComputedStyle(e).color,getComputedStyle(document.body).backgroundColor]')==palette
                 page.locator('.sr-theme button[data-theme=light]').click()
                 assert page.locator('main.article').evaluate('(e)=>getComputedStyle(e).color')!=palette[0]

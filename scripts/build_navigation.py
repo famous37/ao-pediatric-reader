@@ -22,7 +22,7 @@ def soup(p):return BeautifulSoup(p.read_text(encoding='utf-8'),'html.parser')
 UI_CSS=''
 UI_VERSION='dev'
 # Previously published asset URLs remain valid for cached HTML in embedded readers.
-COMPAT_VERSIONS=('79eb0bd1df9a','f48288c9ff56','9a27ca9aaf0d','ca58449e53c3','5ff9ba3c7f5d','7d221ecb945c','a57556b702f4','2ce5286af728','590313708837')
+COMPAT_VERSIONS=('79eb0bd1df9a','f48288c9ff56','9a27ca9aaf0d','ca58449e53c3','5ff9ba3c7f5d','7d221ecb945c','a57556b702f4','2ce5286af728','590313708837','b8db0fac7ef1','f6ec61abde3a')
 def rel(page,target):return posixpath.relpath(target,posixpath.dirname(page) or '.')
 def asset(page,filename):
     stem,ext=filename.rsplit('.',1)
@@ -52,7 +52,9 @@ def write(root,p,s):
     dest=root/p;dest.parent.mkdir(parents=True,exist_ok=True);dest.write_text(s,encoding='utf-8')
 def title(node):return node.get_text(' ',strip=True) if node else ''
 def top(page,lang,other):
-    return '<div class="sr-top"><div class="sr-top-inner">'+a(page,home(lang),'AO Pediatric','sr-brand')+'<span class="sr-top-sub">'+E(T(lang,'Дитяча травматологія','Pediatric trauma'))+'</span><nav aria-label="'+T(lang,'Основна навігація','Main navigation')+'">'+a(page,home(lang),T(lang,'Анатомія','Anatomy'))+a(page,f'navigation/{lang}/topics.html',T(lang,'Загальні принципи','Principles'))+a(page,search_page(lang),T(lang,'Пошук','Search'))+a(page,other,'EN' if lang=='uk' else 'UA','sr-language')+'</nav><div class="sr-theme"><button type="button" data-theme="light" aria-label="'+T(lang,'Світла тема','Light theme')+'" title="'+T(lang,'Світла тема','Light theme')+'"><span aria-hidden="true">☀</span></button><button type="button" data-theme="dark" aria-label="'+T(lang,'Темна тема','Dark theme')+'" title="'+T(lang,'Темна тема','Dark theme')+'"><span aria-hidden="true">☾</span></button><button type="button" data-theme="system" aria-label="'+T(lang,'Системна тема','System theme')+'" title="'+T(lang,'Системна тема','System theme')+'"><span aria-hidden="true">◐</span></button></div></div></div><script defer src="'+E(asset(page,'theme.js'))+'"></script>'
+    return '<div class="sr-top"><div class="sr-top-inner">'+a(page,home(lang),'AO Pediatric','sr-brand')+'<span class="sr-top-sub">'+E(T(lang,'Дитяча травматологія','Pediatric trauma'))+'</span><nav aria-label="'+T(lang,'Основна навігація','Main navigation')+'">'+a(page,home(lang),T(lang,'Анатомія','Anatomy'))+a(page,f'navigation/{lang}/topics.html',T(lang,'Загальні принципи','Principles'))+a(page,search_page(lang),T(lang,'Пошук','Search'))+a(page,other,'EN' if lang=='uk' else 'UA','sr-language')+'</nav><div class="sr-theme"><button type="button" data-theme="light" aria-label="'+T(lang,'Світла тема','Light theme')+'" title="'+T(lang,'Світла тема','Light theme')+'"><span aria-hidden="true">☀</span></button><button type="button" data-theme="dark" aria-label="'+T(lang,'Темна тема','Dark theme')+'" title="'+T(lang,'Темна тема','Dark theme')+'"><span aria-hidden="true">☾</span></button></div></div></div><script defer src="'+E(asset(page,'theme.js'))+'"></script>'
+def back_link(page,lang,target):
+    return a(page,target,T(lang,'Назад','Back'),'sr-back sr-button')
 def crumb(page,lang,items):
     return '<nav class="sr-crumb" aria-label="'+T(lang,'Шлях навігації','Breadcrumb')+'">'+a(page,home(lang),T(lang,'Головна','Home'))+''.join('<span aria-hidden="true">›</span>'+ (a(page,p,l) if p else '<span aria-current="page">'+E(l)+'</span>') for p,l in items)+'</nav>'
 def steps(page,lang,r=None,card=None,stage=1):
@@ -70,7 +72,7 @@ def footer(lang,page=None):
     return '<footer class="sr-footer"><span>AO Pediatric</span> · <a href="'+SRC+'">AO Surgery Reference</a>'+(' · '+a(page,T(lang,'ua/release-v100.html','en/about.html'),T(lang,'Про редакцію','About the edition')) if page else '')+'</footer>'
 def theme_boot(page):
     root=rel(page,'.')+'/'
-    return '<script>(function(){try{var k="ao-pediatric-l14:"+new URL('+json.dumps(root)+',location.href).href;var t=JSON.parse(localStorage.getItem(k)||"{}").theme;if(!["light","dark","system"].includes(t))t="system";document.documentElement.dataset.aoTheme=t;var d=t==="dark"||(t==="system"&&matchMedia("(prefers-color-scheme: dark)").matches);document.documentElement.style.colorScheme=d?"dark":"light";document.documentElement.style.backgroundColor=d?"#111f29":"#f4f8f7";}catch(e){document.documentElement.dataset.aoTheme="system";}})();</script>'
+    return '<script>(function(){try{var k="ao-pediatric-l14:"+new URL('+json.dumps(root)+',location.href).href;var t=JSON.parse(localStorage.getItem(k)||"{}").theme;if(t!=="dark")t="light";document.documentElement.dataset.aoTheme=t;var d=t==="dark";document.documentElement.style.colorScheme=d?"dark":"light";document.documentElement.style.backgroundColor=d?"#111f29":"#f4f8f7";}catch(e){document.documentElement.dataset.aoTheme="light";document.documentElement.style.colorScheme="light";}})();</script>'
 def shell(page,lang,label,body,other):
     # Inline the full stylesheet on anatomy landing pages: they remain usable even
     # when a stale service/CDN cache or embedded browser fails to load CSS.
@@ -161,12 +163,12 @@ def owner_anatomical_map(page,lang):
     src=rel(page,USER_ART_PATH)
     parts=['<figure class="sr-atlas sr-owner-atlas" data-sr-model="'+USER_ART_MODEL+'"><div class="sr-map-intro"><span class="sr-map-tag">'+T(lang,'Анатомічна карта','Anatomical map')+'</span></div><div class="sr-owner-map" style="position:relative;overflow:hidden;aspect-ratio:2/3"><img class="sr-owner-art" src="'+E(src)+'" width="1024" height="1536" style="position:absolute;inset:0;width:100%;height:100%;max-width:100%;object-fit:contain" alt="'+T(lang,'Дитина з візуалізацією кісток лівої половини тіла','Child with bones visualized on the left side of the body')+'"><svg class="sr-owner-lines" viewBox="0 0 1024 1536" aria-hidden="true" style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none">']
     for key,u,e,x,y,rs in ZONES:
-        bx,by,mx,my=USER_POINTS[key]
+        bx,by,mx,my=USER_POINTS[key];mx=174 if key=='hip' else 850
         parts.append(f'<g data-leader="{key}"><path d="M{bx} {by} L{mx} {my}"/><circle cx="{bx}" cy="{by}" r="8"/></g>')
     parts.append('</svg>')
     short={'shoulder':('Плече','Shoulder'),'elbow':('Лікоть','Elbow'),'wrist':('Зап’ясток','Wrist'),'hip':('Кульша','Hip'),'knee':('Коліно','Knee'),'ankle':('Гомілка','Ankle')}
     for key,u,e,x,y,rs in ZONES:
-        bx,by,mx,my=USER_POINTS[key];label=T(lang,*short[key])
+        bx,by,mx,my=USER_POINTS[key];mx=174 if key=='hip' else 850;label=T(lang,*short[key])
         parts.append(f'<a class="sr-zone sr-owner-zone" href="#zone-{key}" data-zone="{key}" aria-controls="sr-zone-picker" aria-expanded="false" aria-label="{E(T(lang,u,e))}" style="--x:{mx/1024*100:.4f}%;--y:{my/1536*100:.4f}%"><span class="sr-zone-plus" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></span><span class="sr-zone-label">{E(label)}</span></a>')
     parts.append('</div><div class="sr-quick-panel" id="sr-zone-picker" hidden role="region" aria-labelledby="sr-zone-heading"><div class="sr-quick-head"><h2 id="sr-zone-heading" tabindex="-1"></h2><button type="button" class="sr-quick-close" aria-label="'+T(lang,'Закрити вибір','Close selection')+'">×</button></div><div class="sr-quick-links"></div></div><figcaption class="sr-owner-caption">'+T(lang,'Натисніть на потрібну ділянку.','Tap an anatomical region.')+'</figcaption></figure>')
     return ''.join(parts)
@@ -405,7 +407,7 @@ def main():
     for lang in ('uk','en'):
         write(out,home(lang),home_html(home(lang),lang))
         for r,_,_ in REGIONS:
-            page=region_page(r,lang);other=region_page(r,'en' if lang=='uk' else 'uk');body=crumb(page,lang,[(None,name(r,lang))])+steps(page,lang,r,stage=2)+heading(name(r,lang),T(lang,'Оберіть тип перелому','Select fracture type'))
+            page=region_page(r,lang);other=region_page(r,'en' if lang=='uk' else 'uk');body=back_link(page,lang,home(lang))+crumb(page,lang,[(None,name(r,lang))])+steps(page,lang,r,stage=2)+heading(name(r,lang),T(lang,'Оберіть тип перелому','Select fracture type'))
             groups=[('epi','Епіфізарні та епіметафізарні переломи','Epiphyseal and epimetaphyseal'),('meta','Метафізарні переломи','Metaphyseal'),('shaft','Діафізарні переломи','Diaphyseal'),('other','Інші ушкодження','Other injuries')]
             if r=='distal-forearm':groups=[('meta-both','Метафізарні переломи обох кісток','Metaphyseal both bones'),('meta-radius','Метафізарні переломи променевої кістки','Metaphyseal radius'),('meta-ulna','Метафізарні переломи ліктьової кістки','Metaphyseal ulna'),('epi-both','Епіфізарні переломи обох кісток','Epiphyseal both bones'),('epi-radius','Епіфізарні переломи променевої кістки','Epiphyseal radius'),('epi-ulna','Епіфізарні переломи ліктьової кістки','Epiphyseal ulna')]
             elif r=='proximal-forearm':groups=[('epi-radius','Променева кістка — епіфізарні переломи','Radius, epiphyseal'),('meta-radius','Променева кістка — метафізарні переломи','Radius, metaphyseal'),('meta-ulna','Ліктьова кістка — метафізарні переломи','Ulna, metaphyseal'),('both','Ушкодження обох кісток','Both bone injuries')]
@@ -428,7 +430,7 @@ def main():
                 if rr:body+='<details class="sr-resource"><summary>'+T(lang,u,e)+'</summary><ul>'+''.join('<li>'+a(page,x[0 if lang=='uk' else 1],x[2 if lang=='uk' else 3])+'</li>' for x in rr)+'</ul></details>'
             body+='</div>'+a(page,'pages/pediatric-trauma/'+r+('.uk.html' if lang=='uk' else '.html'),T(lang,'Про розділ','About this section'),'sr-button sr-region-about')+'</section>'
             write(out,page,shell(page,lang,name(r,lang),body,other))
-        page=f'navigation/{lang}/topics.html';body=crumb(page,lang,[(None,T(lang,'Загальні принципи','Principles'))])+heading(T(lang,'Загальні принципи','Principles'),T(lang,'Клінічні матеріали та базові техніки','Clinical resources and basic techniques'))
+        page=f'navigation/{lang}/topics.html';body=back_link(page,lang,home(lang))+crumb(page,lang,[(None,T(lang,'Загальні принципи','Principles'))])+heading(T(lang,'Загальні принципи','Principles'),T(lang,'Клінічні матеріали та базові техніки','Clinical resources and basic techniques'))
         for seg,u,e in [('further-reading','Основи дитячої травматології','Essentials of pediatric trauma'),('basic-technique','Базові хірургічні техніки','Basic surgical techniques')]:
             rr=[x for x in topics if x[4] and x[4][0]==seg];body+='<section class="sr-section"><h2>'+T(lang,u,e)+'</h2><div class="sr-topic-grid">'+''.join(a(page,x[0 if lang=='uk' else 1],x[2 if lang=='uk' else 3],'sr-topic') for x in rr)+'</div></section>'
         write(out,page,shell(page,lang,T(lang,'Загальні принципи','Principles'),body,f'navigation/{"en" if lang=="uk" else "uk"}/topics.html'))
@@ -452,14 +454,16 @@ def main():
         if r:items.append((diagnosis_page(r,lang,card),name(r,lang)))
         if card and stage==4:items.append((card['links'][lang][1],card['titles'][lang]))
         items.append((None,T(lang,'Визначення','Definition') if card_stage and stage==2 else T(lang,'Вибір лікування','Treatment options') if card_stage and stage==3 else m['title']))
-        extra=top(path,lang,m['other'])+'<div class="sr-article-nav">'+crumb(path,lang,items)+steps(path,lang,r,card,stage)
+        parent=(card['links'][lang][1] if card and stage==4 else card['links'][lang][0] if card and stage==3 else diagnosis_page(r,lang,card) if r else f'navigation/{lang}/topics.html')
+        extra=top(path,lang,m['other'])+'<div class="sr-article-nav">'+back_link(path,lang,parent)+crumb(path,lang,items)+steps(path,lang,r,card,stage)
         if card:
             extra+='<nav class="sr-local-nav sr-article-tabs" aria-label="'+T(lang,'Перелом і лікування','Fracture and treatment')+'">'+a(path,card['links'][lang][0],T(lang,'Визначення перелому','Fracture definition'),current='page' if stage==2 else None)+a(path,card['links'][lang][1],T(lang,'Методи лікування','Treatment options'),current='page' if stage==3 else None)+'</nav>'
             if stage==4:extra+='<div class="sr-path-context">'+a(path,card['links'][lang][1],T(lang,'Усі методи цього перелому','All treatment options'),'sr-back-to-options')+'</div>'
         extra+='</div>'
         # Strip only technical header metadata; preserve authors, navigation to source and clinical cautions.
         match=re.search(r'<body\b[^>]*>',old,re.I);assert match,path
-        old=old[:match.start()]+match.group(0)[:-1]+' data-sr-stage="'+str(stage)+'" data-sr-options="'+('true' if card_stage and stage==3 else 'false')+'">'+extra+old[match.end():]
+        parents=[{'option':c['links'][lang][1],'definition':c['links'][lang][0],'diagnosis':diagnosis_page(c['r'],lang,c)} for c in candidates]
+        old=old[:match.start()]+match.group(0)[:-1]+' data-sr-parents="'+E(json.dumps(parents,ensure_ascii=False,separators=(',',':')))+'" data-sr-stage="'+str(stage)+'" data-sr-options="'+('true' if card_stage and stage==3 else 'false')+'">'+extra+old[match.end():]
         old=old.replace('<head>','<head>'+theme_boot(path),1)
         old=old.replace('</head>','<link rel="stylesheet" href="'+asset(path,'reader.css')+'"><script defer src="'+asset(path,'routes.js')+'"></script></head>',1)
         hmatch=re.search(r'<header\b[^>]*>.*?</header>',old,re.S|re.I)
@@ -467,7 +471,7 @@ def main():
             header=BeautifulSoup(hmatch.group(0),'html.parser').header
             for tag in header.find_all(['p','small'],recursive=False):
                 tx=title(tag);low=tx.lower()
-                if tag.get('class') and 'figure-meta' in tag['class'] or (re.search(r'(\bv\d+\b|\brc\b|локальн(ий|ого) читач|офлайн|наявність ілюстрацій перевірено|українська навігація|локальні файли|illustrations available)',low,re.I) and not re.search(r'автор|editor|author|показан|застереж|contraindicat',low,re.I)):
+                if tag.get('class') and 'figure-meta' in tag['class'] or (re.search(r'(\bv\d+\b|\brc\b|локальн(ий|ого) читач|офлайн|наявність ілюстрацій перевірено|українська навігація|локальні файли|illustrations available|offline copy|working translation)',low,re.I) and not re.search(r'автор|editor|author|показан|застереж|contraindicat',low,re.I)):
                     tag.decompose()
             for link in header.select('a'):
                 href=link.get('href','');target=local(path,href)

@@ -599,3 +599,17 @@ details[open]>summary .sr-disclosure-icon{transform:rotate(90deg)}
 /* R21.1: give unloaded clinical images a layout box without distorting
    their native proportions after loading. Prevents zero-height lazy images. */
 :root[data-ao-theme] body main.article img.sr-tappable-image{aspect-ratio:auto 4 / 3}
+
+/* R22 — compact bilingual controls and unobstructed original anatomy. */
+.sr-top .sr-theme [data-theme="system"]{display:none!important}
+:root[data-ao-theme] body .sr-owner-atlas .sr-owner-zone{width:min(108px,33%)!important;height:44px!important;min-height:44px!important;padding:0 4px;gap:4px}
+:root[data-ao-theme] body .sr-owner-zone .sr-zone-plus{width:15px;height:15px;flex:0 0 15px}
+:root[data-ao-theme] body .sr-owner-zone .sr-zone-label{font-size:15px;white-space:normal;overflow-wrap:normal;line-height:1.1}
+:root[data-ao-theme] body .sr-owner-zone .sr-zone-plus svg{width:10px;height:10px}
+@media(max-width:360px){:root[data-ao-theme] body .sr-owner-zone .sr-zone-plus{display:none}}
+:root[data-ao-theme] body .sr-back{display:inline-flex;justify-content:flex-start;gap:9px;min-height:44px;padding:6px 14px;margin:0 0 8px;text-decoration:none;color:var(--sr-blue);font-weight:650}
+.sr-back::before{content:"";width:9px;height:9px;border-left:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(45deg)}
+:root[data-ao-theme] body .sr-method-card .sr-method-cta{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;min-height:50px;border-radius:9px;background:var(--sr-primary)!important;color:var(--sr-on-primary)!important;text-decoration:none;font-weight:650}
+:root[data-ao-theme] body .sr-reader-tools{width:min(calc(100% - 24px),968px);margin:12px auto;padding:8px 12px;border:1px solid var(--sr-line);border-radius:var(--sr-panel-radius);background:var(--sr-surface);color:var(--sr-text)}
+.sr-reading-controls{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 0}
+.sr-reading-controls button{min-width:44px;min-height:44px;border:1px solid var(--sr-outline);border-radius:9px;background:var(--sr-control);color:var(--sr-text);font:inherit;cursor:pointer}
