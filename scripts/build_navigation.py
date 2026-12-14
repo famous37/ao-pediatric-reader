@@ -517,7 +517,7 @@ def main():
         extra+='</div>'
         # Strip only technical header metadata; preserve authors, navigation to source and clinical cautions.
         match=re.search(r'<body\b[^>]*>',old,re.I);assert match,path
-        parents=[{'option':c['links'][lang][1],'definition':c['links'][lang][0],'diagnosis':diagnosis_page(c['r'],lang,c)} for c in candidates]
+        parents=[{'option':c['links'][lang][1],'definition':c['links'][lang][0],'diagnosis':diagnosis_page(c['r'],lang,c),'title':c['titles'][lang]} for c in candidates]
         old=old[:match.start()]+match.group(0)[:-1]+' data-sr-parents="'+E(json.dumps(parents,ensure_ascii=False,separators=(',',':')))+'" data-sr-stage="'+str(stage)+'" data-sr-options="'+('true' if card_stage and stage==3 else 'false')+'">'+extra+old[match.end():]
         # Normalize the presentation viewport without touching clinical main markup.
         old=re.sub(r'(<meta\b[^>]*\bname=["\']viewport["\'][^>]*>)',lambda m: re.sub(r'\bcontent=["\'][^"\']*["\']','content="width=device-width,initial-scale=1,viewport-fit=cover"',m.group(0),count=1),old,count=1,flags=re.I)

@@ -193,6 +193,21 @@ def audit_r13(source,base,browser):
             audit.locator('.sr-fullscreen').wait_for()
             layout(audit,path)
             assert audit.locator('.sr-card').count()>0,path
+            # R29: direct resource routes activate the correct module and survive language switching.
+            for index in range(audit.locator('.sr-resource-shortcuts a[href*="#resource-"]').count()):
+                link=audit.locator('.sr-resource-shortcuts a[href*="#resource-"]').nth(index)
+                href=link.get_attribute('href')
+                fragment=href.split('#',1)[1]
+                link.click()
+                assert audit.locator('#clinical-resources').is_visible(),(path,fragment)
+                assert audit.locator('#'+fragment).evaluate('e=>e.open'),(path,fragment)
+                assert audit.locator('.sr-module-tabs a[href="#clinical-resources"]').get_attribute('aria-current')=='true'
+                assert audit.locator('.sr-language').get_attribute('href').endswith('#'+fragment)
+                audit.locator('.sr-language').click()
+                assert audit.locator('#'+fragment).evaluate('e=>e.open'),(path,fragment,'language')
+                audit.locator('.sr-language').click()
+                assert audit.locator('#'+fragment).evaluate('e=>e.open'),(path,fragment,'return')
+            audit.locator('.sr-module-tabs a').first.click()
             for width in [320,390,430,1280]:
                 audit.set_viewport_size({'width':width,'height':844})
                 assert audit.locator('.sr-module-tabs').evaluate('''e=>{const r=e.getBoundingClientRect();return [...e.querySelectorAll("a")].every(a=>{const b=a.getBoundingClientRect();return b.left>=r.left-1&&b.right<=r.right+1&&a.scrollWidth<=a.clientWidth+2&&a.scrollHeight<=a.clientHeight+2})}'''),(path,width)

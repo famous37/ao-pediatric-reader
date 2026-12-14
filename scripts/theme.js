@@ -82,14 +82,18 @@ if(main){
  if(parent){
   const crumbLinks=[...document.querySelectorAll('.sr-article-nav .sr-crumb a')];
   if(crumbLinks.length>1)crumbLinks[1].href=new URL(parent.diagnosis,root).href;
-  if(crumbLinks.length>2)crumbLinks[2].href=new URL(parent.option,root).href;
+  if(crumbLinks.length>2){crumbLinks[2].href=new URL(parent.option,root).href;if(parent.title)crumbLinks[2].textContent=parent.title;}
   const back=document.querySelector('.sr-back');if(back)back.href=new URL(parent.option,root).href;
   const stages=[...document.querySelectorAll('.sr-steps .sr-step')];
   const stageTargets=[null,parent.diagnosis,parent.option,location.href];
   for(let i=0;i<stages.length;i++){let step=stages[i];if(i>0&&stageTargets[i]){if(step.tagName!=='A'){const a=document.createElement('a');a.className=step.className;a.append(...step.childNodes);step.replaceWith(a);step=a;}step.href=new URL(stageTargets[i],root).href;step.removeAttribute('aria-disabled');}step.classList.toggle('sr-active',i===3);step.classList.toggle('sr-completed',i<3);if(i===3)step.setAttribute('aria-current','step');else step.removeAttribute('aria-current');}
   if(switcher&&routes[parent.option]){const to=new URL(switcher.href);to.searchParams.set('sr-from',routes[parent.option]);switcher.href=to.href;}
   const oldBack=document.querySelector('.sr-back-to-options');if(oldBack)oldBack.href=new URL(parent.option,root).href;
-  const tabs=document.querySelectorAll('.sr-article-tabs a');if(tabs.length===2){tabs[0].href=new URL(parent.definition,root).href;tabs[1].href=new URL(parent.option,root).href;}
+  let tabs=document.querySelector('.sr-article-tabs');
+  if(!tabs){tabs=document.createElement('nav');tabs.className='sr-local-nav sr-article-tabs';tabs.setAttribute('aria-label',lang==='uk'?'Перелом і лікування':'Fracture and treatment');for(const title of lang==='uk'?['Визначення перелому','Методи лікування']:['Fracture definition','Treatment options']){const a=document.createElement('a');a.textContent=title;tabs.append(a);}document.querySelector('.sr-article-nav')?.append(tabs);}
+  const links=tabs.querySelectorAll('a');if(links.length===2){links[0].href=new URL(parent.definition,root).href;links[1].href=new URL(parent.option,root).href;links.forEach(a=>a.removeAttribute('aria-current'));}
+  if(crumbLinks.length===2&&parent.title){const crumb=document.querySelector('.sr-crumb'),current=crumb?.querySelector('[aria-current="page"]');if(current){const a=document.createElement('a');a.href=new URL(parent.option,root).href;a.textContent=parent.title;const separator=document.createElement('span');separator.setAttribute('aria-hidden','true');separator.textContent='›';current.before(a,separator);}}
+
  }
  // Keep clinical corrections, translated legends and cautions. Only suppress
  // explicit presentation metadata; the immutable source HTML is untouched.
@@ -471,7 +475,18 @@ const tabs=document.querySelector('.sr-module-tabs');
 if(tabs){
 const links=[...tabs.querySelectorAll('a[href^="#"]')],panels=links.map(a=>document.getElementById(a.hash.slice(1))).filter(Boolean);
 const langLink=document.querySelector('.sr-language');
-function show(id,restore=false){const card=id.startsWith('fracture-')?document.getElementById(id):null;const section=card?.closest('.sr-section');if(section)id=section.id;if(!panels.some(p=>p.id===id))id=panels[0]?.id;panels.forEach(p=>p.hidden=p.id!==id);links.forEach(a=>{if(a.hash==='#'+id)a.setAttribute('aria-current','true');else a.removeAttribute('aria-current');});document.querySelectorAll('.sr-card[data-return-target]').forEach(n=>n.removeAttribute('data-return-target'));if(card){card.dataset.returnTarget='true';if(restore)requestAnimationFrame(()=>card.scrollIntoView({block:'center',behavior:'auto'}));}if(langLink){const target=new URL(langLink.href);target.hash=card?.id||id||'';langLink.href=target.href;}}
+function show(id,restore=false){
+ let targetId=id;try{targetId=decodeURIComponent(id);}catch{}
+ const target=document.getElementById(targetId),card=target?.matches('.sr-card')?target:null,resource=target?.matches('details.sr-resource')?target:null;
+ const section=target?.closest('.sr-section');if(section)id=section.id;
+ if(!panels.some(p=>p.id===id))id=panels[0]?.id;
+ panels.forEach(p=>p.hidden=p.id!==id);
+ links.forEach(a=>{if(a.hash==='#'+id)a.setAttribute('aria-current','true');else a.removeAttribute('aria-current');});
+ document.querySelectorAll('.sr-card[data-return-target]').forEach(n=>n.removeAttribute('data-return-target'));
+ if(card)card.dataset.returnTarget='true';if(resource)resource.open=true;
+ if(restore&&(card||resource))requestAnimationFrame(()=>target.scrollIntoView({block:card?'center':'start',behavior:'auto'}));
+ if(langLink){const url=new URL(langLink.href);url.hash=card?.id||resource?.id||id||'';langLink.href=url.href;}
+}
 show(location.hash.slice(1),true);links.forEach(a=>a.addEventListener('click',e=>{if(e.ctrlKey||e.metaKey||e.shiftKey||e.altKey)return;e.preventDefault();if(location.hash!==a.hash)history.pushState(null,'',a.hash);show(a.hash.slice(1));}));addEventListener('hashchange',()=>show(location.hash.slice(1),true));addEventListener('popstate',()=>show(location.hash.slice(1),true));
 }
 // Use one SVG chevron for the entire disclosure system. Existing native

@@ -723,3 +723,20 @@ html.sr-gallery-open,html.sr-gallery-open body{overflow:hidden!important;overscr
 .sr-directory .sr-resource li a{display:block;padding:8px 2px;line-height:1.45}
 .sr-directory .sr-resource summary{padding:8px 0}
 .sr-directory section[id],.sr-resource[id]{scroll-margin-top:110px}
+
+/* R29 — consistent diagnosis cards, resource shortcuts, and search results. */
+:root[data-ao-theme] body .sr-card-grid{grid-template-columns:repeat(auto-fill,minmax(min(100%,250px),1fr));align-items:stretch;gap:clamp(10px,2vw,18px)}
+:root[data-ao-theme] body .sr-card{min-width:0;display:flex;flex-direction:column}
+:root[data-ao-theme] body .sr-card-image{height:clamp(185px,26vw,265px);padding:12px}
+:root[data-ao-theme] body .sr-card-body{flex:1;min-width:0;display:flex;flex-direction:column}
+:root[data-ao-theme] body .sr-card h3{font-size:clamp(16px,1.5vw,18px);line-height:1.4;margin:0}
+:root[data-ao-theme] body .sr-card-actions{display:grid;grid-template-columns:1fr;gap:7px;margin-top:auto;padding-top:8px}
+:root[data-ao-theme] body .sr-card-actions a{width:100%;min-width:0;min-height:48px;overflow-wrap:anywhere}
+:root[data-ao-theme] body .sr-resource-shortcuts .sr-button{min-height:48px;line-height:1.35}
+:root[data-ao-theme] body :is(.sr-card-image,.sr-card h3 a,.search-result h2 a):focus-visible{outline:2px solid var(--sr-focus);outline-offset:-2px}
+:root[data-ao-theme] body .search-result{min-width:0;padding:clamp(12px,2.4vw,20px)}
+:root[data-ao-theme] body .search-result h2{font-size:clamp(18px,2vw,22px);overflow-wrap:anywhere;line-height:1.35}
+:root[data-ao-theme] body .search-result p{line-height:1.6;overflow-wrap:anywhere}
+:root[data-ao-theme] body .search-result small{color:var(--sr-muted);font-weight:600;overflow-wrap:anywhere}
+:root[data-ao-theme] body :is(.sr-module-tabs a,.sr-article-tabs a){transition-property:border-color,box-shadow!important}
+@media(max-width:520px){:root[data-ao-theme] body .sr-card-image{height:clamp(190px,54vw,260px)}}
