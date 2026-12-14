@@ -43,7 +43,7 @@ def top(page,lang,other):
 def crumb(page,lang,items):
     return '<nav class="sr-crumb" aria-label="'+T(lang,'Шлях навігації','Breadcrumb')+'">'+a(page,home(lang),T(lang,'Головна','Home'))+''.join('<span aria-hidden="true">›</span>'+ (a(page,p,l) if p else '<span aria-current="page">'+E(l)+'</span>') for p,l in items)+'</nav>'
 def steps(page,lang,r=None,card=None,stage=1):
-    vals=[(home(lang),T(lang,'Скелет','Skeleton')),(region_page(r,lang) if r else None,T(lang,'Діагноз','Diagnosis')),(card['links'][lang][1] if card else None,T(lang,'Показання','Indications')),(page if card and stage==4 else card['links'][lang][1]+'#ao-treatment-options' if card else None,T(lang,'Лікування','Treatment'))]
+    vals=[(home(lang),T(lang,'Скелет','Skeleton')),(region_page(r,lang) if r else None,T(lang,'Діагноз','Diagnosis')),(card['links'][lang][1] if card else None,T(lang,'Показання','Indications')),(page if card and stage==4 else None,T(lang,'Лікування','Treatment'))]
     out=[]
     for i,(p,l) in enumerate(vals,1):
         cl='sr-step'+(' sr-active' if i==stage else ' sr-completed' if i<stage else '')
@@ -100,7 +100,7 @@ SKELETON_LOCAL=None
 USER_ART=False
 USER_ART_PATH='navigation/pediatric-navigation-alpha.webp'
 # Original 1024 x 1536 image supplied by the reader owner. Bone anchor, button center.
-USER_POINTS={'shoulder':(630,359,808,359),'elbow':(663,555,846,555),'wrist':(701,736,875,736),'hip':(595,725,250,725),'knee':(565,1028,780,1028),'ankle':(578,1347,780,1347)}
+USER_POINTS={'shoulder':(630,359,788,350),'elbow':(663,555,788,548),'wrist':(701,736,788,760),'hip':(595,725,224,725),'knee':(565,1028,788,1028),'ankle':(578,1347,788,1347)}
 # Positions are the centers of the six markers in AO's original 1000 x 742 image.
 ZONES=[
     ('shoulder','Плече','Shoulder',415,175,('proximal-humerus','humeral-shaft')),
@@ -137,7 +137,7 @@ def cache_skeleton(out):
         print('AO pediatric anatomy source not cached; use original URL and navigation fallback:',type(exc).__name__)
 def owner_anatomical_map(page,lang):
     src=rel(page,USER_ART_PATH)
-    parts=['<figure class="sr-atlas sr-owner-atlas"><div class="sr-map-intro"><span class="sr-map-tag">'+T(lang,'Оберіть ділянку','Choose a region')+'</span></div><div class="sr-owner-map" style="position:relative;overflow:hidden;aspect-ratio:2/3"><img class="sr-owner-art" src="'+E(src)+'" width="1024" height="1536" style="position:absolute;inset:0;width:100%;height:100%;max-width:100%;object-fit:contain" alt="'+T(lang,'Дитина з візуалізацією кісток лівої половини тіла','Child with bones visualized on the left side of the body')+'"><svg class="sr-owner-lines" viewBox="0 0 1024 1536" aria-hidden="true" style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none">']
+    parts=['<figure class="sr-atlas sr-owner-atlas"><div class="sr-map-intro"><span class="sr-map-tag">'+T(lang,'Анатомічна карта','Anatomical map')+'</span></div><div class="sr-owner-map" style="position:relative;overflow:hidden;aspect-ratio:2/3"><img class="sr-owner-art" src="'+E(src)+'" width="1024" height="1536" style="position:absolute;inset:0;width:100%;height:100%;max-width:100%;object-fit:contain" alt="'+T(lang,'Дитина з візуалізацією кісток лівої половини тіла','Child with bones visualized on the left side of the body')+'"><svg class="sr-owner-lines" viewBox="0 0 1024 1536" aria-hidden="true" style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none">']
     for key,u,e,x,y,rs in ZONES:
         bx,by,mx,my=USER_POINTS[key]
         parts.append(f'<g data-leader="{key}"><path d="M{bx} {by} L{mx} {my}"/><circle cx="{bx}" cy="{by}" r="8"/></g>')
@@ -145,8 +145,8 @@ def owner_anatomical_map(page,lang):
     short={'shoulder':('Плече','Shoulder'),'elbow':('Лікоть','Elbow'),'wrist':('Зап’ясток','Wrist'),'hip':('Кульша','Hip'),'knee':('Коліно','Knee'),'ankle':('Гомілка','Ankle')}
     for key,u,e,x,y,rs in ZONES:
         bx,by,mx,my=USER_POINTS[key];label=T(lang,*short[key])
-        parts.append(f'<a class="sr-zone sr-owner-zone" href="#zone-{key}" data-zone="{key}" aria-controls="zone-{key}" aria-label="{E(T(lang,u,e))}" style="--x:{mx/1024*100:.4f}%;--y:{my/1536*100:.4f}%"><span class="sr-zone-plus" aria-hidden="true">+</span><span class="sr-zone-label">{E(label)}</span></a>')
-    parts.append('</div><div class="sr-quick-panel" hidden aria-live="polite"><div class="sr-quick-head"><h2 tabindex="-1"></h2><button type="button" class="sr-quick-close" aria-label="'+T(lang,'Закрити вибір','Close selection')+'">×</button></div><div class="sr-quick-links"></div></div><figcaption class="sr-owner-caption">'+T(lang,'Оберіть ділянку. Ілюстрація призначена для навігації, а не для діагностики.','Select a region. Illustration for navigation, not diagnosis.')+'</figcaption></figure>')
+        parts.append(f'<a class="sr-zone sr-owner-zone" href="#zone-{key}" data-zone="{key}" aria-controls="zone-{key}" aria-label="{E(T(lang,u,e))}" style="--x:{mx/1024*100:.4f}%;--y:{my/1536*100:.4f}%"><span class="sr-zone-plus" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></span><span class="sr-zone-label">{E(label)}</span></a>')
+    parts.append('</div><div class="sr-quick-panel" hidden aria-live="polite"><div class="sr-quick-head"><h2 tabindex="-1"></h2><button type="button" class="sr-quick-close" aria-label="'+T(lang,'Закрити вибір','Close selection')+'">×</button></div><div class="sr-quick-links"></div></div><figcaption class="sr-owner-caption">'+T(lang,'Натисніть на потрібну ділянку.','Tap an anatomical region.')+'</figcaption></figure>')
     return ''.join(parts)
 def anatomical_map(page,lang):
     if USER_ART:return owner_anatomical_map(page,lang)

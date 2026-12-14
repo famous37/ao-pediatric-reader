@@ -72,6 +72,7 @@ def run():
                 assert page.locator('#ao-treatment-options').count()==1
                 assert page.locator('body').get_attribute('data-sr-options')=='true'
                 assert page.locator('.sr-method-card').count()>0
+                assert page.locator('.sr-availability-note').count()<=1
                 page.locator('main a[href$=".uk.html"]').first.click()
                 assert page.locator('.sr-article-nav').count()==1
                 page.locator('.sr-language').click()
@@ -123,6 +124,16 @@ def run():
                     assert mobile.locator('.sr-owner-art').evaluate('(img) => {const a=img.getBoundingClientRect(),r=img.parentElement.getBoundingClientRect();return a.width<=innerWidth && Math.abs(a.width-r.width)<1 && Math.abs(a.height-r.height)<1}')
                     assert mobile.locator('.sr-owner-zone').first.evaluate('(a) => getComputedStyle(a).position==="absolute"')
                     mobile.unroute('**/navigation/reader.*.css')
+                if mobile.locator('.sr-owner-map').count():
+                    for width,height in [(320,640),(390,844),(430,932)]:
+                        mobile.set_viewport_size({'width':width,'height':height})
+                        mobile.goto(base+'ua/',wait_until='load')
+                        assert mobile.locator('.sr-owner-map').evaluate('''e=>{const r=e.getBoundingClientRect(),a=[...e.querySelectorAll(".sr-owner-zone")].map(x=>x.getBoundingClientRect());return a.every(p=>p.left>=r.left-1&&p.right<=r.right+1&&p.top>=r.top&&p.bottom<=r.bottom&&p.height>=44)&&a.every((p,i)=>a.slice(i+1).every(q=>p.right<=q.left||q.right<=p.left||p.bottom<=q.top||q.bottom<=p.top))}'''),width
+                        for zone in ['shoulder','elbow','wrist','hip','knee','ankle']:
+                            mobile.locator('.sr-owner-zone[data-zone='+zone+']').click()
+                            assert mobile.locator('.sr-quick-link:visible').count()==2
+                            mobile.locator('.sr-quick-close').click()
+                    mobile.set_viewport_size({'width':390,'height':844})
                 mobile.locator('.sr-theme button[data-theme=dark]').click()
                 assert mobile.locator('html').get_attribute('data-ao-theme')=='dark'
                 assert mobile.evaluate('document.documentElement.scrollWidth <= innerWidth + 2')

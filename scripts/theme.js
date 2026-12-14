@@ -23,20 +23,48 @@ document.querySelectorAll('.sr-theme button').forEach(b=>{if(icons[b.dataset.the
 const switcher=document.querySelector('.sr-language');
 if(switcher){const target=new URL(switcher.href,location.href);document.querySelectorAll('header a,main a,.ao-l14-actions a').forEach(a=>{if(a===switcher)return;const u=new URL(a.href,location.href);const label=a.textContent.trim();if(u.origin===target.origin&&u.pathname===target.pathname||/^(EN\s*[·:—-]?\s*(оригінал|original)?|English|UA|Українська)$/i.test(label))a.dataset.srRedundant='true';});}
 const main=document.querySelector('main.article');
+if(window.self!==window.top)document.documentElement.classList.add('sr-embedded');
+if(main){
+ // Preserve every clinically relevant caution. Strip presentation-only editorial labels,
+ // not the caution itself. Known provenance/translation labels are nonclinical.
+ for(const note of main.querySelectorAll('.editorial-note,.ua-clinical-editorial')){
+   const walker=document.createTreeWalker(note,NodeFilter.SHOW_TEXT);const first=walker.nextNode();
+   if(first)first.nodeValue=first.nodeValue.replace(/^\s*(Редакційна примітка|Editorial note)\s*:\s*/i,'');
+ }
+ for(const p of main.querySelectorAll('.ua-clinical-editorial')){
+   for(const a of p.querySelectorAll('a')){
+     if(/^Переглянути версію \d+\s*[×x]\s*\d+$/i.test(a.textContent.trim()))a.textContent=uk?'Переглянути ілюстрацію':'View illustration';
+   }
+   for(const n of p.childNodes)if(n.nodeType===3)n.nodeValue=n.nodeValue.replace(/\s*\(той самий шлях джерела AO, інша ширина; оригінальну мініатюру збережено\)\.?/g,'');
+ }
+}
+
 if(main){
 if(lang==='uk'){
 main.querySelectorAll('.ua-source-alt,.ao-v82-controls,[class^="ua-graphic-localization-"]').forEach(n=>n.dataset.srRedundant='true');
 main.querySelectorAll('.ua-caption,.ua-figcaption').forEach(n=>{const label=n.querySelector('.ua-caption-label');const value=n.textContent.replace(label?.textContent||'','').trim();if(label)label.textContent='Ілюстрація: ';if(/^\d{2}[a-z]?\s*[-/]?\s*[a-z]\s*[-/]?\s*\d+$/i.test(value))n.dataset.srRedundant='true';});
 }
-main.querySelectorAll('.ao-l14-image-button').forEach(b=>{b.textContent=lang==='uk'?'Переглянути':'View';b.insertAdjacentHTML('afterbegin',svg('<circle cx="10.5" cy="10.5" r="5.5"/><path d="m15 15 5 5M10.5 8v5m-2.5-2.5h5"/>'));});
+main.querySelectorAll('.ao-l14-image-button').forEach(b=>{const image=b.previousElementSibling;if(image?.tagName==='IMG'){image.classList.add('sr-tappable-image');image.addEventListener('click',()=>b.click());}b.textContent=lang==='uk'?'Збільшити':'Zoom';b.insertAdjacentHTML('afterbegin',svg('<circle cx="10.5" cy="10.5" r="5.5"/><path d="m15 15 5 5M10.5 8v5m-2.5-2.5h5"/>'));});
 if(document.body.dataset.srOptions==='true'){
 main.classList.add('sr-options-main');const articles=[...main.querySelectorAll(':scope > article')];const urls=new Set();
+const missing=articles.filter(a=>a.querySelector('[data-source-lacuna="indications"]'));
+if(missing.length){
+ const note=document.createElement('aside');note.className='sr-availability-note';note.setAttribute('role','note');
+ note.textContent=missing.length===articles.length?(uk?'Показання в джерелі не наведено. Перелік методик не є рекомендацією для всіх випадків.':'Indications are not provided in the source. Listed methods are not recommendations for every case.'):(uk?'Для деяких методик показання в джерелі не наведено.':'Indications are not provided for some methods.');
+ main.prepend(note);
+ for(const a of missing){
+  const n=a.querySelector('[data-source-lacuna="indications"]');
+  if(missing.length===articles.length){n.dataset.srRedundant='true';const h=n.previousElementSibling;if(h?.matches('h3,h4'))h.dataset.srRedundant='true';}
+  else n.textContent=uk?'Показання не наведено.':'Indications not provided.';
+ }
+}
+
 for(const item of articles){
 item.classList.add('sr-method-card');
 const links=[...item.querySelectorAll('a[data-original-href]')].filter(a=>/^(Відкрити опис методики|Read more|View technique|Treatment technique)/i.test(a.textContent.trim()));
-for(const a of links){urls.add(a.href);a.classList.add('sr-method-cta');}
+for(const a of links){urls.add(a.href);a.classList.add('sr-method-cta');a.textContent=uk?'Обрати методику':'Choose treatment';}
 const ratings=[...item.querySelectorAll('p')].filter(p=>/^(Рівень навичок:|Оснащення:|Skill level:|Equipment:)/i.test(p.textContent.trim()));
-if(ratings.length){const d=document.createElement('details');d.className='sr-method-meta';const s=document.createElement('summary');s.textContent=lang==='uk'?'Навички та оснащення':'Skills and equipment';d.append(s,...ratings);item.append(d);}
+if(ratings.length){const d=document.createElement('details');d.className='sr-method-meta';const s=document.createElement('summary');s.textContent=lang==='uk'?'Навички та оснащення':'Skills and equipment';for(const p of ratings)p.textContent=p.textContent.replace(/\s*\(показник джерела\)/g,'');d.append(s,...ratings);item.append(d);}
 for(const n of item.querySelectorAll('[data-source-lacuna="indications"]')){n.classList.add('sr-indication-note');}
 }
 for(const list of main.querySelectorAll(':scope > ul,:scope > ol')){const a=[...list.querySelectorAll('a[href]')];if(a.length>0&&a.every(x=>urls.has(x.href))&&list.querySelectorAll('li').length===a.length){list.dataset.srRedundant='true';const h=list.previousElementSibling;if(h?.matches('h2,h3')&&/^(Методики лікування|Treatment options|Treatment techniques)$/i.test(h.textContent.trim()))h.dataset.srRedundant='true';}}
@@ -92,7 +120,7 @@ const target=document.getElementById('zone-'+a.dataset.zone);if(!target)return;
 if(quick&&a.classList.contains('sr-owner-zone')){e.preventDefault();const again=current===a&&!quick.hidden;reset();if(again){current=null;return;}current=a;
 a.setAttribute('aria-current','location');target.setAttribute('data-selected','true');document.querySelector('[data-leader="'+a.dataset.zone+'"]')?.setAttribute('data-active','true');
 const heading=quick.querySelector('h2'),links=quick.querySelector('.sr-quick-links');heading.textContent=target.querySelector('h2').textContent;links.replaceChildren(...[...target.querySelectorAll('.sr-region')].map(n=>{const link=n.cloneNode(true);link.className='sr-quick-link';return link;}));
-quick.hidden=false;document.querySelector('.sr-owner-atlas')?.classList.add('sr-selection-open');heading.focus({preventScroll:true});
+quick.hidden=false;document.querySelector('.sr-owner-atlas')?.classList.add('sr-selection-open');heading.focus({preventScroll:true});if(window.self!==window.top)quick.scrollIntoView({behavior:motion(),block:'nearest'});
 }else{reset();a.setAttribute('aria-current','location');target.setAttribute('data-selected','true');target.tabIndex=-1;target.focus({preventScroll:true});}
 }));
 quick?.querySelector('.sr-quick-close')?.addEventListener('click',()=>{reset();current?.focus({preventScroll:true});current=null;});
