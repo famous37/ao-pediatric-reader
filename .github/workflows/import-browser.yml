@@ -1,0 +1,60 @@
+name: Import and deploy AO Pediatric Browser RC
+on:
+  workflow_dispatch:
+    inputs:
+      drive_folder:
+        description: 'Google Drive URL of the browser-only v85 transfer folder'
+        required: true
+        type: string
+permissions:
+  contents: read
+concurrency:
+  group: ao-pediatric-pages
+  cancel-in-progress: false
+jobs:
+  import:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: write
+      pages: read
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download authorized browser-only package
+        env:
+          DRIVE_FOLDER: ${{ inputs.drive_folder }}
+        run: |
+          set -euo pipefail
+          python3 -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install gdown==5.2.0
+          mkdir "$RUNNER_TEMP/parts"
+          "$RUNNER_TEMP/venv/bin/gdown" --folder "$DRIVE_FOLDER" -O "$RUNNER_TEMP/parts/"
+      - name: Verify every byte and import
+        run: |
+          set -euo pipefail
+          test ! -e site
+          python3 scripts/import_browser.py "$RUNNER_TEMP/parts" site
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -- site
+          git commit -m "Import verified AO Pediatric browser-only v85 RC"
+          git push origin HEAD:main
+          test "$(git rev-parse HEAD)" = "$(git ls-remote origin refs/heads/main | cut -f1)"
+          test "$(git ls-tree -r --name-only HEAD site | wc -l)" -eq 7099
+      - name: Upload verified Pages artifact
+        uses: actions/upload-pages-artifact@v4
+        with:
+          path: site
+  deploy:
+    needs: import
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy browser-only edition
+        id: deployment
+        uses: actions/deploy-pages@v4
