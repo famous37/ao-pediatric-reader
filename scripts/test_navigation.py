@@ -80,6 +80,7 @@ def audit_r13(source,base,browser):
                     switch.click()
                     audit.wait_for_function('m=>document.querySelector(".sr-dual-atlas").dataset.selectedModel===m',arg=model)
                     assert switch.get_attribute('aria-pressed')=='true',(lang,width,model)
+                    audit.wait_for_function('()=>{const e=document.querySelector(".sr-owner-art");return e.complete&&e.naturalWidth===1024}')
                     assert audit.locator('.sr-owner-art').evaluate('e=>e.src.includes("pediatric-"+e.closest(".sr-dual-atlas").dataset.selectedModel+"-r23.webp")&&e.complete&&e.naturalWidth===1024'),(lang,width,model)
                     assert audit.locator('.sr-owner-map').evaluate('''e=>{const r=e.getBoundingClientRect(),bs=[...e.querySelectorAll(".sr-owner-zone")].map(n=>n.getBoundingClientRect());return bs.every(b=>b.left>=r.left-1&&b.right<=r.right+1&&b.height>=44)&&bs.every((b,i)=>bs.slice(i+1).every(q=>b.right<=q.left||q.right<=b.left||b.bottom<=q.top||q.bottom<=b.top))}'''),(lang,width,model)
                     for mode in ['dark','light']:
@@ -283,7 +284,7 @@ def run():
                     assert page.locator('.sr-owner-art').evaluate('(img) => img.complete && img.naturalWidth===1024 && img.naturalHeight===1536')
                     assert page.locator('.sr-owner-lines g').count()==6
                     assert page.locator('.sr-owner-art').evaluate('(img) => {const c=document.createElement("canvas");c.width=1;c.height=1;const x=c.getContext("2d");x.drawImage(img,0,0,1,1,0,0,1,1);return x.getImageData(0,0,1,1).data[3]===0}')
-                    assert page.locator('.sr-owner-map').evaluate('(e) => {const i=e.querySelector("img"),r=e.getBoundingClientRect(),a=i.getBoundingClientRect();const dual=e.closest('.sr-dual-atlas');return Math.abs(r.width*(dual?1024/1228:1)-a.width)<1 && Math.abs(r.height-a.height)<1 && Math.abs(r.height/r.width-(dual?1536/1228:1.5))<.02 && getComputedStyle(i).position==="absolute"}')
+                    assert page.locator('.sr-owner-map').evaluate('(e) => {const i=e.querySelector("img"),r=e.getBoundingClientRect(),a=i.getBoundingClientRect();const dual=e.closest(".sr-dual-atlas");return Math.abs(r.width*(dual?1024/1228:1)-a.width)<1 && Math.abs(r.height-a.height)<1 && Math.abs(r.height/r.width-(dual?1536/1228:1.5))<.02 && getComputedStyle(i).position==="absolute"}')
                     page.locator('.sr-zone[data-zone=hip]').click()
                     assert page.locator('#zone-hip').get_attribute('data-selected')=='true'
                     assert page.locator('.sr-quick-panel').is_visible()
@@ -467,7 +468,7 @@ def run():
                     # Simulate an embedded browser with missing/stale external CSS.
                     mobile.route('**/navigation/reader.*.css',lambda route:route.abort())
                     mobile.goto(base+'ua/',wait_until='load')
-                    assert mobile.locator('.sr-owner-art').evaluate('(img) => {const a=img.getBoundingClientRect(),r=img.parentElement.getBoundingClientRect();const dual=img.closest('.sr-dual-atlas');return a.width<=innerWidth && Math.abs(a.width-r.width*(dual?1024/1228:1))<1 && Math.abs(a.height-r.height)<1}')
+                    assert mobile.locator('.sr-owner-art').evaluate('(img) => {const a=img.getBoundingClientRect(),r=img.parentElement.getBoundingClientRect();const dual=img.closest(".sr-dual-atlas");return a.width<=innerWidth && Math.abs(a.width-r.width*(dual?1024/1228:1))<1 && Math.abs(a.height-r.height)<1}')
                     assert mobile.locator('.sr-owner-zone').first.evaluate('(a) => getComputedStyle(a).position==="absolute"')
                     mobile.unroute('**/navigation/reader.*.css')
                 if mobile.locator('.sr-owner-map').count():

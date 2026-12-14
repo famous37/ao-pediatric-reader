@@ -360,7 +360,7 @@ if(dual&&artwork){
   const ticket=++request;
   const applyModel=()=>{
    if(ticket!==request)return;
-   artwork.src=model.src;artwork.alt=model.alt;dual.dataset.selectedModel=name;
+   if(artwork.src!==new URL(model.src,document.baseURI).href)artwork.src=model.src;artwork.alt=model.alt;dual.dataset.selectedModel=name;
    for(const [zone,point] of Object.entries(model.joints)){
     const g=dual.querySelector('[data-leader="'+zone+'"]');if(!g)continue;
     const [x,y]=point;g.querySelector('path').setAttribute('d','M'+x+' '+y+' L'+g.dataset.endX+' '+g.dataset.endY);g.querySelector('circle').setAttribute('cx',x);g.querySelector('circle').setAttribute('cy',y);
