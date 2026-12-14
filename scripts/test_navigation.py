@@ -89,6 +89,15 @@ def audit_r13(source,base,browser):
             article=parse(dest)
             assert target(dest,article.select_one('.sr-back')['href'])==(path,fragment),(dest,fragment)
     audit=browser.new_page(viewport={'width':390,'height':844})
+    # R35: keyboard skip links and descriptive language switch on actual pages.
+    for path in ['ua/index.html','en/index.html','navigation/uk/proximal-humerus.html','navigation/en/topics.html']:
+        audit.goto(base+path,wait_until='load')
+        audit.locator('html.sr-ui-ready').wait_for()
+        audit.keyboard.press('Tab')
+        assert audit.locator('.sr-skip-link').evaluate('e=>document.activeElement===e'),path
+        audit.keyboard.press('Enter')
+        assert audit.locator('main').evaluate('e=>document.activeElement===e'),path
+        assert audit.locator('.sr-language').get_attribute('hreflang')==('en' if '/uk/' in path or path.startswith('ua/') else 'uk'),path
     # Verify real numbered figure provenance is hidden, not deleted from the source.
     samples=sorted(original_examples,key=lambda x: ('288' not in x[1],x[0]))[:5]
     for path,label in samples:

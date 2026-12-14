@@ -17,6 +17,21 @@ for(const a of document.querySelectorAll('main a[href],header a[href]')){
 }
 
 const lang=document.documentElement.lang==='en'?'en':'uk';
+// R35: an accessible route directly to the actual reading content.
+const mainLandmark=document.querySelector('main');
+const topBar=document.querySelector('.sr-top');
+if(mainLandmark&&topBar){
+ if(!mainLandmark.id)mainLandmark.id='sr-reading-content';
+ const skip=document.createElement('a');skip.className='sr-skip-link';skip.href='#'+mainLandmark.id;skip.textContent=uk?'До основного вмісту':'Skip to content';
+ skip.addEventListener('click',e=>{e.preventDefault();mainLandmark.tabIndex=-1;mainLandmark.focus({preventScroll:true});mainLandmark.scrollIntoView({block:'start',behavior:'auto'});});
+ topBar.before(skip);
+ const current=new URL(location.href);
+ for(const link of topBar.querySelectorAll('nav a:not(.sr-language)')){
+  const url=new URL(link.href);
+  if(url.pathname===current.pathname||url.pathname.endsWith('/index.html')&&url.pathname.slice(0,-10)===current.pathname)link.setAttribute('aria-current','page');
+ }
+ const language=topBar.querySelector('.sr-language');if(language){language.setAttribute('aria-label',uk?'Перейти до англійської версії':'Switch to Ukrainian');language.hreflang=uk?'en':'uk';language.lang=uk?'en':'uk';}
+}
 const svg=(d)=>'<svg viewBox="0 0 24 24" aria-hidden="true">'+d+'</svg>';
 const icons={light:svg('<circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4m11.2 11.2L19 19M5 19l1.4-1.4M17.6 6.4 19 5"/>'),dark:svg('<path d="M20 15.2A8.8 8.8 0 0 1 8.8 4 8.9 8.9 0 1 0 20 15.2Z"/>'),system:svg('<rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8m-4-4v4"/>')};
 document.querySelectorAll('.sr-theme button[data-theme="system"]').forEach(b=>b.remove());

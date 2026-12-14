@@ -758,3 +758,11 @@ html.sr-gallery-open,html.sr-gallery-open body{overflow:hidden!important;overscr
 :root[data-ao-theme] body main.article .sr-image-caution{font-size:15px;line-height:1.5;padding:10px 12px;margin:8px 0 12px;border-inline-start:3px solid var(--sr-outline);background:var(--sr-soft);color:var(--sr-text);overflow-wrap:anywhere}
 :root[data-ao-theme] body main.article :is(pre,code){white-space:pre-wrap;overflow-wrap:anywhere}
 :root[data-ao-theme] body main.article :is(h2,h3,h4,li,p){max-width:100%;overflow-wrap:break-word;word-break:normal}
+
+/* R35 — keyboard navigation and a single visible focus treatment. */
+.sr-skip-link{position:fixed;z-index:100000;inset-block-start:8px;inset-inline-start:8px;display:flex;align-items:center;min-height:48px;max-width:calc(100% - 16px);padding:10px 16px;border:2px solid var(--sr-focus);border-radius:8px;color:var(--sr-text)!important;background:var(--sr-surface);font:600 16px/1.4 var(--sr-font);transform:translateY(calc(-100% - 20px));text-decoration:none}
+.sr-skip-link:focus{transform:none;outline:2px solid var(--sr-focus);outline-offset:2px}
+:root[data-ao-theme] body main:focus{outline:none}
+:root[data-ao-theme] body .sr-top nav a[aria-current=page]{text-decoration:underline;text-underline-offset:5px;text-decoration-thickness:2px}
+:root[data-ao-theme] body :is(.sr-gallery-canvas,.sr-owner-zone,.sr-table-scroll):focus-visible{outline:2px solid var(--sr-focus);outline-offset:-2px}
+@media(prefers-reduced-motion:reduce){:root[data-ao-theme]{scroll-behavior:auto!important}:root[data-ao-theme] body :is(.sr-skip-link,.sr-disclosure-icon,.sr-gallery,.sr-procedure-nav,.sr-card,.sr-method-card){animation:none!important;transition:none!important}}
