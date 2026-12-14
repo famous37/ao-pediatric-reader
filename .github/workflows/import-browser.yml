@@ -13,6 +13,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   import:
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 45
     permissions:
@@ -20,11 +21,14 @@ jobs:
       pages: read
     steps:
       - uses: actions/checkout@v4
+      - name: Configure Pages
+        uses: actions/configure-pages@v5
       - name: Download authorized browser-only package
         env:
           DRIVE_FOLDER: ${{ inputs.drive_folder }}
         run: |
           set -euo pipefail
+          if test -d site; then exit 0; fi
           python3 -m venv "$RUNNER_TEMP/venv"
           "$RUNNER_TEMP/venv/bin/pip" install gdown==5.2.0
           mkdir "$RUNNER_TEMP/parts"
@@ -32,13 +36,15 @@ jobs:
       - name: Verify every byte and import
         run: |
           set -euo pipefail
-          test ! -e site
-          python3 scripts/import_browser.py "$RUNNER_TEMP/parts" site
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -- site
-          git commit -m "Import verified AO Pediatric browser-only v85 RC"
-          git push origin HEAD:main
+          if test ! -d site; then
+            python3 scripts/import_browser.py "$RUNNER_TEMP/parts" site
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add -- site scripts/site-sha256.json
+            git commit -m "Import verified AO Pediatric browser-only v85 RC"
+            git push origin HEAD:main
+          fi
+          python3 scripts/import_browser.py --verify site
           test "$(git rev-parse HEAD)" = "$(git ls-remote origin refs/heads/main | cut -f1)"
           test "$(git ls-tree -r --name-only HEAD site | wc -l)" -eq 7099
       - name: Upload verified Pages artifact
