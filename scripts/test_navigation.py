@@ -46,6 +46,13 @@ def run():
                 assert page.locator('html').get_attribute('data-ao-theme')=='dark'
                 page.reload(wait_until='load')
                 assert page.locator('.sr-theme button[data-theme=dark]').get_attribute('aria-pressed')=='true'
+                dark_palette=page.evaluate("getComputedStyle(document.documentElement).getPropertyValue('--sr-bg').trim()")
+                page.emulate_media(color_scheme='dark')
+                page.locator('.sr-theme button[data-theme=system]').click()
+                assert page.evaluate("getComputedStyle(document.documentElement).getPropertyValue('--sr-bg').trim()")==dark_palette
+                assert page.evaluate("getComputedStyle(document.documentElement).getPropertyValue('--ao-bg').trim()")=='var(--sr-bg)'
+                page.emulate_media(color_scheme='light')
+                assert page.evaluate("getComputedStyle(document.documentElement).getPropertyValue('--sr-bg').trim()")=='#f4f8f7'
                 page.locator('.sr-theme button[data-theme=light]').click()
                 assert page.locator('html').get_attribute('data-ao-theme')=='light'
                 if page.locator('.sr-owner-map').count():
@@ -139,6 +146,8 @@ def run():
                     for width,height in [(320,640),(390,844),(430,932)]:
                         mobile.set_viewport_size({'width':width,'height':height})
                         mobile.goto(base+'ua/',wait_until='load')
+                        assert mobile.evaluate('document.documentElement.scrollWidth <= innerWidth + 2')
+                        assert mobile.locator('.sr-top').evaluate('''e=>[...e.querySelectorAll("button,nav a")].every(a=>{const r=a.getBoundingClientRect();return r.left>=-1&&r.right<=innerWidth+1&&r.height>=44})'''),width
                         assert mobile.locator('.sr-owner-map').evaluate('''e=>{const r=e.getBoundingClientRect(),a=[...e.querySelectorAll(".sr-owner-zone")].map(x=>x.getBoundingClientRect());const labels=[...e.querySelectorAll('.sr-zone-label')];return labels.every(l=>{const p=l.getBoundingClientRect(),b=l.closest('a').getBoundingClientRect();return p.left>=b.left-1&&p.right<=b.right+1&&p.top>=b.top&&p.bottom<=b.bottom})&&a.every(p=>p.left>=r.left-1&&p.right<=r.right+1&&p.top>=r.top&&p.bottom<=r.bottom&&p.height>=44)&&a.every((p,i)=>a.slice(i+1).every(q=>p.right<=q.left||q.right<=p.left||p.bottom<=q.top||q.bottom<=p.top))}'''),width
                         for zone in ['shoulder','elbow','wrist','hip','knee','ankle']:
                             mobile.locator('.sr-owner-zone[data-zone='+zone+']').click()
@@ -162,6 +171,15 @@ def run():
                 assert mobile.locator('html').get_attribute('data-ao-theme')=='light'
                 assert mobile.evaluate('getComputedStyle(document.documentElement).colorScheme')=='light'
                 mobile.unroute('**/navigation/theme.*.js')
+                # Explicit and automatic themes must resolve identically on a real article.
+                page.goto(base+'supplement/c49fa88b5cf345205cea.uk.html',wait_until='load')
+                page.emulate_media(color_scheme='dark')
+                page.locator('.sr-theme button[data-theme=dark]').click()
+                palette=page.locator('main.article').evaluate('(e)=>[getComputedStyle(e).color,getComputedStyle(document.body).backgroundColor]')
+                page.locator('.sr-theme button[data-theme=system]').click()
+                assert page.locator('main.article').evaluate('(e)=>[getComputedStyle(e).color,getComputedStyle(document.body).backgroundColor]')==palette
+                page.locator('.sr-theme button[data-theme=light]').click()
+                assert page.locator('main.article').evaluate('(e)=>getComputedStyle(e).color')!=palette[0]
                 browser.close()
         finally:
             server.shutdown()

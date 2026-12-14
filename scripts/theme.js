@@ -1,8 +1,8 @@
 (()=>{'use strict';
 const script=document.currentScript,root=new URL('../',script.src),key='ao-pediatric-l14:'+root.href,allowed=['light','dark','system'];
-const read=()=>{try{return JSON.parse(localStorage.getItem(key)||'{}')||{}}catch{return {}}};
-function apply(mode){if(!allowed.includes(mode))mode='system';document.documentElement.dataset.aoTheme=mode;const dark=mode==='dark'||(mode==='system'&&matchMedia('(prefers-color-scheme:dark)').matches);document.documentElement.style.colorScheme=dark?'dark':'light';document.documentElement.style.backgroundColor=dark?'#101d26':'#f3f6f7';document.querySelectorAll('.sr-theme button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.theme===mode)));}
-function set(mode){if(!allowed.includes(mode))return;const legacy=document.querySelector('.ao-l15-theme-label select');if(legacy&&legacy.value!==mode){legacy.value=mode;legacy.dispatchEvent(new Event('change',{bubbles:true}));}else{try{localStorage.setItem(key,JSON.stringify({...read(),theme:mode}));}catch{}}apply(mode);}
+let memoryTheme=null;const read=()=>{try{return JSON.parse(localStorage.getItem(key)||'{}')||{}}catch{return memoryTheme?{theme:memoryTheme}:{}}};
+function apply(mode){if(!allowed.includes(mode))mode='system';document.documentElement.dataset.aoTheme=mode;const dark=mode==='dark'||(mode==='system'&&matchMedia('(prefers-color-scheme:dark)').matches);document.documentElement.style.colorScheme=dark?'dark':'light';document.documentElement.style.backgroundColor=dark?'#111f29':'#f4f8f7';document.querySelectorAll('.sr-theme button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.theme===mode)));}
+function set(mode){if(!allowed.includes(mode))return;memoryTheme=mode;const legacy=document.querySelector('.ao-l15-theme-label select');if(legacy&&legacy.value!==mode){legacy.value=mode;legacy.dispatchEvent(new Event('change',{bubbles:true}));}else{try{localStorage.setItem(key,JSON.stringify({...read(),theme:mode}));}catch{}}apply(mode);}
 function enhance(){
 const routes=window.AO_READER_ROUTES||{};
 const uk=document.documentElement.lang!=='en';
@@ -60,7 +60,7 @@ if(document.body.dataset.srOptions==='true'){
 main.classList.add('sr-options-main');const articles=[...main.querySelectorAll(':scope > article')];const urls=new Set();
 const missing=articles.filter(a=>a.querySelector('[data-source-lacuna="indications"]'));
 if(missing.length){
- const note=document.createElement('details');note.className='sr-availability-note';const summary=document.createElement('summary');summary.innerHTML=glyphs.info+(uk?'Показання до лікування':'Treatment indications');const message=document.createElement('p');
+ const note=document.createElement('details');note.className='sr-availability-note';const summary=document.createElement('summary');summary.innerHTML=glyphs.info+(uk?'Доступність показань':'Availability of indications');const message=document.createElement('p');
  message.textContent=missing.length===articles.length?(uk?'Показання в джерелі не наведено. Перелік методик не є рекомендацією для всіх випадків.':'Indications are not provided in the source. Listed methods are not recommendations for every case.'):(uk?'Для деяких методик показання в джерелі не наведено.':'Indications are not provided for some methods.');
  note.append(summary,message);main.prepend(note);
  for(const a of missing){
@@ -124,6 +124,9 @@ document.documentElement.classList.add('sr-ui-ready');
 }
 function init(){
 const quick=document.querySelector('.sr-quick-panel');let current=null;
+const artwork=document.querySelector('.sr-owner-art'),fallback=document.querySelector('[data-map-fallback]');
+if(artwork&&fallback){const fail=()=>{document.documentElement.classList.add('sr-art-unavailable');fallback.open=true;};artwork.addEventListener('error',fail,{once:true});if(artwork.complete&&!artwork.naturalWidth)fail();}
+
 const motion=()=>matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth';
 function reset(){document.querySelectorAll('.sr-zone').forEach(n=>{n.removeAttribute('aria-current');if(n.hasAttribute('aria-expanded'))n.setAttribute('aria-expanded','false');});document.querySelectorAll('.sr-zone-group').forEach(n=>n.removeAttribute('data-selected'));document.querySelectorAll('[data-leader]').forEach(n=>n.removeAttribute('data-active'));if(quick)quick.hidden=true;document.querySelector('.sr-owner-atlas')?.classList.remove('sr-selection-open');}
 document.querySelectorAll('.sr-zone').forEach(a=>a.addEventListener('click',e=>{

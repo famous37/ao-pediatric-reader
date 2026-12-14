@@ -57,7 +57,7 @@ def footer(lang,page=None):
     return '<footer class="sr-footer"><span>AO Pediatric</span> · <a href="'+SRC+'">AO Surgery Reference</a>'+(' · '+a(page,T(lang,'ua/release-v100.html','en/about.html'),T(lang,'Про редакцію','About the edition')) if page else '')+'</footer>'
 def theme_boot(page):
     root=rel(page,'.')+'/'
-    return '<script>(function(){try{var k="ao-pediatric-l14:"+new URL('+json.dumps(root)+',location.href).href;var t=JSON.parse(localStorage.getItem(k)||"{}").theme;if(!["light","dark","system"].includes(t))t="system";document.documentElement.dataset.aoTheme=t;var d=t==="dark"||(t==="system"&&matchMedia("(prefers-color-scheme: dark)").matches);document.documentElement.style.colorScheme=d?"dark":"light";document.documentElement.style.backgroundColor=d?"#101d26":"#f3f6f7";}catch(e){}})();</script>'
+    return '<script>(function(){try{var k="ao-pediatric-l14:"+new URL('+json.dumps(root)+',location.href).href;var t=JSON.parse(localStorage.getItem(k)||"{}").theme;if(!["light","dark","system"].includes(t))t="system";document.documentElement.dataset.aoTheme=t;var d=t==="dark"||(t==="system"&&matchMedia("(prefers-color-scheme: dark)").matches);document.documentElement.style.colorScheme=d?"dark":"light";document.documentElement.style.backgroundColor=d?"#111f29":"#f4f8f7";}catch(e){document.documentElement.dataset.aoTheme="system";}})();</script>'
 def shell(page,lang,label,body,other):
     # Inline the full stylesheet on anatomy landing pages: they remain usable even
     # when a stale service/CDN cache or embedded browser fails to load CSS.
