@@ -57,9 +57,10 @@ def audit_r13(source,base,browser):
         assert page.evaluate('document.documentElement.scrollWidth <= innerWidth + 2'),context
         assert page.locator('.sr-top nav a').evaluate_all('els=>els.every(e=>parseFloat(getComputedStyle(e).fontSize)>=16)'),context
         steps=page.locator('.sr-step-label:visible').evaluate_all('''els=>els.map(e=>{const s=getComputedStyle(e),r=e.getBoundingClientRect(),p=e.closest(".sr-step").getBoundingClientRect();return {label:e.textContent,font:parseFloat(s.fontSize),width:r.width,height:r.height,scrollWidth:e.scrollWidth,clientWidth:e.clientWidth,inside:r.left>=p.left-1&&r.right<=p.right+1&&r.top>=p.top-1&&r.bottom<=p.bottom+1}})''')
-        assert all(s['font']>=16 and s['width']>0 and s['height']>0 and s['inside'] and s['scrollWidth']<=s['clientWidth']+2 for s in steps),(context,steps)
-        if page.locator('.sr-steps').count() and page.evaluate('innerWidth<=380'):
-            assert page.locator('.sr-steps').evaluate('e=>getComputedStyle(e).gridTemplateColumns.split(" ").length')==2,context
+        assert all(s['font']>= (14 if page.evaluate('innerWidth<=360') else 15) and s['width']>0 and s['height']>0 and s['inside'] and s['scrollWidth']<=s['clientWidth']+2 for s in steps),(context,steps)
+        if page.locator('.sr-steps').count():
+            assert page.locator('.sr-steps').evaluate('e=>getComputedStyle(e).gridTemplateColumns.split(" ").length')==4,context
+            assert page.locator('.sr-steps .sr-step').evaluate_all('els=>new Set(els.map(e=>Math.round(e.getBoundingClientRect().top))).size==1'),context
         assert page.locator('.sr-zone-label:visible').evaluate_all('els=>els.every(e=>parseFloat(getComputedStyle(e).fontSize)>=15)'),context
         assert page.locator('.sr-card-actions a:visible,.sr-module-tabs a:visible,.sr-secondary .sr-button:visible').evaluate_all('els=>els.every(e=>parseFloat(getComputedStyle(e).fontSize)>=16)'),context
         assert page.locator('.sr-top').evaluate('''e=>[...e.querySelectorAll("button:not([hidden]),nav a")].filter(a=>a.getClientRects().length).every(a=>{const r=a.getBoundingClientRect();return r.left>=-1&&r.right<=innerWidth+1&&r.height>=43&&a.getAttribute("aria-label")!==""})'''),context
@@ -124,6 +125,27 @@ def audit_r13(source,base,browser):
             assert frame.locator('.sr-quick-link:visible').count()==2
             assert frame.locator('.sr-quick-panel').evaluate('e=>getComputedStyle(e).position')=='absolute'
             frame.locator('.sr-quick-close').click()
+    for path,lang,heading,signature in [('ua/release-v100.html','uk','більше, ніж переклад','З повагою,'),('en/about.html','en','beyond translation','Regards,')]:
+        audit.set_viewport_size({'width':320,'height':640})
+        audit.goto(base+path,wait_until='load')
+        layout(audit,path)
+        assert audit.locator('html').get_attribute('lang')==lang
+        assert heading in audit.locator('.sr-heading h1').inner_text()
+        assert audit.locator('.sr-about-features li').count()==5
+        assert signature in audit.locator('.sr-about-signature').inner_text()
+        assert audit.locator('.sr-about-links a').count()==3
+    preview_files=list((source/'navigation').glob('previews.*.json'))
+    assert len(preview_files)==1
+    upgrades=json.loads(preview_files[0].read_text(encoding='utf-8'))
+    from struct import unpack
+    def png_size(path):
+        with (source/path).open('rb') as stream:head=stream.read(24)
+        assert head[:8]==b'\x89PNG\r\n\x1a\n'
+        return unpack('>II',head[16:24])
+    for low,high in upgrades.items():
+        w,h=png_size(low);W,H=png_size(high)
+        assert W>w*1.25 and abs((W/H)/(w/h)-1)<=.04,(low,high)
+    print('R18: one horizontal pathway; separate UA/EN about pages; exact higher-resolution PNG mappings:',len(upgrades))
     audit.close()
     print('R17 typography: 16px navigation and pathway labels, 15px anatomy labels, larger clinical previews and responsive bounds verified.')
     print('R13: 1926 exact language switches; 121 bilingual fracture cards; 484 treatment/definition targets; 24 region pages; 10 responsive home layouts; keyboard, themes, fullscreen and iframe checks passed.')

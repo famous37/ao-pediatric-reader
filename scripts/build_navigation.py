@@ -2,7 +2,8 @@
 """Presentation-only AO-style navigation; verified source site is immutable."""
 import sys, os, re, html, json, shutil, hashlib, posixpath
 from pathlib import Path
-from urllib.parse import urlsplit, unquote
+from urllib.parse import urlsplit, unquote, parse_qsl
+from struct import unpack
 from urllib.request import Request, urlopen
 from collections import defaultdict
 from bs4 import BeautifulSoup
@@ -193,6 +194,59 @@ def home_html(page,lang):
     body=search+steps(page,lang)+heading(T(lang,'Дитяча травматологія','Pediatric trauma'),T(lang,'Оберіть анатомічну ділянку','Select an anatomical region'))+'<div class="sr-atlas-layout">'+anatomical_map(page,lang)+(('<details class="sr-region-panel" data-map-fallback><summary>'+T(lang,'Обрати ділянку зі списку','Choose a region from the list')+'</summary>'+region_groups(page,lang)+'</details>') if USER_ART else '<div class="sr-region-panel"><h2 class="sr-panel-title">'+T(lang,'Анатомічні ділянки','Anatomical regions')+'</h2>'+region_groups(page,lang)+'</div>')+'</div><div class="sr-secondary">'+a(page,f'navigation/{lang}/topics.html',T(lang,'Загальні принципи та базові методики','Principles and basic techniques'),'sr-button')+a(page,T(lang,'ua/glossary.html','en/glossary.html'),T(lang,'Термінологія','Terminology'),'sr-button')+a(page,T(lang,'ua/bibliography-v81.html','en/references.html'),T(lang,'Література','References'),'sr-button')+'</div>'
     return shell(page,lang,T(lang,'Дитяча травматологія','Pediatric trauma'),body,home('en' if lang=='uk' else 'uk'))
 
+
+def preview_index(source, pages):
+    """Match only identical AO asset identities, ignoring resize parameters.
+    Original clinical HTML and images remain byte-for-byte unchanged."""
+    dimensions={}
+    def png_size(path):
+        if path not in dimensions:
+            try:
+                with (source/path).open('rb') as f: head=f.read(24)
+                dimensions[path]=unpack('>II',head[16:24]) if head[:8]==b'\x89PNG\r\n\x1a\n' and head[12:16]==b'IHDR' else (0,0)
+            except OSError: dimensions[path]=(0,0)
+        return dimensions[path]
+    groups=defaultdict(set)
+    requested=defaultdict(set)
+    for page in pages:
+        for img in soup(source/page).select('img[data-original-src],img[data-source-url]'):
+            origin=img.get('data-original-src') or img.get('data-source-url')
+            u=urlsplit(origin)
+            if u.scheme!='https' or u.hostname!='media.aofoundation.org':continue
+            key=(u.hostname,u.path,tuple(sorted((k,v) for k,v in parse_qsl(u.query,keep_blank_values=True) if k.lower() not in {'w','h','width','height'})))
+            target=local(page,img.get('data-ao-original-png') or img.get('src',''))
+            if not target or not target.lower().endswith('.png') or not all(png_size(target)):continue
+            groups[key].add(target)
+            if png_size(target)[0]<420 and not img.get('data-ao-localized-svg'):requested[target].add(key)
+    mapped={}
+    for target,keys in requested.items():
+        w,h=png_size(target)
+        best=set()
+        for key in keys:
+            candidates=[p for p in groups[key] if png_size(p)[0]>w*1.25 and abs((png_size(p)[0]/png_size(p)[1])/(w/h)-1)<=.04]
+            if candidates:best.add(max(candidates,key=lambda p:(png_size(p)[0]*png_size(p)[1],p)))
+        # A shared thumbnail is not upgraded when source identities disagree.
+        if len(keys)==1 and len(best)==1:mapped[target]=next(iter(best))
+    return mapped,{'low_resolution_assets':len(requested),'exact_local_upgrades':len(mapped),'unmatched_assets':len(requested)-len(mapped)}
+
+def about_edition(page,lang):
+    uk=lang=='uk'
+    heading_text=T(lang,'AO Pediatric українською — більше, ніж переклад','AO Pediatric in Ukrainian — beyond translation')
+    intro=T(lang,'Українська клінічна редакція AO Surgery Reference з дитячої ортопедії та травматології.','Ukrainian clinical edition of AO Surgery Reference for pediatric orthopaedics and traumatology.')
+    features=[
+        T(lang,'963 клінічні статті українською та англійською.','963 bilingual clinical articles (UA/EN).'),
+        T(lang,'4 481 ілюстрація, 616 локалізовано українською.','4,481 illustrations, 616 localized into Ukrainian.'),
+        T(lang,'Доказові клінічні доповнення.','Evidence-based clinical annotations.'),
+        T(lang,'Двомовний пошук і медичний словник.','Bilingual search and medical glossary.'),
+        T(lang,'Адаптивний інтерфейс, світла й темна теми.','Responsive interface with light and dark modes.')]
+    free=T(lang,'Безкоштовно. Без реклами. Без реєстрації.','Free. Ad-free. No registration required.')
+    copyright_text=T(lang,'© Усі авторські права на оригінальні матеріали та ілюстрації AO належать відповідним правовласникам. Оригінальні зображення збережено без змін, авторські позначення та посилання на джерела збережено, текстові позначення й примітки локалізовано українською.','© All copyrights to the original AO content and illustrations remain with their respective rights holders. Original images, copyright notices and source references are preserved, with textual labels and annotations localized into Ukrainian.')
+    review=T(lang,'Незалежний освітній проєкт, що доповнює, а не замінює оригінальне джерело. Клінічне рецензування триває.','An independent educational project that complements rather than replaces the original reference. Clinical review is ongoing.')
+    caution=T(lang,'У деяких статтях джерельний текст показань або деталей ілюстрацій відсутній. Відсутність тексту не означає відсутності клінічних показань. Звіряйте клінічні рішення з актуальним оригіналом.','Some source passages are unavailable. Missing text is not evidence that a clinical indication is absent. Consult the current original for clinical decisions.')
+    funding=T(lang,'Проєкт створено виключно за власні кошти для некомерційного освітнього, науково-дослідницького та медичного використання.','Entirely self-funded and freely accessible for non-commercial educational, scientific, research and medical use.')
+    links=[('https://www.drshlemko.com/2018/02/ao-pccf.html?m=1','AO PCCF — '+T(lang,'Всебічна дитяча класифікація переломів довгих кісток','Pediatric Comprehensive Classification of Long-Bone Fractures')),(SRC,T(lang,'Оригінал AO Surgery Reference','Original AO Surgery Reference'))]
+    return crumb(page,lang,[(None,T(lang,'Про редакцію','About the edition'))])+heading(heading_text,intro)+'<article class="sr-about"><section class="sr-about-panel"><h2>'+T(lang,'Можливості редакції','Edition features')+'</h2><ul class="sr-about-features">'+''.join('<li>'+E(f)+'</li>' for f in features)+'</ul><p class="sr-about-free">'+E(free)+'</p></section><section class="sr-about-panel"><h2>'+T(lang,'Класифікація та джерела','Classification and sources')+'</h2><div class="sr-about-links">'+''.join('<a href="'+E(url)+'">'+E(label)+'</a>' for url,label in links)+a(page,T(lang,'ua/bibliography-v81.html','en/references.html'),T(lang,'Література','References'))+'</div></section><section class="sr-about-panel"><h2>'+T(lang,'Авторські права та клінічна відповідальність','Copyright and clinical responsibility')+'</h2><p>'+E(copyright_text)+'</p><p>'+E(review)+'</p><p class="sr-about-caution">'+E(caution)+'</p></section><section class="sr-about-panel"><h2>'+T(lang,'Про проєкт','About the project')+'</h2><p>'+E(funding)+'</p><p class="sr-about-signature">'+T(lang,'З повагою,','Regards,')+'<strong>Dr Vasyl Shlemko</strong></p></section></article>'
+
 def main():
     global UI_CSS,UI_VERSION
     source=Path(sys.argv[1]).resolve();out=Path(sys.argv[2]).resolve();css=Path(sys.argv[3]);assert source.is_dir() and not out.exists() and source!=out
@@ -227,6 +281,9 @@ def main():
     # Exact verified language pairs, for internal links embedded in immutable clinical text.
     pairs={p:m['other'] for p,m in meta.items()}
     write(out,f'navigation/routes.{UI_VERSION}.js','window.AO_READER_ROUTES='+json.dumps(pairs,ensure_ascii=False,separators=(',',':'))+';')
+    previews,preview_report=preview_index(source,[*meta,*(f'catalog/{r}.html' for r,_,_ in REGIONS)])
+    write(out,f'navigation/previews.{UI_VERSION}.json',json.dumps(previews,ensure_ascii=False,separators=(',',':')))
+    print('R18 preview audit:',json.dumps(preview_report))
     cards=defaultdict(list); cardkeys={}; cardpaths={}; count=0
     for r,_,_ in REGIONS:
         p='catalog/'+r+'.html';h=soup(source/p)
@@ -266,6 +323,7 @@ def main():
                 else:g='radius' if k.startswith('22r-') else 'ulna' if k.startswith('22u-') else 'both'
             elif r=='tibial-shaft':g='fibula' if k=='fibula' else 'tibia'
             image=local(p,img['src']);assert image and (source/image).is_file()
+            image=previews.get(image,image)
             card={'r':r,'id':c.get('id'),'key':key,'group':g,'code':code,'titles':{'uk':uk_title,'en':en_title},'image':image,'links':links};cards[r].append(card);count+=1
             if key:cardkeys[key]=card
             for lang in ('uk','en'):
@@ -456,8 +514,8 @@ def main():
     page='ua/glossary.html';h=soup(source/page);table=h.find('table');assert table
     body=crumb(page,'uk',[(None,'Термінологія')])+heading('Термінологія EN–UA','Клінічні терміни та їхні українські відповідники')+'<p>Враховуйте клінічний контекст; це редакційний словник, а не офіційний словник AO.</p><div class="sr-table">'+str(table)+'</div>';write(out,page,shell(page,'uk','Термінологія',body,'en/glossary.html'))
     enpage='en/glossary.html';enbody=crumb(enpage,'en',[(None,'Terminology')])+heading('EN–UA terminology','Clinical terms and their Ukrainian equivalents')+'<div class="sr-table">'+str(table)+'</div>';write(out,enpage,shell(enpage,'en','Terminology',enbody,page))
-    page='ua/release-v100.html';body=crumb(page,'uk',[(None,'Про редакцію')])+heading('Про українську редакцію')+'<p>Український переклад матеріалів AO Surgery Reference з дитячої травматології. Незалежне клінічне рецензування ще не завершено.</p><p>У деяких статтях джерельний текст показань або деталей ілюстрацій відсутній. Відсутність тексту не означає відсутності клінічних показань. Звіряйте клінічні рішення з актуальним оригіналом.</p><p><a href="'+SRC+'">Оригінал AO Surgery Reference</a> · '+a(page,'ua/bibliography-v81.html','Література')+'</p>';write(out,page,shell(page,'uk','Про редакцію',body,'en/about.html'))
-    enpage='en/about.html';enbody=crumb(enpage,'en',[(None,'About')])+heading('About this edition')+'<p>Ukrainian translation of AO Surgery Reference pediatric trauma. Independent clinical review is pending.</p><p>Some source passages are unavailable; missing text is not evidence that a clinical indication is absent. Consult the current original for clinical decisions.</p><p><a href="'+SRC+'">AO Surgery Reference</a></p>';write(out,enpage,shell(enpage,'en','About',enbody,page))
+    page='ua/release-v100.html';write(out,page,shell(page,'uk','Про редакцію',about_edition(page,'uk'),'en/about.html'))
+    enpage='en/about.html';write(out,enpage,shell(enpage,'en','About the edition',about_edition(enpage,'en'),page))
     # Validate new pages, navigation links on all paired articles, and all original image hashes.
     checks=0
     presentation_inventory=defaultdict(int)
@@ -478,7 +536,7 @@ def main():
     assert sum(len(soup(out/region_page(r,'en')).select('.sr-card')) for r,_,_ in REGIONS)==121
     images=[p for p in source.rglob('*') if p.is_file() and p.suffix in {'.png','.svg'}];assert len(images)==5097
     assert all(sha(p)==sha(out/p.relative_to(source)) for p in images)
-    report={'paired_articles':n,'regions':len(REGIONS),'fracture_cards':count,'navigation_links_checked':checks,'unchanged_images':len(images),'clinical_main_preserved':True,'presentation_inventory':dict(presentation_inventory),'pediatric_artwork_cached':bool(SKELETON_LOCAL),'owner_artwork':USER_ART,'ui_version':UI_VERSION,'source_files':sum(p.is_file() for p in source.rglob('*')),'output_files':sum(p.is_file() for p in out.rglob('*')),'output_bytes':sum(p.stat().st_size for p in out.rglob('*') if p.is_file())}
+    report={'preview_audit':preview_report,'paired_articles':n,'regions':len(REGIONS),'fracture_cards':count,'navigation_links_checked':checks,'unchanged_images':len(images),'clinical_main_preserved':True,'presentation_inventory':dict(presentation_inventory),'pediatric_artwork_cached':bool(SKELETON_LOCAL),'owner_artwork':USER_ART,'ui_version':UI_VERSION,'source_files':sum(p.is_file() for p in source.rglob('*')),'output_files':sum(p.is_file() for p in out.rglob('*')),'output_bytes':sum(p.stat().st_size for p in out.rglob('*') if p.is_file())}
     assert report['output_bytes']<1_000_000_000
     print(json.dumps(report,ensure_ascii=False))
 if __name__=='__main__':main()

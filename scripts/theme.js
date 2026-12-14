@@ -143,6 +143,20 @@ for(const list of main.querySelectorAll(':scope > ul,:scope > ol')){const a=[...
 }
 }
 if(main){
+ // The build has verified exact AO source identity and raster dimensions.
+ // Upgrade only unlocalized raster previews; retain the original on failure.
+ const previewImages=[...main.querySelectorAll('.sr-method-card img[src]')].filter(img=>!img.dataset.aoLocalizedSvg);
+ if(previewImages.length){
+  const indexUrl=new URL(script.src);indexUrl.pathname=indexUrl.pathname.replace(/theme\.([^.]+)\.js$/,'previews.$1.json');
+  fetch(indexUrl).then(r=>{if(!r.ok)throw Error();return r.json();}).then(index=>{
+   for(const img of previewImages){
+    const old=new URL(img.src,root);if(!old.href.startsWith(root.href))continue;
+    const path=decodeURIComponent(old.pathname.slice(root.pathname.length));const best=index[path];if(!best)continue;
+    const url=new URL(best,root);if(!url.href.startsWith(root.href))continue;
+    const candidate=new Image();candidate.onload=()=>{if(!candidate.naturalWidth)return;img.dataset.srPreviewOriginal=img.getAttribute('src');img.src=url.href;img.dataset.srPreviewQuality='verified';};candidate.src=url.href;
+   }
+  }).catch(()=>{});
+ }
  const topSections=[...main.children].filter(n=>n.matches('div[data-id],section[data-id]')&&n.querySelector(':scope > h2'));
  if(topSections.length){
   main.classList.add('sr-procedure-main');

@@ -479,3 +479,28 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
  :root[data-ao-theme] body .sr-top nav{grid-template-columns:repeat(2,minmax(0,1fr))}
  :root[data-ao-theme] body .sr-owner-zone .sr-zone-plus{display:none}
 }
+
+
+/* R18: one horizontal clinical pathway at every mobile/iframe width. */
+:root[data-ao-theme] body .sr-steps{grid-template-columns:repeat(4,minmax(0,1fr));align-items:stretch}
+:root[data-ao-theme] body .sr-steps .sr-step{border-bottom:0;min-height:88px;justify-content:flex-start;padding:8px 3px;gap:6px}
+:root[data-ao-theme] body .sr-steps .sr-step:nth-child(2){border-right:1px solid var(--sr-line)}
+:root[data-ao-theme] body .sr-steps .sr-step:last-child{border-right:0}
+:root[data-ao-theme] body .sr-steps .sr-step .sr-step-label{font-size:15px;line-height:1.2;overflow-wrap:anywhere;text-wrap:balance}
+@media(max-width:360px){
+ :root[data-ao-theme] body .sr-steps .sr-step{padding:8px 2px;min-height:86px}
+ :root[data-ao-theme] body .sr-steps .sr-step .sr-step-label{font-size:14px}
+ :root[data-ao-theme] body .sr-steps .sr-step b{width:30px;height:30px;font-size:16px}
+}
+.sr-about{max-width:800px;margin:18px auto 24px;display:grid;gap:14px;line-height:1.6}
+.sr-about-panel{background:var(--sr-surface);border:1px solid var(--sr-line);border-radius:14px;padding:clamp(16px,3vw,26px);box-shadow:var(--sr-shadow);min-width:0}
+.sr-about-panel h2{margin:0 0 14px;color:var(--sr-text);font-size:21px;line-height:1.35}
+.sr-about-panel p{margin:10px 0;font-size:17px;line-height:1.65}
+.sr-about-features{padding-inline-start:22px;margin:0;display:grid;gap:8px;font-size:17px}
+.sr-about-features li::marker{color:var(--sr-green)}
+.sr-about-panel .sr-about-free{color:var(--sr-blue);font-weight:700;border-top:1px solid var(--sr-line);padding-top:14px;margin:16px 0 0}
+.sr-about-links{display:grid;gap:8px}
+.sr-about-links a{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 14px;min-height:48px;color:var(--sr-blue);background:var(--sr-bg);border:1px solid var(--sr-line);border-radius:10px;text-decoration:none;font-size:16px;font-weight:650;overflow-wrap:anywhere}
+.sr-about-links a::after{content:"›";font-size:24px;flex:none}
+.sr-about-panel .sr-about-caution{padding:12px 14px;border-left:3px solid #b78642;background:var(--sr-soft);border-radius:8px}
+.sr-about-signature strong{display:block;margin-top:3px}
