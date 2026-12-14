@@ -22,11 +22,17 @@ def run():
                 assert page.locator('.sr-region').count()==12
                 assert page.locator('.sr-zone').count()==6
                 assert page.locator('.sr-zone-group').count()==6
-                if (source/'navigation/pediatric-navigation.webp').is_file():
+                if (source/'navigation/pediatric-navigation-alpha.webp').is_file():
                     assert page.locator('.sr-owner-art').evaluate('(img) => img.complete && img.naturalWidth===1024 && img.naturalHeight===1536')
                     assert page.locator('.sr-owner-lines g').count()==6
+                    assert page.locator('.sr-owner-art').evaluate('(img) => {const c=document.createElement("canvas");c.width=1;c.height=1;const x=c.getContext("2d");x.drawImage(img,0,0,1,1,0,0,1,1);return x.getImageData(0,0,1,1).data[3]===0}')
+                    assert page.locator('.sr-owner-map').evaluate('(e) => {const i=e.querySelector("img"),r=e.getBoundingClientRect(),a=i.getBoundingClientRect();return Math.abs(r.width-a.width)<1 && Math.abs(r.height-a.height)<1 && Math.abs(r.height/r.width-1.5)<.02 && getComputedStyle(i).position==="absolute"}')
                     page.locator('.sr-zone[data-zone=hip]').click()
                     assert page.locator('#zone-hip').get_attribute('data-selected')=='true'
+                    assert page.locator('.sr-quick-panel').is_visible()
+                    assert page.locator('.sr-quick-link').count()==2
+                    page.locator('.sr-quick-close').click()
+                    assert not page.locator('.sr-quick-panel').is_visible()
                 else:
                     assert page.locator('.sr-skeleton a').count()==12
                 if list((source/'navigation').glob('ao-pediatric-skeleton.*')):
@@ -76,10 +82,20 @@ def run():
                 mobile.goto(base+'ua/',wait_until='load')
                 assert mobile.locator('.sr-region').count()==12
                 assert mobile.locator('.sr-zone-group').count()==6
-                if (source/'navigation/pediatric-navigation.webp').is_file():
+                if (source/'navigation/pediatric-navigation-alpha.webp').is_file():
                     assert mobile.locator('.sr-owner-art').evaluate('(img) => img.naturalWidth===1024')
                     mobile.locator('.sr-zone[data-zone=knee]').click()
                     assert mobile.locator('#zone-knee').get_attribute('data-selected')=='true'
+                    assert mobile.locator('.sr-quick-panel').is_visible()
+                    assert mobile.locator('.sr-quick-link').count()==2
+                    assert mobile.locator('.sr-owner-map').evaluate('(e) => {const r=e.getBoundingClientRect();return r.width<=innerWidth && r.height<=innerHeight*.7 && [...e.querySelectorAll(".sr-zone")].every(a=>{const p=a.getBoundingClientRect();return p.left>=r.left && p.right<=r.right && p.top>=r.top && p.bottom<=r.bottom;})}')
+                    mobile.locator('.sr-quick-close').click()
+                    # Simulate an embedded browser with missing/stale external CSS.
+                    mobile.route('**/navigation/reader.*.css',lambda route:route.abort())
+                    mobile.goto(base+'ua/',wait_until='load')
+                    assert mobile.locator('.sr-owner-art').evaluate('(img) => {const a=img.getBoundingClientRect(),r=img.parentElement.getBoundingClientRect();return a.width<=innerWidth && Math.abs(a.width-r.width)<1 && Math.abs(a.height-r.height)<1}')
+                    assert mobile.locator('.sr-owner-zone').first.evaluate('(a) => getComputedStyle(a).position==="absolute"')
+                    mobile.unroute('**/navigation/reader.*.css')
                 mobile.locator('.sr-theme button[data-theme=dark]').click()
                 assert mobile.locator('html').get_attribute('data-ao-theme')=='dark'
                 assert mobile.evaluate('document.documentElement.scrollWidth <= innerWidth + 2')

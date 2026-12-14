@@ -16,7 +16,12 @@ T=lambda lang,u,e:u if lang=='uk' else e
 def sha(p):
     with p.open('rb') as f:return hashlib.file_digest(f,'sha256').hexdigest()
 def soup(p):return BeautifulSoup(p.read_text(encoding='utf-8'),'html.parser')
+UI_CSS=''
+UI_VERSION='dev'
 def rel(page,target):return posixpath.relpath(target,posixpath.dirname(page) or '.')
+def asset(page,filename):
+    stem,ext=filename.rsplit('.',1)
+    return rel(page,f'navigation/{stem}.{UI_VERSION}.{ext}')
 def local(page,href):
     u=urlsplit(href)
     if u.scheme or u.netloc or not u.path:return None
@@ -34,7 +39,7 @@ def write(root,p,s):
     dest=root/p;dest.parent.mkdir(parents=True,exist_ok=True);dest.write_text(s,encoding='utf-8')
 def title(node):return node.get_text(' ',strip=True) if node else ''
 def top(page,lang,other):
-    return '<div class="sr-top"><div class="sr-top-inner">'+a(page,home(lang),'AO Pediatric','sr-brand')+'<span class="sr-top-sub">'+E(T(lang,'Дитяча травматологія','Pediatric trauma'))+'</span><nav aria-label="'+T(lang,'Основна навігація','Main navigation')+'">'+a(page,home(lang),T(lang,'Анатомія','Anatomy'))+a(page,f'navigation/{lang}/topics.html',T(lang,'Загальні принципи','Principles'))+a(page,search_page(lang),T(lang,'Пошук','Search'))+a(page,other,'EN' if lang=='uk' else 'UA','sr-language')+'</nav><div class="sr-theme"><button type="button" data-theme="light" aria-label="'+T(lang,'Світла тема','Light theme')+'" title="'+T(lang,'Світла тема','Light theme')+'"><span aria-hidden="true">☀</span></button><button type="button" data-theme="dark" aria-label="'+T(lang,'Темна тема','Dark theme')+'" title="'+T(lang,'Темна тема','Dark theme')+'"><span aria-hidden="true">☾</span></button><button type="button" data-theme="system" aria-label="'+T(lang,'Системна тема','System theme')+'" title="'+T(lang,'Системна тема','System theme')+'"><span aria-hidden="true">◐</span></button></div></div></div><script defer src="'+E(rel(page,'navigation/theme.js'))+'"></script>'
+    return '<div class="sr-top"><div class="sr-top-inner">'+a(page,home(lang),'AO Pediatric','sr-brand')+'<span class="sr-top-sub">'+E(T(lang,'Дитяча травматологія','Pediatric trauma'))+'</span><nav aria-label="'+T(lang,'Основна навігація','Main navigation')+'">'+a(page,home(lang),T(lang,'Анатомія','Anatomy'))+a(page,f'navigation/{lang}/topics.html',T(lang,'Загальні принципи','Principles'))+a(page,search_page(lang),T(lang,'Пошук','Search'))+a(page,other,'EN' if lang=='uk' else 'UA','sr-language')+'</nav><div class="sr-theme"><button type="button" data-theme="light" aria-label="'+T(lang,'Світла тема','Light theme')+'" title="'+T(lang,'Світла тема','Light theme')+'"><span aria-hidden="true">☀</span></button><button type="button" data-theme="dark" aria-label="'+T(lang,'Темна тема','Dark theme')+'" title="'+T(lang,'Темна тема','Dark theme')+'"><span aria-hidden="true">☾</span></button><button type="button" data-theme="system" aria-label="'+T(lang,'Системна тема','System theme')+'" title="'+T(lang,'Системна тема','System theme')+'"><span aria-hidden="true">◐</span></button></div></div></div><script defer src="'+E(asset(page,'theme.js'))+'"></script>'
 def crumb(page,lang,items):
     return '<nav class="sr-crumb" aria-label="'+T(lang,'Шлях навігації','Breadcrumb')+'">'+a(page,home(lang),T(lang,'Головна','Home'))+''.join('<span aria-hidden="true">›</span>'+ (a(page,p,l) if p else '<span aria-current="page">'+E(l)+'</span>') for p,l in items)+'</nav>'
 def steps(page,lang,r=None,card=None,stage=1):
@@ -51,7 +56,10 @@ def steps(page,lang,r=None,card=None,stage=1):
 def footer(lang):
     return '<footer class="sr-footer">'+E(T(lang,'Українська редакція AO Pediatric. Незалежне клінічне рецензування не завершено; звіряйте клінічно значущі рішення з оригіналом.','AO Pediatric Ukrainian edition. Independent clinical review is pending; consult the original for clinical decisions.'))+' · <a href="'+SRC+'">AO Surgery Reference</a></footer>'
 def shell(page,lang,label,body,other):
-    return '<!doctype html><html lang="'+lang+'"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+E(label)+' | AO Pediatric</title><link rel="stylesheet" href="'+rel(page,'navigation/reader.css')+'"></head><body class="sr-nav-page">'+top(page,lang,other)+'<main class="sr-container">'+body+'</main>'+footer(lang)+'</body></html>'
+    # Inline the full stylesheet on anatomy landing pages: they remain usable even
+    # when a stale service/CDN cache or embedded browser fails to load CSS.
+    inline='<style>'+UI_CSS+'</style>' if 'sr-owner-map' in body else ''
+    return '<!doctype html><html lang="'+lang+'"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+E(label)+' | AO Pediatric</title><link rel="stylesheet" href="'+asset(page,'reader.css')+'">'+inline+'</head><body class="sr-nav-page">'+top(page,lang,other)+'<main class="sr-container">'+body+'</main>'+footer(lang)+'</body></html>'
 def heading(label,desc=''):
     return '<div class="sr-heading"><h1>'+E(label)+'</h1>'+('<p>'+E(desc)+'</p>' if desc else '')+'</div>'
 
@@ -87,7 +95,7 @@ AO_SKELETON='https://assets.aofoundation.org/transform/AOSurgeryReference/3f3863
 AO_COURSE=SRC+'/curriculum/managing-pediatric-fractures'
 SKELETON_LOCAL=None
 USER_ART=False
-USER_ART_PATH='navigation/pediatric-navigation.webp'
+USER_ART_PATH='navigation/pediatric-navigation-alpha.webp'
 # Original 1024 x 1536 image supplied by the reader owner. Bone anchor, button center.
 USER_POINTS={'shoulder':(630,359,808,359),'elbow':(663,555,846,555),'wrist':(701,736,875,736),'hip':(595,725,250,725),'knee':(565,1028,780,1028),'ankle':(578,1347,780,1347)}
 # Positions are the centers of the six markers in AO's original 1000 x 742 image.
@@ -107,6 +115,7 @@ def cache_skeleton(out):
         assert 1000<len(data)<=5_000_000 and data[:4]==b'RIFF' and data[8:12]==b'WEBP','Invalid supplied navigation artwork'
         SKELETON_LOCAL=USER_ART_PATH;USER_ART=True
         (out/USER_ART_PATH).write_bytes(data)
+        (out/'navigation/pediatric-navigation.webp').write_bytes(data) # legacy cached URLs
         print('Owner-provided navigation artwork:',hashlib.sha256(data).hexdigest())
         return
     # Copy the original artwork unchanged; if the source is unavailable, the browser
@@ -125,7 +134,7 @@ def cache_skeleton(out):
         print('AO pediatric anatomy source not cached; use original URL and navigation fallback:',type(exc).__name__)
 def owner_anatomical_map(page,lang):
     src=rel(page,USER_ART_PATH)
-    parts=['<figure class="sr-atlas sr-owner-atlas"><div class="sr-map-intro"><span class="sr-map-tag">'+T(lang,'АНАТОМІЧНИЙ ВИБІР','ANATOMICAL SELECTOR')+'</span><span>'+T(lang,'6 ділянок · 12 модулів','6 regions · 12 modules')+'</span></div><div class="sr-owner-map"><img class="sr-owner-art" src="'+E(src)+'" width="1024" height="1536" alt="'+T(lang,'Дитина з візуалізацією кісток лівої половини тіла','Child with bones visualized on the left side of the body')+'"><svg class="sr-owner-lines" viewBox="0 0 1024 1536" aria-hidden="true">']
+    parts=['<figure class="sr-atlas sr-owner-atlas"><div class="sr-map-intro"><span class="sr-map-tag">'+T(lang,'АНАТОМІЧНИЙ ВИБІР','ANATOMICAL SELECTOR')+'</span><span>'+T(lang,'6 ділянок · 12 модулів','6 regions · 12 modules')+'</span></div><div class="sr-owner-map" style="position:relative;overflow:hidden;aspect-ratio:2/3"><img class="sr-owner-art" src="'+E(src)+'" width="1024" height="1536" style="position:absolute;inset:0;width:100%;height:100%;max-width:100%;object-fit:contain" alt="'+T(lang,'Дитина з візуалізацією кісток лівої половини тіла','Child with bones visualized on the left side of the body')+'"><svg class="sr-owner-lines" viewBox="0 0 1024 1536" aria-hidden="true" style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none">']
     for key,u,e,x,y,rs in ZONES:
         bx,by,mx,my=USER_POINTS[key]
         parts.append(f'<g data-leader="{key}"><path d="M{bx} {by} L{mx} {my}"/><circle cx="{bx}" cy="{by}" r="8"/></g>')
@@ -134,7 +143,7 @@ def owner_anatomical_map(page,lang):
     for key,u,e,x,y,rs in ZONES:
         bx,by,mx,my=USER_POINTS[key];label=T(lang,*short[key])
         parts.append(f'<a class="sr-zone sr-owner-zone" href="#zone-{key}" data-zone="{key}" aria-controls="zone-{key}" aria-label="{E(T(lang,u,e))}" style="--x:{mx/1024*100:.4f}%;--y:{my/1536*100:.4f}%"><span class="sr-zone-plus" aria-hidden="true">+</span><span class="sr-zone-label">{E(label)}</span></a>')
-    parts.append('</div><figcaption class="sr-owner-caption">'+T(lang,'Оберіть ділянку. Ілюстрація призначена для навігації, а не для діагностики.','Select a region. Illustration for navigation, not diagnosis.')+'</figcaption></figure>')
+    parts.append('</div><div class="sr-quick-panel" hidden aria-live="polite"><div class="sr-quick-head"><h2 tabindex="-1"></h2><button type="button" class="sr-quick-close" aria-label="'+T(lang,'Закрити вибір','Close selection')+'">×</button></div><div class="sr-quick-links"></div></div><figcaption class="sr-owner-caption">'+T(lang,'Оберіть ділянку. Ілюстрація призначена для навігації, а не для діагностики.','Select a region. Illustration for navigation, not diagnosis.')+'</figcaption></figure>')
     return ''.join(parts)
 def anatomical_map(page,lang):
     if USER_ART:return owner_anatomical_map(page,lang)
@@ -165,10 +174,15 @@ def home_html(page,lang):
     return shell(page,lang,T(lang,'Дитяча травматологія','Pediatric trauma'),body,home('en' if lang=='uk' else 'uk'))
 
 def main():
+    global UI_CSS,UI_VERSION
     source=Path(sys.argv[1]).resolve();out=Path(sys.argv[2]).resolve();css=Path(sys.argv[3]);assert source.is_dir() and not out.exists() and source!=out
+    UI_CSS=css.read_text(encoding='utf-8');ui_js=(css.parent/'theme.js').read_text(encoding='utf-8')
+    UI_VERSION=hashlib.sha256((UI_CSS+'\n'+ui_js).encode()).hexdigest()[:12]
     shutil.copytree(source,out)
-    write(out,'navigation/reader.css',css.read_text(encoding='utf-8'))
-    write(out,'navigation/theme.js',(css.parent/'theme.js').read_text(encoding='utf-8'))
+    write(out,'navigation/reader.css',UI_CSS)
+    write(out,'navigation/theme.js',ui_js)
+    write(out,f'navigation/reader.{UI_VERSION}.css',UI_CSS)
+    write(out,f'navigation/theme.{UI_VERSION}.js',ui_js)
     cache_skeleton(out)
     # Source paired index: authoritative titles and exact path pairs.
     raw=(source/'ua/fulltext-data.js').read_text(encoding='utf-8');rows=json.loads(raw.split('=',1)[1].strip().removesuffix(';'));assert len(rows)==963
@@ -281,7 +295,7 @@ def main():
         # Strip only technical header metadata; preserve authors, navigation to source and clinical cautions.
         match=re.search(r'<body\b[^>]*>',old,re.I);assert match,path
         old=old[:match.end()]+extra+old[match.end():]
-        old=old.replace('</head>','<link rel="stylesheet" href="'+rel(path,'navigation/reader.css')+'"></head>',1)
+        old=old.replace('</head>','<link rel="stylesheet" href="'+asset(path,'reader.css')+'"></head>',1)
         hmatch=re.search(r'<header\b[^>]*>.*?</header>',old,re.S|re.I)
         if hmatch:
             header=BeautifulSoup(hmatch.group(0),'html.parser').header
@@ -312,7 +326,7 @@ def main():
         write(out,path,old);n+=1
     assert n==1926
     # Keep search behavior, remove purely technical wording on search landing.
-    p=out/'ua/fulltext-v100.html';h=soup(p);h.head.append(h.new_tag('link',rel='stylesheet',href='../navigation/reader.css'));h.body.insert(0,BeautifulSoup(top('ua/fulltext-v100.html','uk','en/search.html'),'html.parser'))
+    p=out/'ua/fulltext-v100.html';h=soup(p);h.head.append(h.new_tag('link',rel='stylesheet',href=asset('ua/fulltext-v100.html','reader.css')));h.body.insert(0,BeautifulSoup(top('ua/fulltext-v100.html','uk','en/search.html'),'html.parser'))
     for x in h.select('header > p, #search-form + p.hint'):x.decompose()
     h.select_one('#status').string='Введіть клінічний термін або код класифікації.'
     write(out,'ua/fulltext-v100.html',str(h))
@@ -370,7 +384,7 @@ def main():
     assert sum(len(soup(out/region_page(r,'en')).select('.sr-card')) for r,_,_ in REGIONS)==121
     images=[p for p in source.rglob('*') if p.is_file() and p.suffix in {'.png','.svg'}];assert len(images)==5097
     assert all(sha(p)==sha(out/p.relative_to(source)) for p in images)
-    report={'paired_articles':n,'regions':len(REGIONS),'fracture_cards':count,'navigation_links_checked':checks,'unchanged_images':len(images),'clinical_main_preserved':True,'pediatric_artwork_cached':bool(SKELETON_LOCAL),'owner_artwork':USER_ART,'source_files':sum(p.is_file() for p in source.rglob('*')),'output_files':sum(p.is_file() for p in out.rglob('*')),'output_bytes':sum(p.stat().st_size for p in out.rglob('*') if p.is_file())}
+    report={'paired_articles':n,'regions':len(REGIONS),'fracture_cards':count,'navigation_links_checked':checks,'unchanged_images':len(images),'clinical_main_preserved':True,'pediatric_artwork_cached':bool(SKELETON_LOCAL),'owner_artwork':USER_ART,'ui_version':UI_VERSION,'source_files':sum(p.is_file() for p in source.rglob('*')),'output_files':sum(p.is_file() for p in out.rglob('*')),'output_bytes':sum(p.stat().st_size for p in out.rglob('*') if p.is_file())}
     assert report['output_bytes']<1_000_000_000
     print(json.dumps(report,ensure_ascii=False))
 if __name__=='__main__':main()
