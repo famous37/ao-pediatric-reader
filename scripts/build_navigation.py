@@ -86,6 +86,10 @@ def schematic(page,lang):
 AO_SKELETON='https://assets.aofoundation.org/transform/AOSurgeryReference/3f386327-d0e4-4032-a8a5-9a928277a8bf/00_Pediatric_curriculum'
 AO_COURSE=SRC+'/curriculum/managing-pediatric-fractures'
 SKELETON_LOCAL=None
+USER_ART=False
+USER_ART_PATH='navigation/pediatric-navigation.webp'
+# Original 1024 x 1536 image supplied by the reader owner. Bone anchor, button center.
+USER_POINTS={'shoulder':(630,359,808,359),'elbow':(663,555,846,555),'wrist':(701,736,875,736),'hip':(595,725,250,725),'knee':(565,1028,780,1028),'ankle':(578,1347,780,1347)}
 # Positions are the centers of the six markers in AO's original 1000 x 742 image.
 ZONES=[
     ('shoulder','Плече','Shoulder',415,175,('proximal-humerus','humeral-shaft')),
@@ -96,7 +100,15 @@ ZONES=[
     ('ankle','Гомілка та гомілковостопний суглоб','Leg and ankle',618,682,('tibial-shaft','distal-tibia-fibula')),
 ]
 def cache_skeleton(out):
-    global SKELETON_LOCAL
+    global SKELETON_LOCAL,USER_ART
+    supplied=Path(__file__).parent/'assets/pediatric-navigation.webp'
+    if supplied.is_file():
+        data=supplied.read_bytes()
+        assert 1000<len(data)<=5_000_000 and data[:4]==b'RIFF' and data[8:12]==b'WEBP','Invalid supplied navigation artwork'
+        SKELETON_LOCAL=USER_ART_PATH;USER_ART=True
+        (out/USER_ART_PATH).write_bytes(data)
+        print('Owner-provided navigation artwork:',hashlib.sha256(data).hexdigest())
+        return
     # Copy the original artwork unchanged; if the source is unavailable, the browser
     # may still load it directly, and the twelve direct region links always remain.
     try:
@@ -111,7 +123,21 @@ def cache_skeleton(out):
         print('AO pediatric anatomy source cached:',len(data),hashlib.sha256(data).hexdigest())
     except Exception as exc:
         print('AO pediatric anatomy source not cached; use original URL and navigation fallback:',type(exc).__name__)
+def owner_anatomical_map(page,lang):
+    src=rel(page,USER_ART_PATH)
+    parts=['<figure class="sr-atlas sr-owner-atlas"><div class="sr-map-intro"><span class="sr-map-tag">'+T(lang,'АНАТОМІЧНИЙ ВИБІР','ANATOMICAL SELECTOR')+'</span><span>'+T(lang,'6 ділянок · 12 модулів','6 regions · 12 modules')+'</span></div><div class="sr-owner-map"><img class="sr-owner-art" src="'+E(src)+'" width="1024" height="1536" alt="'+T(lang,'Дитина з візуалізацією кісток лівої половини тіла','Child with bones visualized on the left side of the body')+'"><svg class="sr-owner-lines" viewBox="0 0 1024 1536" aria-hidden="true">']
+    for key,u,e,x,y,rs in ZONES:
+        bx,by,mx,my=USER_POINTS[key]
+        parts.append(f'<g data-leader="{key}"><path d="M{bx} {by} L{mx} {my}"/><circle cx="{bx}" cy="{by}" r="8"/></g>')
+    parts.append('</svg>')
+    short={'shoulder':('Плече','Shoulder'),'elbow':('Лікоть','Elbow'),'wrist':('Зап’ясток','Wrist'),'hip':('Кульша','Hip'),'knee':('Коліно','Knee'),'ankle':('Гомілка','Ankle')}
+    for key,u,e,x,y,rs in ZONES:
+        bx,by,mx,my=USER_POINTS[key];label=T(lang,*short[key])
+        parts.append(f'<a class="sr-zone sr-owner-zone" href="#zone-{key}" data-zone="{key}" aria-controls="zone-{key}" aria-label="{E(T(lang,u,e))}" style="--x:{mx/1024*100:.4f}%;--y:{my/1536*100:.4f}%"><span class="sr-zone-plus" aria-hidden="true">+</span><span class="sr-zone-label">{E(label)}</span></a>')
+    parts.append('</div><figcaption class="sr-owner-caption">'+T(lang,'Оберіть ділянку. Ілюстрація призначена для навігації, а не для діагностики.','Select a region. Illustration for navigation, not diagnosis.')+'</figcaption></figure>')
+    return ''.join(parts)
 def anatomical_map(page,lang):
+    if USER_ART:return owner_anatomical_map(page,lang)
     src=rel(page,SKELETON_LOCAL) if SKELETON_LOCAL else AO_SKELETON
     alttext=T(lang,'Дитячий скелет, фронтальна проєкція. Шість груп анатомічних ділянок.','Pediatric skeleton, anterior view. Six anatomical region groups.')
     # Only the presentation viewport is cropped; the original file is not edited.
@@ -344,7 +370,7 @@ def main():
     assert sum(len(soup(out/region_page(r,'en')).select('.sr-card')) for r,_,_ in REGIONS)==121
     images=[p for p in source.rglob('*') if p.is_file() and p.suffix in {'.png','.svg'}];assert len(images)==5097
     assert all(sha(p)==sha(out/p.relative_to(source)) for p in images)
-    report={'paired_articles':n,'regions':len(REGIONS),'fracture_cards':count,'navigation_links_checked':checks,'unchanged_images':len(images),'clinical_main_preserved':True,'pediatric_artwork_cached':bool(SKELETON_LOCAL),'source_files':sum(p.is_file() for p in source.rglob('*')),'output_files':sum(p.is_file() for p in out.rglob('*')),'output_bytes':sum(p.stat().st_size for p in out.rglob('*') if p.is_file())}
+    report={'paired_articles':n,'regions':len(REGIONS),'fracture_cards':count,'navigation_links_checked':checks,'unchanged_images':len(images),'clinical_main_preserved':True,'pediatric_artwork_cached':bool(SKELETON_LOCAL),'owner_artwork':USER_ART,'source_files':sum(p.is_file() for p in source.rglob('*')),'output_files':sum(p.is_file() for p in out.rglob('*')),'output_bytes':sum(p.stat().st_size for p in out.rglob('*') if p.is_file())}
     assert report['output_bytes']<1_000_000_000
     print(json.dumps(report,ensure_ascii=False))
 if __name__=='__main__':main()

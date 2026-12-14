@@ -22,7 +22,13 @@ def run():
                 assert page.locator('.sr-region').count()==12
                 assert page.locator('.sr-zone').count()==6
                 assert page.locator('.sr-zone-group').count()==6
-                assert page.locator('.sr-skeleton a').count()==12
+                if (source/'navigation/pediatric-navigation.webp').is_file():
+                    assert page.locator('.sr-owner-art').evaluate('(img) => img.complete && img.naturalWidth===1024 && img.naturalHeight===1536')
+                    assert page.locator('.sr-owner-lines g').count()==6
+                    page.locator('.sr-zone[data-zone=hip]').click()
+                    assert page.locator('#zone-hip').get_attribute('data-selected')=='true'
+                else:
+                    assert page.locator('.sr-skeleton a').count()==12
                 if list((source/'navigation').glob('ao-pediatric-skeleton.*')):
                     assert page.locator('.sr-atlas-art').evaluate('(img) => img.complete && img.naturalWidth > 0')
                     page.locator('.sr-zone[data-zone=elbow]').click()
@@ -70,6 +76,10 @@ def run():
                 mobile.goto(base+'ua/',wait_until='load')
                 assert mobile.locator('.sr-region').count()==12
                 assert mobile.locator('.sr-zone-group').count()==6
+                if (source/'navigation/pediatric-navigation.webp').is_file():
+                    assert mobile.locator('.sr-owner-art').evaluate('(img) => img.naturalWidth===1024')
+                    mobile.locator('.sr-zone[data-zone=knee]').click()
+                    assert mobile.locator('#zone-knee').get_attribute('data-selected')=='true'
                 mobile.locator('.sr-theme button[data-theme=dark]').click()
                 assert mobile.locator('html').get_attribute('data-ao-theme')=='dark'
                 assert mobile.evaluate('document.documentElement.scrollWidth <= innerWidth + 2')
