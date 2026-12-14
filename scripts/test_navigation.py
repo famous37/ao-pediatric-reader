@@ -73,12 +73,17 @@ def audit_r13(source,base,browser):
     for uk_path in region_paths:
         for path in [uk_path,uk_path.replace('/uk/','/en/',1)]:
             doc=parse(path)
-            for item in doc.select('.sr-resource-shortcuts a[href*="#resource-"]'):
-                p,fragment=target(path,item['href'])
-                assert p==path and doc.find(id=fragment), (path,fragment)
-                for link in doc.find(id=fragment).select('li a'):
+            assert not doc.select('.sr-resource-shortcuts'),path
+            assert len(doc.select('.sr-module-tabs a[href="#clinical-resources"]'))==1,path
+            assert len(doc.select('#clinical-resources'))==1,path
+            resources=doc.select('#clinical-resources details.sr-resource[id]')
+            assert resources and len({item['id'] for item in resources})==len(resources),path
+            assert len(doc.select('#resource-principles li a'))==2,path
+            for item in resources:
+                if item['id']=='resource-principles':continue
+                for link in item.select('li a'):
                     dest,_=target(path,link['href'])
-                    assert dest in pairs,(path,fragment,dest)
+                    assert dest in pairs,(path,item['id'],dest)
     for lang,suffix in [('uk','.uk.html'),('en','.html')]:
         path=f'navigation/{lang}/proximal-humerus.html'
         doc=parse(path)
@@ -241,11 +246,16 @@ def audit_r13(source,base,browser):
             layout(audit,path)
             assert audit.locator('.sr-card').count()>0,path
             # R29: direct resource routes activate the correct module and survive language switching.
-            for index in range(audit.locator('.sr-resource-shortcuts a[href*="#resource-"]').count()):
-                link=audit.locator('.sr-resource-shortcuts a[href*="#resource-"]').nth(index)
-                href=link.get_attribute('href')
-                fragment=href.split('#',1)[1]
-                link.click()
+            assert audit.locator('.sr-resource-shortcuts').count()==0,path
+            assert not audit.locator('#clinical-resources').is_visible(),path
+            audit.locator('.sr-module-tabs a[href="#clinical-resources"]').click()
+            assert audit.locator('#clinical-resources').is_visible(),path
+            assert audit.locator('.sr-card:visible').count()==0,path
+            fragments=audit.locator('#clinical-resources details.sr-resource[id]').evaluate_all('els=>els.map(e=>e.id)')
+            assert 'resource-principles' in fragments,path
+            for fragment in fragments:
+                audit.goto(base+path+'#'+fragment,wait_until='load')
+                audit.locator('html.sr-ui-ready').wait_for()
                 assert audit.locator('#clinical-resources').is_visible(),(path,fragment)
                 assert audit.locator('#'+fragment).evaluate('e=>e.open'),(path,fragment)
                 assert audit.locator('.sr-module-tabs a[href="#clinical-resources"]').get_attribute('aria-current')=='true'

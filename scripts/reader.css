@@ -766,3 +766,9 @@ html.sr-gallery-open,html.sr-gallery-open body{overflow:hidden!important;overscr
 :root[data-ao-theme] body .sr-top nav a[aria-current=page]{text-decoration:underline;text-underline-offset:5px;text-decoration-thickness:2px}
 :root[data-ao-theme] body :is(.sr-gallery-canvas,.sr-owner-zone,.sr-table-scroll):focus-visible{outline:2px solid var(--sr-focus);outline-offset:-2px}
 @media(prefers-reduced-motion:reduce){:root[data-ao-theme]{scroll-behavior:auto!important}:root[data-ao-theme] body :is(.sr-skip-link,.sr-disclosure-icon,.sr-gallery,.sr-procedure-nav,.sr-card,.sr-method-card){animation:none!important;transition:none!important}}
+
+/* R36: single regional clinical-resource entry. */
+#clinical-resources .sr-resource-grid{margin-top:12px}
+#clinical-resources .sr-resource{min-width:0}
+#clinical-resources .sr-region-about{margin-top:12px}
+:root[data-ao-theme] body .sr-article-nav~main .sr-compact-caution{font-size:var(--sr-type-small);line-height:1.5;padding:10px 12px;border:1px solid var(--sr-line);border-inline-start:3px solid #b78642;border-radius:10px;background:var(--sr-surface);color:var(--sr-text)}

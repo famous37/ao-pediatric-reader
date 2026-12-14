@@ -137,8 +137,18 @@ if(main){
  }
  const invalid=/Некоректний вихідний альтернативний опис|не використовувати як клінічний підпис|incorrect (?:source |original )?(?:alt|alternative description)/i;
  const correct=/^(?:Редакційний (?:візуальний )?опис(?: рисунка)?\s*(?:\(UA\))?|Графічна легенда\s*\(UA\))\s*:\s*/i;
+ // R36: concise clinical cautions, never suppress a substantive discrepancy.
+ for(const note of main.querySelectorAll('.editorial-note,.ua-clinical-editorial,.ua-editorial > p,:scope > p')){
+   const copy=compactLabel(note);
+   const bridgeMismatch=/^(?:Редакційна примітка\s*:\s*)?картка лікування в оригіналі називає мостоподібний остеосинтез,\s*але альтернативний опис останньої ілюстрації\s*[—–-]\s*компресійний остеосинтез\.\s*Обидва формулювання збережено окремо;\s*перевіряти відповідну методику\.?$/iu;
+   if(bridgeMismatch.test(copy)&&!note.querySelector('a,img,table')){
+     note.textContent='Назва методики: мостоподібний остеосинтез. Опис останньої ілюстрації в джерелі вказує на компресійний остеосинтез. Перед застосуванням перевірте відповідну методику.';
+     note.classList.add('sr-compact-caution');
+   }
+   else if(!note.querySelector('a,img,table')&&/^(?:Редакційна примітка\s*:\s*)?(?:Формулювання англомовного джерела збережено в EN|Оригінальну мініатюру збережено|Оригінальний опис збережено без змін)\.?$/iu.test(copy))note.dataset.srRedundant='true';
+ }
  for(const note of main.querySelectorAll('.editorial-note,.ua-clinical-editorial')){
-   const walker=document.createTreeWalker(note,NodeFilter.SHOW_TEXT);const first=walker.nextNode();
+   const walker=document.createTreeWalker(note,NodeFilter.SHOW_TEXT);let first=walker.nextNode();while(first&&!first.nodeValue.trim())first=walker.nextNode();
    if(first)first.nodeValue=first.nodeValue.replace(/^\s*(Редакційна примітка|Editorial note)\s*:\s*/i,'').replace(/^\s*Графічна легенда\s*\(UA\)\s*:\s*/i,'Позначення: ');
    if(note.matches('.ua-clinical-editorial'))for(const a of note.querySelectorAll('a')){
      if(/^Переглянути версію \d+\s*[×x]\s*\d+$/i.test(text(a)))a.textContent='Переглянути ілюстрацію';

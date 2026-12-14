@@ -467,10 +467,7 @@ def main():
             elif r=='tibial-shaft':groups=[('tibia','Великогомілкова кістка','Tibia'),('fibula','Малогомілкова кістка','Fibula')]
             assert set(c['group'] for c in cards[r]) <= {g[0] for g in groups}, (r,[c['group'] for c in cards[r]])
             body+='<nav class="sr-local-nav sr-module-tabs" aria-label="'+T(lang,'Розділи модуля','Module sections')+'">'+''.join(f'<a href="#{g}">{E(T(lang,u,e))}</a>' for g,u,e in groups if any(c['group']==g for c in cards[r]))+'<a href="#clinical-resources">'+T(lang,'Клінічні матеріали','Clinical resources')+'</a></nav>'
-            resource_links=[(seg,u,e) for seg,u,e in [('further-reading','Анатомія та діагностика','Anatomy and assessment'),('approach','Хірургічні доступи','Surgical approaches'),('preparation','Підготовка пацієнта','Patient preparation')] if any(len(x[4])>=3 and x[4][1]==seg for x in regional[r])]
             clinical_groups=[('assessment','Обстеження пацієнта','Patient assessment'),('complications','Ускладнення та технічні помилки','Complications and technical failures')]
-            resource_links += [(key,u,e) for key,u,e in clinical_groups if any(resource_subgroup(x[4])==key for x in regional[r])]
-            body+='<nav class="sr-resource-shortcuts" aria-label="'+T(lang,'Клінічні матеріали','Clinical resources')+'">'+''.join(a(page,page+'#resource-'+seg,T(lang,u,e),'sr-button') for seg,u,e in resource_links)+a(page,f'navigation/{lang}/topics.html#essential',T(lang,'Основні принципи','Essential concepts'),'sr-button')+a(page,f'navigation/{lang}/topics.html#techniques',T(lang,'Базові техніки','Basic techniques'),'sr-button')+'</nav>'
             for key,u,e in groups:
                 cs=[c for c in cards[r] if c['group']==key]
                 if not cs:continue
@@ -480,12 +477,13 @@ def main():
                     body+='<article class="sr-card" id="'+E(fracture_anchor(c))+'"><a class="sr-card-image" href="'+E(rel(page,definition))+'"><img loading="lazy" src="'+E(rel(page,c['image']))+'" alt="'+E(label)+'"></a><div class="sr-card-body">'+('<span class="sr-code">'+E(code)+'</span>' if code and not label.startswith(code) else '')+'<h3>'+a(page,definition,label)+'</h3><div class="sr-card-actions">'+a(page,definition,T(lang,'Визначення','Definition'),'sr-button')+a(page,indications,T(lang,'Вибір лікування','Treatment options'),'sr-button sr-primary')+'</div></div></article>'
                 body+='</div></section>'
             body+='<section class="sr-section" id="clinical-resources"><h2>'+T(lang,'Клінічні матеріали','Clinical resources')+'</h2><div class="sr-resource-grid">'
-            for seg,u,e in [('further-reading','Анатомія, діагностика та додаткові матеріали','Anatomy, assessment and further reading'),('approach','Хірургічні доступи','Approaches'),('preparation','Підготовка та укладання','Patient preparation')]:
+            for seg,u,e in [('further-reading','Анатомія та діагностика','Anatomy and assessment'),('approach','Хірургічні доступи','Surgical approaches'),('preparation','Підготовка та укладання пацієнта','Patient preparation and positioning')]:
                 rr=[x for x in regional[r] if len(x[4])>=3 and x[4][1]==seg];
                 if rr:body+='<details class="sr-resource" id="resource-'+seg+'"><summary>'+T(lang,u,e)+'</summary><ul>'+''.join('<li>'+a(page,x[0 if lang=='uk' else 1],x[2 if lang=='uk' else 3])+'</li>' for x in rr)+'</ul></details>'
             for key,u,e in clinical_groups:
                 rr=[x for x in regional[r] if resource_subgroup(x[4])==key]
                 if rr:body+='<details class="sr-resource" id="resource-'+key+'"><summary>'+T(lang,u,e)+'</summary><ul>'+''.join('<li>'+a(page,x[0 if lang=='uk' else 1],x[2 if lang=='uk' else 3])+'</li>' for x in rr)+'</ul></details>'
+            body+='<details class="sr-resource" id="resource-principles"><summary>'+T(lang,'Загальні принципи та базові техніки','Principles and basic techniques')+'</summary><ul><li>'+a(page,f'navigation/{lang}/topics.html#essential',T(lang,'Основні принципи','Essential concepts'))+'</li><li>'+a(page,f'navigation/{lang}/topics.html#techniques',T(lang,'Базові техніки','Basic techniques'))+'</li></ul></details>'
             body+='</div>'+a(page,'pages/pediatric-trauma/'+r+('.uk.html' if lang=='uk' else '.html'),T(lang,'Про розділ','About this section'),'sr-button sr-region-about')+'</section>'
             write(out,page,shell(page,lang,name(r,lang),body,other))
         page=f'navigation/{lang}/topics.html';body=back_link(page,lang,home(lang))+crumb(page,lang,[(None,T(lang,'Загальні принципи','Principles'))])+heading(T(lang,'Загальні принципи','Principles'),T(lang,'Клінічні матеріали та базові техніки','Clinical resources and basic techniques'))
