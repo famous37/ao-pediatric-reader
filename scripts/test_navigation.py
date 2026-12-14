@@ -76,10 +76,21 @@ def run():
                 assert page.locator('.sr-article-nav').count()==1
                 page.locator('.sr-language').click()
                 assert page.locator('html').get_attribute('lang')=='en'
+                assert not page.locator('header nav a').filter(has_text='Вибір лікування').count()
+                page.goto(base+'supplement/c49fa88b5cf345205cea.uk.html',wait_until='load')
+                assert page.locator('.sr-procedure-nav').count()==1
+                assert page.locator('.sr-procedure-section').count()>2
+                assert page.locator('.sr-step.sr-active').inner_text().endswith('Лікування')
+                page.locator('.sr-language').click()
+                assert page.locator('html').get_attribute('lang')=='en'
+                assert page.locator('.sr-procedure-nav').count()==1
+                assert page.locator('.sr-procedure-section').count()>2
                 page.goto(base+'ua/',wait_until='load')
                 page.locator('#sr-q').fill('Salter')
                 page.locator('.sr-search button').click()
                 page.locator('.search-result').first.wait_for(timeout=30000)
+                assert page.locator('.search-result h2 a[lang=en]').count()==0
+                assert page.locator('.search-result nav').count()==0
                 page.locator('.sr-language').click()
                 assert page.locator('html').get_attribute('lang')=='en'
                 assert page.locator('#query').input_value()=='Salter'

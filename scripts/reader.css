@@ -104,3 +104,33 @@
 :root[data-ao-theme] .sr-article-nav + header :is(.sr-credits, .sr-credits a){color:var(--sr-text)!important}
 .sr-article-nav + header nav:empty{display:none}
 @media(prefers-reduced-motion:reduce){.sr-owner-atlas .sr-quick-panel{animation:none!important}}
+
+/* R6: consistent article presentation across both corpora */
+:root[data-ao-theme=light]{--sr-primary:#005b83;--sr-on-primary:#fff;--sr-soft:#e9f2f5;--sr-outline:#91aebd}
+:root[data-ao-theme=dark]{--sr-primary:#126e91;--sr-on-primary:#fff;--sr-soft:#223a47;--sr-outline:#5d7c8d}
+:root{--sr-primary:#005b83;--sr-on-primary:#fff;--sr-soft:#e9f2f5;--sr-outline:#91aebd}
+@media(prefers-color-scheme:dark){:root[data-ao-theme=system],:root:not([data-ao-theme]){--sr-primary:#126e91;--sr-soft:#223a47;--sr-outline:#5d7c8d}}
+:root[data-ao-theme] body{font-family:var(--sr-font);background:var(--sr-bg);color:var(--sr-text)}
+:root[data-ao-theme] body :is(.sr-button.sr-primary,.sr-search button,.sr-method-cta){background:var(--sr-primary)!important;border-color:var(--sr-primary)!important;color:var(--sr-on-primary)!important}
+:root[data-ao-theme] body :is(.sr-module-tabs a[aria-current=true]){background:var(--sr-primary);border-color:var(--sr-primary);color:var(--sr-on-primary)!important}
+:root[data-ao-theme] body :is(.sr-card,.sr-resource,.sr-topic,.sr-credits,.sr-procedure-section,.sr-method-card,.search-result){background:var(--sr-surface);border-color:var(--sr-line);color:var(--sr-text)}
+:root[data-ao-theme] body :is(.sr-card h3 a,.sr-resource summary,.sr-procedure-section h2,.sr-procedure-section h3,.sr-method-card h2,.sr-method-card h3){color:var(--sr-text)!important}
+:root[data-ao-theme] body :is(.sr-resource a,.sr-topic,.sr-secondary a,.sr-method-meta summary,.sr-local-nav a,.sr-quick-link){color:var(--sr-blue)}
+:root[data-ao-theme] body :is(.sr-procedure-nav select,.sr-procedure-nav button,.ao-l14-image-button){background:var(--sr-surface);color:var(--sr-text);border-color:var(--sr-outline)}
+.sr-article-nav + header,.sr-article-nav ~ main.article{max-width:1000px;margin-inline:auto}
+.sr-article-nav ~ main.article{border:0;background:transparent!important;padding:0 clamp(10px,2.5vw,22px) 18px;font-size:var(--ao-reading-font,17px);line-height:1.65}
+.sr-procedure-section{border:1px solid var(--sr-line);border-radius:14px;padding:clamp(14px,3vw,24px);margin:0 0 14px;scroll-margin-top:76px}
+.sr-procedure-section>h2{font-size:clamp(20px,3.2vw,27px);margin:0 0 16px;padding-bottom:10px;border-bottom:1px solid var(--sr-line);line-height:1.3}
+.sr-procedure-section h3{font-size:clamp(17px,2.6vw,21px);margin:16px 0 8px;line-height:1.35}
+.sr-procedure-section p{margin:8px 0 12px}.sr-procedure-section li{padding:3px 0}
+.sr-clinical-row{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:22px;align-items:start;margin:10px 0 18px;padding-bottom:16px;border-bottom:1px solid var(--sr-line)}
+.sr-clinical-row>div{min-width:0}.sr-clinical-row img{max-width:100%;height:auto;display:block;margin:10px auto;object-fit:contain;background:#fff;border-radius:6px}
+.sr-procedure-nav{position:sticky;top:0;z-index:15;display:grid;grid-template-columns:44px minmax(0,1fr) 44px;gap:8px;max-width:956px;margin:8px auto 12px;padding:8px;background:var(--sr-surface);border:1px solid var(--sr-line);border-radius:12px;box-shadow:0 4px 12px #102e4212}
+.sr-procedure-nav :is(button,select){min-height:44px;border:1px solid var(--sr-outline);border-radius:8px;font:inherit;max-width:100%;min-width:0;padding:6px 10px}.sr-procedure-nav button{font-size:24px;line-height:1;cursor:pointer}.sr-procedure-nav button:disabled{opacity:.4;cursor:default}
+.sr-image-dialog{max-width:min(94vw,1000px);max-height:92dvh;border:1px solid var(--sr-line);border-radius:15px;padding:14px;background:var(--sr-surface);color:var(--sr-text)}.sr-image-dialog::backdrop{background:#0009}.sr-image-dialog img{display:block;max-width:100%;max-height:70dvh;object-fit:contain;margin:12px auto;background:white}.sr-image-dialog button{min-height:44px;padding:8px 16px;border-radius:8px}
+body:has(.sr-procedure-main) .sr-article-nav+header{border:0}.sr-method-card .sr-method-meta{margin-top:10px}
+body:has(#search-form) main{max-width:1000px;padding:14px}.search-result{border:1px solid var(--sr-line);border-radius:12px;padding:16px;margin:10px 0}.search-result h2{font-size:20px;line-height:1.35;margin:6px 0}.search-result h2 a{text-decoration:none;color:var(--sr-blue)}
+.sr-top .sr-language{min-width:44px;min-height:40px;display:inline-flex;align-items:center;justify-content:center}
+.sr-resource summary::marker,.sr-credits summary::marker{color:var(--sr-blue)}
+@media(max-width:760px){.sr-procedure-nav{margin:8px 12px 12px}.sr-clinical-row{display:block}.sr-procedure-section{padding:14px}.sr-article-nav ~ main.article{padding:0 10px 18px}.sr-procedure-section img{max-height:none}.sr-search button{padding:0 12px}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important}}

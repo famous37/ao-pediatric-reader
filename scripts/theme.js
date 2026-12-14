@@ -4,6 +4,18 @@ const read=()=>{try{return JSON.parse(localStorage.getItem(key)||'{}')||{}}catch
 function apply(mode){if(!allowed.includes(mode))mode='system';document.documentElement.dataset.aoTheme=mode;const dark=mode==='dark'||(mode==='system'&&matchMedia('(prefers-color-scheme:dark)').matches);document.documentElement.style.colorScheme=dark?'dark':'light';document.documentElement.style.backgroundColor=dark?'#101d26':'#f3f6f7';document.querySelectorAll('.sr-theme button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.theme===mode)));}
 function set(mode){if(!allowed.includes(mode))return;const legacy=document.querySelector('.ao-l15-theme-label select');if(legacy&&legacy.value!==mode){legacy.value=mode;legacy.dispatchEvent(new Event('change',{bubbles:true}));}else{try{localStorage.setItem(key,JSON.stringify({...read(),theme:mode}));}catch{}}apply(mode);}
 function enhance(){
+const routes=window.AO_READER_ROUTES||{};
+const uk=document.documentElement.lang!=='en';
+for(const a of document.querySelectorAll('main a[href],header a[href]')){
+ const u=new URL(a.href,location.href);
+ if(!u.href.startsWith(root.href))continue;
+ const path=decodeURIComponent(u.pathname.slice(root.pathname.length));
+ if(routes[path]&&(uk?!path.endsWith('.uk.html'):path.endsWith('.uk.html'))){
+  if(/^(EN\s*·|UA\s*·|English$|Українська$|Англійський каталог|← Англійський каталог)/i.test(a.textContent.trim())){a.dataset.srRedundant='true';continue;}
+  const to=new URL(routes[path],root);to.hash=u.hash;to.search=u.search;a.href=to.href;
+ }
+}
+
 const lang=document.documentElement.lang==='en'?'en':'uk';
 const svg=(d)=>'<svg viewBox="0 0 24 24" aria-hidden="true">'+d+'</svg>';
 const icons={light:svg('<circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4m11.2 11.2L19 19M5 19l1.4-1.4M17.6 6.4 19 5"/>'),dark:svg('<path d="M20 15.2A8.8 8.8 0 0 1 8.8 4 8.9 8.9 0 1 0 20 15.2Z"/>'),system:svg('<rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8m-4-4v4"/>')};
@@ -29,6 +41,34 @@ for(const n of item.querySelectorAll('[data-source-lacuna="indications"]')){n.cl
 }
 for(const list of main.querySelectorAll(':scope > ul,:scope > ol')){const a=[...list.querySelectorAll('a[href]')];if(a.length>0&&a.every(x=>urls.has(x.href))&&list.querySelectorAll('li').length===a.length){list.dataset.srRedundant='true';const h=list.previousElementSibling;if(h?.matches('h2,h3')&&/^(Методики лікування|Treatment options|Treatment techniques)$/i.test(h.textContent.trim()))h.dataset.srRedundant='true';}}
 }
+}
+if(main){
+ const topSections=[...main.children].filter(n=>n.matches('div[data-id],section[data-id]')&&n.querySelector(':scope > h2'));
+ if(topSections.length){
+  main.classList.add('sr-procedure-main');
+  for(const [i,sec] of topSections.entries()){
+   sec.classList.add('sr-procedure-section');if(!sec.id)sec.id='sr-procedure-'+(i+1);
+   for(const row of [...sec.children].filter(n=>n.tagName==='DIV')){
+    const children=[...row.children];if(children.length!==2)continue;
+    const text=children[0],fig=children[1];
+    if(text.querySelector('p,ul,ol,h3')&&fig.querySelector('img')&&!fig.querySelector('h3'))row.classList.add('sr-clinical-row');
+   }
+  }
+  const nav=document.createElement('nav');nav.className='sr-procedure-nav';nav.setAttribute('aria-label',uk?'Розділи методики':'Procedure sections');
+  const label=document.createElement('label');label.textContent=uk?'Розділи методики':'Procedure sections';const select=document.createElement('select');select.setAttribute('aria-label',label.textContent);
+  for(const sec of topSections){const o=document.createElement('option');o.value=sec.id;o.textContent=sec.querySelector(':scope > h2').textContent.trim();select.append(o);}
+  const jump=(n)=>{const s=topSections[n];if(!s)return;select.selectedIndex=n;s.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth',block:'start'});};
+  const prev=document.createElement('button'),next=document.createElement('button');prev.type=next.type='button';prev.textContent='‹';next.textContent='›';prev.setAttribute('aria-label',uk?'Попередній розділ':'Previous section');next.setAttribute('aria-label',uk?'Наступний розділ':'Next section');
+  const state=()=>{prev.disabled=select.selectedIndex===0;next.disabled=select.selectedIndex===topSections.length-1;};
+  prev.onclick=()=>{jump(select.selectedIndex-1);state();};next.onclick=()=>{jump(select.selectedIndex+1);state();};select.onchange=()=>{jump(select.selectedIndex);state();};state();
+  label.className='sr-only';label.htmlFor='sr-procedure-select';select.id='sr-procedure-select';nav.append(label,prev,select,next);main.before(nav);
+  const legacyToc=document.querySelector('.ao-l16-toc');if(legacyToc)legacyToc.dataset.srRedundant='true';
+  if('IntersectionObserver'in window){const observer=new IntersectionObserver(entries=>{const hit=entries.filter(e=>e.isIntersecting).sort((a,b)=>a.boundingClientRect.top-b.boundingClientRect.top)[0];if(hit){select.value=hit.target.id;state();}},{rootMargin:'-5% 0px -65% 0px'});topSections.forEach(s=>observer.observe(s));}
+ }
+ if(!main.querySelector('.ao-l14-image-button')&&window.HTMLDialogElement){
+  const dlg=document.createElement('dialog');dlg.className='sr-image-dialog';const close=document.createElement('button');close.type='button';close.textContent=uk?'Закрити':'Close';const large=document.createElement('img'),caption=document.createElement('p');dlg.append(close,large,caption);document.body.append(dlg);close.onclick=()=>dlg.close();let active=null;dlg.addEventListener('close',()=>active?.focus());
+  for(const img of main.querySelectorAll('img[src]')){if(img.closest('a,button'))continue;const b=document.createElement('button');b.type='button';b.className='ao-l14-image-button';b.innerHTML=svg('<circle cx="10.5" cy="10.5" r="5.5"/><path d="m15 15 5 5"/>')+(uk?'Переглянути':'View');b.onclick=()=>{active=b;large.src=img.currentSrc||img.src;large.alt=img.alt;caption.textContent=img.alt;dlg.showModal();};img.after(b);}
+ }
 }
 const bar=document.querySelector('.ao-l14-bar');
 if(bar&&!bar.querySelector('.sr-toolbar-details')){
@@ -57,6 +97,6 @@ quick.hidden=false;document.querySelector('.sr-owner-atlas')?.classList.add('sr-
 }));
 quick?.querySelector('.sr-quick-close')?.addEventListener('click',()=>{reset();current?.focus({preventScroll:true});current=null;});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&quick&&!quick.hidden){reset();current?.focus({preventScroll:true});current=null;}});
-enhance();apply(read().theme||'system');document.querySelectorAll('.sr-theme button').forEach(b=>b.addEventListener('click',()=>set(b.dataset.theme)));const legacy=document.querySelector('.ao-l15-theme-label select');if(legacy){legacy.addEventListener('change',()=>apply(legacy.value));legacy.closest('label').hidden=true;}addEventListener('storage',e=>{if(e.key===key)apply(read().theme||'system');});}
+enhance();apply(read().theme||'system');document.querySelectorAll('.sr-theme button').forEach(b=>b.addEventListener('click',()=>set(b.dataset.theme)));const legacy=document.querySelector('.ao-l15-theme-label select');if(legacy){legacy.addEventListener('change',()=>apply(legacy.value));legacy.closest('label').hidden=true;}addEventListener('storage',e=>{if(e.key===key)apply(read().theme||'system');});addEventListener('pageshow',()=>apply(read().theme||'system'));matchMedia('(prefers-color-scheme:dark)').addEventListener('change',()=>{if(read().theme==='system')apply('system');});}
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});else init();
 })();

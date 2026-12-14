@@ -43,7 +43,7 @@ def top(page,lang,other):
 def crumb(page,lang,items):
     return '<nav class="sr-crumb" aria-label="'+T(lang,'Шлях навігації','Breadcrumb')+'">'+a(page,home(lang),T(lang,'Головна','Home'))+''.join('<span aria-hidden="true">›</span>'+ (a(page,p,l) if p else '<span aria-current="page">'+E(l)+'</span>') for p,l in items)+'</nav>'
 def steps(page,lang,r=None,card=None,stage=1):
-    vals=[(home(lang),T(lang,'Скелет','Skeleton')),(region_page(r,lang) if r else None,T(lang,'Діагноз','Diagnosis')),(card['links'][lang][1] if card else None,T(lang,'Показання','Indications')),(card['links'][lang][1]+'#ao-treatment-options' if card else None,T(lang,'Лікування','Treatment'))]
+    vals=[(home(lang),T(lang,'Скелет','Skeleton')),(region_page(r,lang) if r else None,T(lang,'Діагноз','Diagnosis')),(card['links'][lang][1] if card else None,T(lang,'Показання','Indications')),(page if card and stage==4 else card['links'][lang][1]+'#ao-treatment-options' if card else None,T(lang,'Лікування','Treatment'))]
     out=[]
     for i,(p,l) in enumerate(vals,1):
         cl='sr-step'+(' sr-active' if i==stage else ' sr-completed' if i<stage else '')
@@ -54,7 +54,7 @@ def steps(page,lang,r=None,card=None,stage=1):
         else:out.append(f'<span class="{cl}"><b>{i}</b>{E(l)}</span>')
     return '<nav class="sr-steps" aria-label="'+T(lang,'Клінічний маршрут','Clinical pathway')+'">'+''.join(out)+'</nav>'
 def footer(lang,page=None):
-    return '<footer class="sr-footer"><span>AO Pediatric</span> · <a href="'+SRC+'">AO Surgery Reference</a>'+(' · '+a(page,'ua/release-v100.html',T(lang,'Про редакцію','About the edition')) if page else '')+'</footer>'
+    return '<footer class="sr-footer"><span>AO Pediatric</span> · <a href="'+SRC+'">AO Surgery Reference</a>'+(' · '+a(page,T(lang,'ua/release-v100.html','en/about.html'),T(lang,'Про редакцію','About the edition')) if page else '')+'</footer>'
 def theme_boot(page):
     root=rel(page,'.')+'/'
     return '<script>(function(){try{var k="ao-pediatric-l14:"+new URL('+json.dumps(root)+',location.href).href;var t=JSON.parse(localStorage.getItem(k)||"{}").theme;if(!["light","dark","system"].includes(t))t="system";document.documentElement.dataset.aoTheme=t;var d=t==="dark"||(t==="system"&&matchMedia("(prefers-color-scheme: dark)").matches);document.documentElement.style.colorScheme=d?"dark":"light";document.documentElement.style.backgroundColor=d?"#101d26":"#f3f6f7";}catch(e){}})();</script>'
@@ -173,7 +173,7 @@ def home_html(page,lang):
     def group(rows,offset,label):
         return '<div class="sr-limb"><h2>'+E(label)+'</h2>'+''.join('<a class="sr-region" href="'+E(rel(page,region_page(r,lang)))+'"><b>'+str(i)+'</b><span>'+E(name(r,lang))+'</span><span aria-hidden="true">›</span></a>' for i,(r,_,_) in enumerate(rows,offset))+'</div>'
     search='<form class="sr-search" action="'+rel(page,search_page(lang))+'" method="get"><label class="sr-only" for="sr-q">'+T(lang,'Пошук','Search')+'</label><input id="sr-q" type="search" name="q" placeholder="'+T(lang,'Перелом, код AO/OTA, методика…','Fracture, AO/OTA code, technique…')+'" required maxlength="300"><input type="hidden" name="lang" value="'+lang+'"><button>'+T(lang,'Знайти','Search')+'</button></form>'
-    body=search+steps(page,lang)+heading(T(lang,'Дитяча травматологія','Pediatric trauma'),T(lang,'Оберіть анатомічну ділянку','Select an anatomical region'))+'<div class="sr-atlas-layout">'+anatomical_map(page,lang)+'<div class="sr-region-panel"'+(' data-map-fallback' if USER_ART else '')+'><h2 class="sr-panel-title">'+T(lang,'Анатомічні ділянки','Anatomical regions')+'</h2>'+region_groups(page,lang)+'</div></div><div class="sr-secondary">'+a(page,f'navigation/{lang}/topics.html',T(lang,'Загальні принципи та базові методики','Principles and basic techniques'),'sr-button')+a(page,'ua/glossary.html',T(lang,'Термінологія','Terminology'),'sr-button')+a(page,'ua/bibliography-v81.html',T(lang,'Література','References'),'sr-button')+'</div>'
+    body=search+steps(page,lang)+heading(T(lang,'Дитяча травматологія','Pediatric trauma'),T(lang,'Оберіть анатомічну ділянку','Select an anatomical region'))+'<div class="sr-atlas-layout">'+anatomical_map(page,lang)+'<div class="sr-region-panel"'+(' data-map-fallback' if USER_ART else '')+'><h2 class="sr-panel-title">'+T(lang,'Анатомічні ділянки','Anatomical regions')+'</h2>'+region_groups(page,lang)+'</div></div><div class="sr-secondary">'+a(page,f'navigation/{lang}/topics.html',T(lang,'Загальні принципи та базові методики','Principles and basic techniques'),'sr-button')+a(page,T(lang,'ua/glossary.html','en/glossary.html'),T(lang,'Термінологія','Terminology'),'sr-button')+a(page,T(lang,'ua/bibliography-v81.html','en/references.html'),T(lang,'Література','References'),'sr-button')+'</div>'
     return shell(page,lang,T(lang,'Дитяча травматологія','Pediatric trauma'),body,home('en' if lang=='uk' else 'uk'))
 
 def main():
@@ -207,6 +207,9 @@ def main():
             if origin:original[(lang,urlsplit(origin).path.rstrip('/'))]=path
         if r:regional[r].append((uk,en,ut,et,parts))
         else:topics.append((uk,en,ut,et,parts))
+    # Exact verified language pairs, for internal links embedded in immutable clinical text.
+    pairs={p:m['other'] for p,m in meta.items()}
+    write(out,f'navigation/routes.{UI_VERSION}.js','window.AO_READER_ROUTES='+json.dumps(pairs,ensure_ascii=False,separators=(',',':'))+';')
     cards=defaultdict(list); cardkeys={}; cardpaths={}; count=0
     for r,_,_ in REGIONS:
         p='catalog/'+r+'.html';h=soup(source/p)
@@ -299,7 +302,7 @@ def main():
         match=re.search(r'<body\b[^>]*>',old,re.I);assert match,path
         old=old[:match.start()]+match.group(0)[:-1]+' data-sr-stage="'+str(stage)+'" data-sr-options="'+('true' if card_stage and stage==3 else 'false')+'">'+extra+old[match.end():]
         old=old.replace('<head>','<head>'+theme_boot(path),1)
-        old=old.replace('</head>','<link rel="stylesheet" href="'+asset(path,'reader.css')+'"></head>',1)
+        old=old.replace('</head>','<link rel="stylesheet" href="'+asset(path,'reader.css')+'"><script defer src="'+asset(path,'routes.js')+'"></script></head>',1)
         hmatch=re.search(r'<header\b[^>]*>.*?</header>',old,re.S|re.I)
         if hmatch:
             header=BeautifulSoup(hmatch.group(0),'html.parser').header
@@ -316,12 +319,21 @@ def main():
             seen={rel(path,home(lang)),rel(path,m['other'])}
             for link in header.select('a'):
                 href=link.get('href','');
-                if href in seen or local(path,href)==m['other']:link.decompose()
+                if href in seen or local(path,href)==m['other'] or local(path,href) in {'supplement/index.html','index.html','start.html','ua/index.html'}:link.decompose()
                 else:seen.add(href)
             for tag in list(header.find_all(['p','small'],recursive=False)):
                 if re.match(r'^(Автори розділу|Автори:|Authors|Section authors|Editor|Відповідальний редактор)',title(tag),re.I):
                     details=BeautifulSoup('<details class="sr-credits"><summary>'+T(lang,'Автори та редактори','Authors and editors')+'</summary></details>','html.parser').details
                     tag.replace_with(details);details.append(tag)
+            # Source headers may have Ukrainian chrome even on the English originals.
+            if lang=='en':
+                labels={'Визначення':'Definition','Вибір лікування':'Treatment options','Оригінал AO':'AO source','Доповнення':'Additional resources','Зміст':'Contents','Пошук':'Search'}
+                for link in header.select('a'):
+                    if title(link) in labels:link.string=labels[title(link)]
+            # The generated tabs already expose these exact destinations.
+            if card:
+                for link in list(header.select('nav.card-links a')):
+                    if local(path,link.get('href','')) in card['links'][lang]:link.decompose()
             for link in list(header.select('nav a')):
                 if link.get('href','').startswith(SRC):
                     credit=header.select_one('.sr-credits')
@@ -345,7 +357,7 @@ def main():
     assert n==1926
     # Keep search behavior, remove purely technical wording on search landing.
     p=out/'ua/fulltext-v100.html';h=soup(p);h.head.insert(0,BeautifulSoup(theme_boot('ua/fulltext-v100.html'),'html.parser'));h.head.append(h.new_tag('link',rel='stylesheet',href=asset('ua/fulltext-v100.html','reader.css')));h.body.insert(0,BeautifulSoup(top('ua/fulltext-v100.html','uk','en/search.html'),'html.parser'))
-    for x in h.select('header > p, #search-form + p.hint'):x.decompose()
+    for x in h.select('header > p, #search-form + p.hint,script[src$="reader-l14.js"]'):x.decompose()
     h.select_one('#status').string='Введіть клінічний термін або код класифікації.'
     for node in h.select('main p.hint'):
         if 'Незалежна клінічна' in title(node):node.string='Пошук не відновлює відсутні фрагменти джерела.'
@@ -380,7 +392,9 @@ def main():
     js=js.replace("nav.append(link('UA',r[0],'uk'),link('EN',r[1],'en'));el.append(g,h,p,nav);","el.append(g,h,p);")
     js=js.replace("const initial=readState(new URLSearchParams(location.search),sections);","const initial=readState(new URLSearchParams(location.search),sections);initial.lang=document.documentElement.lang==='en'?'en':'uk';")
     js=js.replace("l.value='both'","l.value=document.documentElement.lang==='en'?'en':'uk'")
-    js=js.replace("if(lang!=='both')p.set('lang',lang);","if(lang!=='both')p.set('lang',lang);")
+    # No alternate-language results, even if an old URL carries the other language.
+    js=js.replace('found=search(index,submittedQuery,l.value,s.value)','found=search(index,submittedQuery,document.documentElement.lang==="en"?"en":"uk",s.value)')
+    js=js.replace("u.search=stateParams(q.value,l.value,s.value).toString()","u.search=stateParams(q.value,document.documentElement.lang==='en'?'uk':'en',s.value).toString()")
     write(out,'ua/fulltext-v100.js',js)
     for u,e in {'Пошук тимчасово недоступний.':'Search is temporarily unavailable.','Знайдено: ':'Found: ','. Показано: ':'. Showing: ','Введіть клінічний термін або код класифікації.':'Enter a clinical term or classification code.','Введіть пошуковий запит.':'Enter a search query.','Мовні версії документа':'Article languages'}.items():js=js.replace(u,e)
     section_names={r:e for r,u,e in REGIONS}
@@ -394,13 +408,16 @@ def main():
     for item in refs:
         link=item.find('a',recursive=False);assert link and link.get('href','').startswith(('https://','http://'))
         body+='<li id="'+E(item.get('id',''))+'"><a href="'+E(link['href'])+'" rel="noreferrer">'+E(title(link))+'</a></li>'
-    body+='</ol>';write(out,page,shell(page,'uk','Література',body,'en/index.html'))
+    body+='</ol>';write(out,page,shell(page,'uk','Література',body,'en/references.html'))
+    enpage='en/references.html';enbody=crumb(enpage,'en',[(None,'References')])+heading('References','Clinical guidance, studies and sources')+body[body.index('<ol class="sr-references">'):];write(out,enpage,shell(enpage,'en','References',enbody,page))
     page='ua/glossary.html';h=soup(source/page);table=h.find('table');assert table
-    body=crumb(page,'uk',[(None,'Термінологія')])+heading('Термінологія EN–UA','Клінічні терміни та їхні українські відповідники')+'<p>Враховуйте клінічний контекст; це редакційний словник, а не офіційний словник AO.</p><div class="sr-table">'+str(table)+'</div>';write(out,page,shell(page,'uk','Термінологія',body,'en/index.html'))
-    page='ua/release-v100.html';body=crumb(page,'uk',[(None,'Про редакцію')])+heading('Про українську редакцію')+'<p>Український переклад матеріалів AO Surgery Reference з дитячої травматології. Незалежне клінічне рецензування ще не завершено.</p><p>У деяких статтях джерельний текст показань або деталей ілюстрацій відсутній. Відсутність тексту не означає відсутності клінічних показань. Звіряйте клінічні рішення з актуальним оригіналом.</p><p><a href="'+SRC+'">Оригінал AO Surgery Reference</a> · '+a(page,'ua/bibliography-v81.html','Література')+'</p>';write(out,page,shell(page,'uk','Про редакцію',body,'en/index.html'))
+    body=crumb(page,'uk',[(None,'Термінологія')])+heading('Термінологія EN–UA','Клінічні терміни та їхні українські відповідники')+'<p>Враховуйте клінічний контекст; це редакційний словник, а не офіційний словник AO.</p><div class="sr-table">'+str(table)+'</div>';write(out,page,shell(page,'uk','Термінологія',body,'en/glossary.html'))
+    enpage='en/glossary.html';enbody=crumb(enpage,'en',[(None,'Terminology')])+heading('EN–UA terminology','Clinical terms and their Ukrainian equivalents')+'<div class="sr-table">'+str(table)+'</div>';write(out,enpage,shell(enpage,'en','Terminology',enbody,page))
+    page='ua/release-v100.html';body=crumb(page,'uk',[(None,'Про редакцію')])+heading('Про українську редакцію')+'<p>Український переклад матеріалів AO Surgery Reference з дитячої травматології. Незалежне клінічне рецензування ще не завершено.</p><p>У деяких статтях джерельний текст показань або деталей ілюстрацій відсутній. Відсутність тексту не означає відсутності клінічних показань. Звіряйте клінічні рішення з актуальним оригіналом.</p><p><a href="'+SRC+'">Оригінал AO Surgery Reference</a> · '+a(page,'ua/bibliography-v81.html','Література')+'</p>';write(out,page,shell(page,'uk','Про редакцію',body,'en/about.html'))
+    enpage='en/about.html';enbody=crumb(enpage,'en',[(None,'About')])+heading('About this edition')+'<p>Ukrainian translation of AO Surgery Reference pediatric trauma. Independent clinical review is pending.</p><p>Some source passages are unavailable; missing text is not evidence that a clinical indication is absent. Consult the current original for clinical decisions.</p><p><a href="'+SRC+'">AO Surgery Reference</a></p>';write(out,enpage,shell(enpage,'en','About',enbody,page))
     # Validate new pages, navigation links on all paired articles, and all original image hashes.
     checks=0
-    for p in [out/'index.html',out/'start.html',out/'ua/index.html',out/'en/index.html',out/'ua/fulltext-v100.html',out/'en/search.html',out/'ua/bibliography-v81.html',out/'ua/glossary.html',out/'ua/release-v100.html',*out.glob('navigation/*/*.html'),*(out/x for x in meta)]:
+    for p in [out/'index.html',out/'start.html',out/'ua/index.html',out/'en/index.html',out/'ua/fulltext-v100.html',out/'en/search.html',out/'ua/bibliography-v81.html',out/'ua/glossary.html',out/'ua/release-v100.html',out/'en/about.html',out/'en/glossary.html',out/'en/references.html',*out.glob('navigation/*/*.html'),*(out/x for x in meta)]:
         path=p.relative_to(out).as_posix();h=soup(p)
         nodes=h.select('.sr-top a,.sr-article-nav a,.sr-nav-page a,.sr-nav-page img,.sr-nav-page form')
         for x in nodes:
