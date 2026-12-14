@@ -26,12 +26,16 @@ def audit_r13(source,base,browser):
     import re
     numbered_original=re.compile(r'^(?:(?:Англомовний|Англійський) оригінал|English original)\s*(?:№|#|No\.?)\s*\d+\s*$',re.I)
     original_examples=[]
+    technical_examples=[]
     table_examples=[]
     preview_index=json.loads((source/'navigation/previews.json').read_text(encoding='utf-8'))
     preview_pages=0
     for a,b in pairs.items():
         assert a.endswith('.uk.html') != b.endswith('.uk.html'), (a,b)
         doc=parse(a)
+        # Collect every actual source page with the reported technical paragraph.
+        if any('Деякі вихідні alt-описи помилково стосуються щелепно-лицевої хірургії.' in p.get_text(' ',strip=True) for p in doc.select('main .ua-editorial p')):
+            technical_examples.append(a)
         page_map=json.loads(doc.select_one('#sr-page-previews').string)
         assert all(preview_index.get(key)==value and (source/value).is_file() for key,value in page_map.items()),a
         if page_map:preview_pages+=1
@@ -117,6 +121,20 @@ def audit_r13(source,base,browser):
     swipe(touch_page,140,0)
     assert touch_page.locator('.sr-module-tabs a[aria-current=true]').get_attribute('href')==active
     touch_page.close()
+    # R38: exercise all pages with the exact reported source-metadata paragraph.
+    assert technical_examples, 'No matching source pages found for screenshot regression'
+    for path in technical_examples:
+        audit.goto(base+path,wait_until='load')
+        audit.locator('html.sr-ui-ready').wait_for()
+        assert audit.locator('main [data-sr-technical=true]').count()>0,path
+        assert audit.locator('main [data-sr-technical=true]:visible').count()==0,path
+        assert audit.locator('header .sr-source-provenance').count()==1,path
+        assert not audit.locator('header .sr-source-provenance').is_visible(),path
+        assert audit.locator('main img').count()>0,path
+        assert audit.locator('main .sr-method-card').count()>0 if parse(path).body.get('data-sr-options')=='true' else True,path
+        for warning in audit.locator('main [data-clinical-warning]').all():
+            assert warning.is_visible(),path
+    print(f'R38: checked {len(technical_examples)} real pages with the reported source-metadata note.')
     # Verify real numbered figure provenance is hidden, not deleted from the source.
     samples=sorted(original_examples,key=lambda x: ('288' not in x[1],x[0]))[:5]
     for path,label in samples:

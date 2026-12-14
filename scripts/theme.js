@@ -135,11 +135,24 @@ if(main){
    n.dataset.srAutoAlt='true';
   }
  }
+ // R38: keep technical provenance accessible in the existing source/author
+ // disclosure, never as a full-width clinical warning. Preserve actual clinical notes.
+ const technicalFigureNote=/^(?:Редакційна примітка\s*:\s*)?(?:Деякі вихідні alt-описи помилково стосуються щелепно-лицевої хірургії\. Позначено під відповідними рисунками; графічні файли не замінено\.|Окремі описи ілюстрацій у джерелі стосуються іншої анатомічної ділянки\. Перевіряйте їх відповідність клінічному контексту\.)$/iu;
+ const archiveTechnical=(node)=>{
+  if(node.closest('[data-clinical-warning]')||node.querySelector('a,img,table'))return false;
+  let credits=document.querySelector('body > header .sr-credits');
+  if(!credits){const header=document.querySelector('body > header');if(!header)return false;credits=document.createElement('details');credits.className='sr-credits';const summary=document.createElement('summary');summary.textContent=uk?'Джерело та автори':'Source and authors';credits.append(summary);header.append(credits);}
+  let archive=credits.querySelector('.sr-source-provenance');
+  if(!archive){archive=document.createElement('div');archive.className='sr-source-provenance';credits.append(archive);}
+  const copy=document.createElement('p');copy.textContent=compactLabel(node);archive.append(copy);
+  node.dataset.srRedundant='true';node.dataset.srTechnical='true';return true;
+ };
  const invalid=/Некоректний вихідний альтернативний опис|не використовувати як клінічний підпис|incorrect (?:source |original )?(?:alt|alternative description)/i;
  const correct=/^(?:Редакційний (?:візуальний )?опис(?: рисунка)?\s*(?:\(UA\))?|Графічна легенда\s*\(UA\))\s*:\s*/i;
  // R36: concise clinical cautions, never suppress a substantive discrepancy.
  for(const note of main.querySelectorAll('.editorial-note,.ua-clinical-editorial,.ua-editorial > p,:scope > p')){
    const copy=compactLabel(note);
+   if(technicalFigureNote.test(copy)&&archiveTechnical(note))continue;
    const bridgeMismatch=/^(?:Редакційна примітка\s*:\s*)?картка лікування в оригіналі називає мостоподібний остеосинтез,\s*але альтернативний опис останньої ілюстрації\s*[—–-]\s*компресійний остеосинтез\.\s*Обидва формулювання збережено окремо;\s*перевіряти відповідну методику\.?$/iu;
    if(bridgeMismatch.test(copy)&&!note.querySelector('a,img,table')){
      note.textContent='Ілюстрація: опис у джерелі не відповідає назві методики. Звірте її з описом мостоподібного остеосинтезу.';
@@ -184,9 +197,12 @@ if(main){
    for(const n of caps){
     if(n.dataset.srRedundant)continue;
     const label=n.querySelector('.ua-caption-label'),strong=n.querySelector(':scope > strong');
-    if(label)label.textContent='Ілюстрація: ';
-    if(strong&&correct.test(text(strong)))strong.textContent='Ілюстрація: ';
-    const value=text(n).replace(/^Ілюстрація:\s*/i,'');
+    // Remove only the redundant label; retain the meaningful caption.
+    if(label)label.textContent='';
+    if(strong&&correct.test(text(strong)))strong.textContent='';
+    const walker=document.createTreeWalker(n,NodeFilter.SHOW_TEXT);let first=walker.nextNode();while(first&&!first.nodeValue.trim())first=walker.nextNode();
+    if(first)first.nodeValue=first.nodeValue.replace(/^\s*Ілюстрація\s*:\s*/iu,'');
+    const value=text(n);
     if(/^\d{2}[a-z]?\s*[-/]?\s*[a-z]\s*[-/]?\s*\d+$/i.test(value))n.dataset.srRedundant='true';
    }
    // Keep source description in HTML; do not repeat it in clinical reading flow.
@@ -218,10 +234,10 @@ if(main){
   for(const p of aside.querySelectorAll(':scope > p')){
    const value=text(p);
    if(document.body.dataset.srOptions==='true'&&main.querySelector('[data-source-lacuna="indications"]')&&/^У наданому MHTML заголовки «Main indications» є, але текст показань у цих блоках відсутній\. Не додано показань від редактора; див\. окремі статті методик та оригінальне джерело\.$/i.test(value))p.dataset.srRedundant='true';
-   if(/^Деякі вихідні alt-описи помилково стосуються щелепно-лицевої хірургії\. Позначено під відповідними рисунками; графічні файли не замінено\.$/i.test(value))p.textContent='Окремі описи ілюстрацій у джерелі стосуються іншої анатомічної ділянки. Перевіряйте їх відповідність клінічному контексту.';
+   if(technicalFigureNote.test(compactLabel(p))&&!p.dataset.srTechnical)archiveTechnical(p);
   }
   const content=[...aside.children].filter(n=>n!==h&&!n.dataset.srRedundant);
-  if(!content.length&&aside.children.length>1)aside.dataset.srRedundant='true';
+  if(!content.length&&aside.children.length>1&&!aside.hasAttribute('data-clinical-warning')&&!aside.querySelector('[data-clinical-warning]'))aside.dataset.srRedundant='true';
  }
 if(document.body.dataset.srOptions==='true'){
 main.classList.add('sr-options-main');const articles=[...main.querySelectorAll(':scope > article')];const urls=new Set();
@@ -594,6 +610,13 @@ if(mainLandmark){
   ignoreClickUntil=performance.now()+350;action.click();
  },{passive:true});
  mainLandmark.addEventListener('click',e=>{if(performance.now()<ignoreClickUntil&&e.isTrusted){e.preventDefault();e.stopPropagation();}},true);
+}
+// R38: remove the empty shells of exclusively technical source disclosures.
+if(main)for(const aside of main.querySelectorAll('aside.ua-editorial,aside.editorial-note')){
+ if(aside.hasAttribute('data-clinical-warning')||aside.querySelector('[data-clinical-warning],img,table'))continue;
+ const content=[...aside.children].filter(n=>!n.matches('h2,h3,h4')&&!n.dataset.srRedundant);
+ const direct=[...aside.childNodes].filter(n=>n.nodeType===3).map(n=>n.textContent).join('').trim();
+ if(!content.length&&!direct&&aside.querySelector('[data-sr-technical]'))aside.dataset.srRedundant='true';
 }
 // Use one SVG chevron for the entire disclosure system. Existing native
 // details behavior and accessible names are preserved.
