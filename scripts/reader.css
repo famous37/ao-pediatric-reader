@@ -780,3 +780,8 @@ html.sr-gallery-open,html.sr-gallery-open body{overflow:hidden!important;overscr
 /* R38: source provenance is secondary to clinical reading. */
 :root[data-ao-theme] body .sr-source-provenance{margin-top:8px;padding-block-start:8px;border-top:1px solid var(--sr-line);font-size:var(--sr-type-small);line-height:1.5;color:var(--sr-muted)}
 :root[data-ao-theme] body .sr-source-provenance p{margin:6px 0}
+
+/* R39: no editorial caution cards in the clinical reading surface. */
+.sr-ui-ready main [data-sr-editorial-panel="true"],
+.sr-ui-ready main [data-sr-technical="true"]{display:none!important}
+:root[data-ao-theme] body .sr-editorial-archive{font-size:var(--sr-type-small);line-height:1.5}

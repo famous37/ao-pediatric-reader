@@ -140,11 +140,7 @@ if(main){
  const technicalFigureNote=/^(?:Редакційна примітка\s*:\s*)?(?:Деякі вихідні alt-описи помилково стосуються щелепно-лицевої хірургії\. Позначено під відповідними рисунками; графічні файли не замінено\.|Окремі описи ілюстрацій у джерелі стосуються іншої анатомічної ділянки\. Перевіряйте їх відповідність клінічному контексту\.)$/iu;
  const archiveTechnical=(node)=>{
   if(node.closest('[data-clinical-warning]')||node.querySelector('a,img,table'))return false;
-  let credits=document.querySelector('body > header .sr-credits');
-  if(!credits){const header=document.querySelector('body > header');if(!header)return false;credits=document.createElement('details');credits.className='sr-credits';const summary=document.createElement('summary');summary.textContent=uk?'Джерело та автори':'Source and authors';credits.append(summary);header.append(credits);}
-  let archive=credits.querySelector('.sr-source-provenance');
-  if(!archive){archive=document.createElement('div');archive.className='sr-source-provenance';credits.append(archive);}
-  const copy=document.createElement('p');copy.textContent=compactLabel(node);archive.append(copy);
+  // Pure metadata stays in the immutable source HTML, not in any visible UI.
   node.dataset.srRedundant='true';node.dataset.srTechnical='true';return true;
  };
  const invalid=/Некоректний вихідний альтернативний опис|не використовувати як клінічний підпис|incorrect (?:source |original )?(?:alt|alternative description)/i;
@@ -230,7 +226,7 @@ if(main){
  // Source editorial blocks may contain substantive warnings. Keep accessible and
  // move only clearly repeated source-availability/alt-provenance paragraphs.
  for(const aside of main.querySelectorAll(':scope > aside.ua-editorial')){
-  const h=aside.querySelector(':scope > h2');if(h)h.textContent=uk?'Клінічні застереження':'Clinical cautions';
+  const h=aside.querySelector(':scope > h2');if(h)h.dataset.srRedundant='true';
   for(const p of aside.querySelectorAll(':scope > p')){
    const value=text(p);
    if(document.body.dataset.srOptions==='true'&&main.querySelector('[data-source-lacuna="indications"]')&&/^У наданому MHTML заголовки «Main indications» є, але текст показань у цих блоках відсутній\. Не додано показань від редактора; див\. окремі статті методик та оригінальне джерело\.$/i.test(value))p.dataset.srRedundant='true';
@@ -611,12 +607,50 @@ if(mainLandmark){
  },{passive:true});
  mainLandmark.addEventListener('click',e=>{if(performance.now()<ignoreClickUntil&&e.isTrusted){e.preventDefault();e.stopPropagation();}},true);
 }
-// R38: remove the empty shells of exclusively technical source disclosures.
-if(main)for(const aside of main.querySelectorAll('aside.ua-editorial,aside.editorial-note')){
- if(aside.hasAttribute('data-clinical-warning')||aside.querySelector('[data-clinical-warning],img,table'))continue;
- const content=[...aside.children].filter(n=>!n.matches('h2,h3,h4')&&!n.dataset.srRedundant);
- const direct=[...aside.childNodes].filter(n=>n.nodeType===3).map(n=>n.textContent).join('').trim();
- if(!content.length&&!direct&&aside.querySelector('[data-sr-technical]'))aside.dataset.srRedundant='true';
+// R39: remove the separate editorial caution panel from every clinical page.
+// Keep genuine safety notes in the clinical flow; retain any unclassified
+// substantive editorial material within the existing closed author/source panel.
+if(main){
+ const header=document.querySelector('body > header');
+ const sourceArchive=()=>{
+  if(!header)return null;
+  let credits=header.querySelector('.sr-credits');
+  if(!credits){credits=document.createElement('details');credits.className='sr-credits';const summary=document.createElement('summary');summary.textContent=uk?'Джерело та автори':'Source and authors';credits.append(summary);header.append(credits);}
+  let archive=credits.querySelector('.sr-source-provenance');
+  if(!archive){archive=document.createElement('div');archive.className='sr-source-provenance';credits.append(archive);}
+  return archive;
+ };
+ for(const aside of main.querySelectorAll('.ua-editorial')){
+  if(aside.matches('[data-clinical-warning]')){aside.classList.remove('ua-editorial');continue;}
+  for(const warning of aside.querySelectorAll('[data-clinical-warning]')){
+   if(warning.parentElement.closest('[data-clinical-warning]'))continue;
+   aside.before(warning);
+  }
+  // An editorial panel is not a medical section. Preserve any remaining
+  // material without displaying a separate caution card.
+  const remaining=[...aside.childNodes].filter(n=>n.nodeType===3?!!n.textContent.trim():n.nodeType===1&&!n.matches('h2,h3,h4')&&!n.dataset.srRedundant);
+  if(remaining.length){
+   const archive=sourceArchive();
+   if(!archive)continue;
+   const group=document.createElement('div');group.className='sr-editorial-archive';
+   group.append(...remaining);archive.append(group);
+  }
+  aside.dataset.srRedundant='true';aside.dataset.srEditorialPanel='true';
+ }
+ for(const note of main.querySelectorAll('.sr-verified-mismatch,.sr-image-caution')){
+  if(note.closest('[data-clinical-warning]'))continue;
+  // The source-description discrepancy remains accessible, but is not
+  // a separate card in the treatment pathway. The technique title is unchanged.
+  const archive=sourceArchive();if(!archive)continue;
+  const copy=document.createElement('p');copy.textContent=note.textContent.trim();archive.append(copy);
+  note.dataset.srRedundant='true';note.dataset.srEditorialPanel='true';
+ }
+ for(const aside of main.querySelectorAll('aside.editorial-note')){
+  if(aside.matches('[data-clinical-warning]')||aside.querySelector('[data-clinical-warning],img,table'))continue;
+  const content=[...aside.children].filter(n=>!n.matches('h2,h3,h4')&&!n.dataset.srRedundant);
+  const direct=[...aside.childNodes].filter(n=>n.nodeType===3).map(n=>n.textContent).join('').trim();
+  if(!content.length&&!direct&&aside.querySelector('[data-sr-technical]'))aside.dataset.srRedundant='true';
+ }
 }
 // Use one SVG chevron for the entire disclosure system. Existing native
 // details behavior and accessible names are preserved.
