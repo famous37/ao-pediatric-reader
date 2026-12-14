@@ -350,3 +350,17 @@ html.sr-reader-expanded,html.sr-reader-expanded body{overflow:hidden!important}
 @keyframes sr-dialog-in{from{opacity:.2;transform:translateY(8px) scale(.985)}to{opacity:1;transform:none}}
 @media(max-width:480px){:root[data-ao-theme] body .sr-steps .sr-step{min-height:78px;font-size:11px}.sr-procedure-section{scroll-margin-top:105px}}
 @media(prefers-reduced-motion:reduce){.sr-gallery[open]{animation:none}.sr-tappable-image{transition:none}}
+
+
+/* R15: one reading typography and cleaner figure presentation. */
+:root[data-ao-theme] body :is(.sr-top,.sr-article-nav,.sr-container,.sr-gallery,.sr-procedure-nav,main.article,header){font-family:var(--sr-font)}
+:root[data-ao-theme] body :is(.sr-top button,.sr-procedure-nav select,.sr-gallery button,.sr-search input,.sr-search button,main.article summary){font-family:inherit}
+:root[data-ao-theme] body .sr-article-nav+header h1{line-height:1.28;overflow-wrap:break-word;hyphens:auto}
+:root[data-ao-theme] body .sr-tappable-image{display:block;margin-inline:auto;max-width:100%;height:auto;object-fit:contain}
+:root[data-ao-theme] body [data-sr-duplicate-labels="true"]{display:none!important}
+.sr-clinical-figure{border:0;box-shadow:none}
+.sr-owner-atlas[data-sr-model="r15"] .sr-owner-map{background:transparent}
+.sr-owner-atlas[data-sr-model="r15"] .sr-owner-art{background:transparent;filter:none}
+.sr-owner-atlas[data-sr-model="r15"] .sr-owner-zone{transition:background .18s ease,color .18s ease,box-shadow .18s ease}
+.sr-card,.sr-method-card,.sr-local-nav a,.sr-procedure-nav button{transition:background .16s ease,border-color .16s ease,box-shadow .16s ease}
+@media(prefers-reduced-motion:reduce){.sr-card,.sr-method-card,.sr-local-nav a,.sr-procedure-nav button,.sr-owner-zone{transition:none!important}}

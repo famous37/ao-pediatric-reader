@@ -107,6 +107,7 @@ AO_COURSE=SRC+'/curriculum/managing-pediatric-fractures'
 SKELETON_LOCAL=None
 USER_ART=False
 USER_ART_PATH='navigation/pediatric-navigation-alpha.webp'
+USER_ART_MODEL='legacy'
 # Original 1024 x 1536 image supplied by the reader owner. Bone anchor, button center.
 USER_POINTS={'shoulder':(630,359,788,350),'elbow':(663,555,788,548),'wrist':(701,736,788,760),'hip':(595,725,224,725),'knee':(565,1028,788,1028),'ankle':(578,1347,788,1347)}
 # Positions are the centers of the six markers in AO's original 1000 x 742 image.
@@ -119,15 +120,23 @@ ZONES=[
     ('ankle','Гомілка та гомілковостопний суглоб','Leg and ankle',618,682,('tibial-shaft','distal-tibia-fibula')),
 ]
 def cache_skeleton(out):
-    global SKELETON_LOCAL,USER_ART
-    supplied=Path(__file__).parent/'assets/pediatric-navigation.webp'
+    global SKELETON_LOCAL,USER_ART,USER_ART_PATH,USER_ART_MODEL,USER_POINTS
+    assets=Path(__file__).parent/'assets'
+    new_model=assets/'pediatric-navigation-r15.webp'
+    supplied=new_model if new_model.is_file() else assets/'pediatric-navigation.webp'
+    if supplied==new_model:
+        assert hashlib.sha256(new_model.read_bytes()).hexdigest()=='348f798a907aea3bd274dc134255712920dbc036cd2ae9afb2c18834fbbce9a8','R15 model does not match the verified transparent artwork'
+        USER_ART_MODEL='r15'
+        USER_ART_PATH='navigation/pediatric-navigation-r15.webp'
+        USER_POINTS={'shoulder':(650,365,788,350),'elbow':(692,576,788,565),'wrist':(721,766,788,780),'hip':(601,751,224,751),'knee':(585,1061,788,1061),'ankle':(597,1390,788,1390)}
     if supplied.is_file():
         data=supplied.read_bytes()
         assert 1000<len(data)<=5_000_000 and data[:4]==b'RIFF' and data[8:12]==b'WEBP','Invalid supplied navigation artwork'
         SKELETON_LOCAL=USER_ART_PATH;USER_ART=True
         (out/USER_ART_PATH).write_bytes(data)
+        (out/'navigation/pediatric-navigation-alpha.webp').write_bytes(data)
         (out/'navigation/pediatric-navigation.webp').write_bytes(data) # legacy cached URLs
-        print('Owner-provided navigation artwork:',hashlib.sha256(data).hexdigest())
+        print('Owner-provided navigation artwork:',USER_ART_MODEL,hashlib.sha256(data).hexdigest())
         return
     # Copy the original artwork unchanged; if the source is unavailable, the browser
     # may still load it directly, and the twelve direct region links always remain.
@@ -145,7 +154,7 @@ def cache_skeleton(out):
         print('AO pediatric anatomy source not cached; use original URL and navigation fallback:',type(exc).__name__)
 def owner_anatomical_map(page,lang):
     src=rel(page,USER_ART_PATH)
-    parts=['<figure class="sr-atlas sr-owner-atlas"><div class="sr-map-intro"><span class="sr-map-tag">'+T(lang,'Анатомічна карта','Anatomical map')+'</span></div><div class="sr-owner-map" style="position:relative;overflow:hidden;aspect-ratio:2/3"><img class="sr-owner-art" src="'+E(src)+'" width="1024" height="1536" style="position:absolute;inset:0;width:100%;height:100%;max-width:100%;object-fit:contain" alt="'+T(lang,'Дитина з візуалізацією кісток лівої половини тіла','Child with bones visualized on the left side of the body')+'"><svg class="sr-owner-lines" viewBox="0 0 1024 1536" aria-hidden="true" style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none">']
+    parts=['<figure class="sr-atlas sr-owner-atlas" data-sr-model="'+USER_ART_MODEL+'"><div class="sr-map-intro"><span class="sr-map-tag">'+T(lang,'Анатомічна карта','Anatomical map')+'</span></div><div class="sr-owner-map" style="position:relative;overflow:hidden;aspect-ratio:2/3"><img class="sr-owner-art" src="'+E(src)+'" width="1024" height="1536" style="position:absolute;inset:0;width:100%;height:100%;max-width:100%;object-fit:contain" alt="'+T(lang,'Дитина з візуалізацією кісток лівої половини тіла','Child with bones visualized on the left side of the body')+'"><svg class="sr-owner-lines" viewBox="0 0 1024 1536" aria-hidden="true" style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none">']
     for key,u,e,x,y,rs in ZONES:
         bx,by,mx,my=USER_POINTS[key]
         parts.append(f'<g data-leader="{key}"><path d="M{bx} {by} L{mx} {my}"/><circle cx="{bx}" cy="{by}" r="8"/></g>')

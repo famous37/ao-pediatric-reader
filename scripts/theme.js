@@ -198,21 +198,34 @@ if(main){
     img.classList.add('sr-tappable-image');img.tabIndex=0;img.setAttribute('role','button');img.setAttribute('aria-haspopup','dialog');img.setAttribute('aria-label',(uk?'Збільшити ілюстрацію: ':'Enlarge image: ')+(img.alt||String(i+1)));
     const open=()=>{active=img;dlg.showModal();show(i);close.focus();};img.addEventListener('click',open);img.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();open();}});
    }
-   // Suppress bilingual text only if its Ukrainian equivalents are actually present
-   // in the linked localized SVG; retain all nonduplicated clinical information.
+   // Remove only graphical label text actually repeated in the localized SVG.
+   // Keep the source in the DOM as the accessible description; clinical notes
+   // and incomplete/missing graphics remain visible without modification.
    if(uk){
     const normalize=s=>(s||'').normalize('NFKC').toLocaleLowerCase('uk').replace(/[\s\p{P}\p{S}]+/gu,'');
-    for(const legend of main.querySelectorAll('.sr-figure-legend')){
+    const cache=new Map();
+    function svgText(url){if(!cache.has(url))cache.set(url,fetch(url).then(r=>{if(!r.ok)throw Error();return r.text();}).then(raw=>{
+      const doc=new DOMParser().parseFromString(raw,'image/svg+xml');
+      return normalize([...doc.querySelectorAll('text')].map(n=>n.textContent).join(' '));
+    }).catch(()=>''));return cache.get(url);}
+    let legendId=0;
+    for(const legend of main.querySelectorAll('.sr-figure-legend,.ua-clinical-editorial')){
+     const value=legend.textContent.split(/Позначення\s*:/i).slice(1).join(':').trim();
+     if(!value||!/[А-ЯІЇЄҐа-яіїєґ]/.test(value))continue;
+     if(legend.matches('.ua-clinical-editorial')&&!/^Позначення\s*:/i.test(legend.textContent.trim()))continue;
      const image=[...legend.parentElement.children].find(n=>n.matches('img[data-ao-localized-svg]'));
      const url=image&&localImage(image.dataset.aoLocalizedSvg);if(!url)continue;
-     const value=legend.textContent.split(/Позначення\s*:/i).slice(1).join(':').trim();
-     const translations=value.split(';').map(p=>p.split(/\s+[—–]\s+/).slice(1).join(' — ').trim()).filter(Boolean);
-     if(!translations.length||translations.length!==value.split(';').filter(p=>p.trim()).length)continue;
-     fetch(url).then(r=>{if(!r.ok)throw Error();return r.text();}).then(raw=>{
-      const doc=new DOMParser().parseFromString(raw,'image/svg+xml');
-      const labels=normalize([...doc.querySelectorAll('text')].map(n=>n.textContent).join(' '));
-      if(labels&&translations.every(t=>labels.includes(normalize(t))))legend.dataset.srRedundant='true';
-     }).catch(()=>{});
+     const fragments=value.split(/;\s*|\s+[—–]\s+/).map(normalize).filter(Boolean);
+     if(!fragments.length)continue;
+     svgText(url).then(labels=>{
+      if(!labels||!fragments.every(t=>labels.includes(t)))return;
+      const hide=()=>{if(!image.complete||!image.naturalWidth)return;
+       if(!legend.id){do{legend.id='sr-duplicate-legend-'+(++legendId);}while(document.querySelectorAll('#'+legend.id).length>1);}
+       const ids=new Set((image.getAttribute('aria-describedby')||'').split(/\s+/).filter(Boolean));ids.add(legend.id);image.setAttribute('aria-describedby',[...ids].join(' '));legend.dataset.srDuplicateLabels='true';
+      };
+      image.addEventListener('load',hide,{once:true});hide();
+      image.addEventListener('error',()=>{delete legend.dataset.srDuplicateLabels;},{once:true});
+     });
     }
    }
    main.querySelectorAll('.ao-l14-image-button').forEach(b=>b.dataset.srRedundant='true');

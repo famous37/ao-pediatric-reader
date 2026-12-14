@@ -209,6 +209,10 @@ def run():
                 page.locator('#'+fracture_id+' .sr-card-actions a').first.click()
                 page.locator('.sr-article-nav .sr-local-nav a').last.click()
                 assert page.locator('#ao-treatment-options').count()==1
+                assert page.locator('.sr-step.sr-active b').inner_text()=='3'
+                stage3=page.locator('.sr-step.sr-active .sr-step-label')
+                assert stage3.inner_text()=='Вибір лікування'
+                assert stage3.evaluate('e=>{const s=getComputedStyle(e),p=e.closest(".sr-step").getBoundingClientRect(),r=e.getBoundingClientRect();return s.color===getComputedStyle(document.body).color&&r.width>0&&r.height>0&&r.left>=p.left-1&&r.right<=p.right+1&&r.bottom<=p.bottom+1}')
                 assert page.locator('body').get_attribute('data-sr-options')=='true'
                 assert page.locator('.sr-method-card').count()>0
                 assert page.locator('main .ua-caption:visible').filter(has_text='Некоректний вихідний альтернативний опис').count()==0
@@ -229,14 +233,18 @@ def run():
                 assert page.locator('.sr-procedure-nav').count()==1
                 assert page.locator('.sr-procedure-section').count()>2
                 assert page.locator('.sr-step.sr-active').inner_text().endswith('Методика')
-                assert page.locator('.sr-figure-legend').filter(has_text='Неврологічне обстеження: рухова функція').count()>0
+                legend=page.locator('.sr-figure-legend').filter(has_text='Неврологічне обстеження: рухова функція').first
+                assert legend.count()==1
+                legend.locator('xpath=preceding-sibling::img').first.scroll_into_view_if_needed()
+                page.wait_for_function('e=>e.dataset.srDuplicateLabels==="true"',arg=legend.element_handle(),timeout=15000)
+                assert not legend.is_visible()
                 assert page.locator('.sr-figure-open:visible,.ao-l14-image-button:visible').count()==0
                 assert page.locator('.ua-clinical-editorial:visible').filter(has_text='компартмент-синдрому').count()>0
                 page.locator('#sr-procedure-select').select_option(index=1)
                 section_id=page.locator('#sr-procedure-select').input_value()
                 assert page.url.endswith('#'+section_id)
                 assert page.locator('.sr-procedure-count').inner_text().startswith('2 /')
-                page.locator('.sr-tappable-image').first.click()
+                page.locator('.sr-tappable-image').first.press('Enter')
                 assert page.locator('.sr-gallery').is_visible()
                 assert page.locator('.sr-gallery-count').inner_text().startswith('1 /')
                 page.locator('.sr-gallery button[aria-label="Збільшити"]').click()
