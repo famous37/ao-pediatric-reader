@@ -595,3 +595,7 @@ details[open]>summary .sr-disclosure-icon{transform:rotate(90deg)}
 :root[data-ao-theme] body .sr-toolbar-details .ao-l16-toc>summary{display:flex;align-items:center;gap:8px;list-style:none;font-size:16px;min-height:44px}
 :root[data-ao-theme] body .sr-toolbar-details .ao-l16-toc>summary::-webkit-details-marker{display:none}
 :root[data-ao-theme] body .sr-toolbar-details .ao-l16-toc>summary::marker{content:""}
+
+/* R21.1: give unloaded clinical images a layout box without distorting
+   their native proportions after loading. Prevents zero-height lazy images. */
+:root[data-ao-theme] body main.article img.sr-tappable-image{aspect-ratio:auto 4 / 3}

@@ -204,6 +204,9 @@ if(main){
   }
   imgs.sort((a,b)=>a.compareDocumentPosition(b)&Node.DOCUMENT_POSITION_FOLLOWING?-1:1);
   if(imgs.length){
+   // Load the first gallery image even when it starts below the viewport.
+   // Later images remain lazy; CSS reserves their aspect ratio until decoded.
+   imgs[0].loading='eager';
    const dlg=document.createElement('dialog');dlg.className='sr-image-dialog sr-gallery';dlg.setAttribute('aria-label',uk?'Перегляд ілюстрацій':'Image viewer');
    const toolbar=document.createElement('div');toolbar.className='sr-gallery-toolbar';const count=document.createElement('span');count.className='sr-gallery-count';count.setAttribute('aria-live','polite');
    const canvas=document.createElement('div');canvas.className='sr-gallery-canvas';canvas.tabIndex=0;canvas.setAttribute('aria-label',uk?'Область зображення':'Image canvas');

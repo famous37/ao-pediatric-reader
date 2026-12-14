@@ -205,10 +205,17 @@ def audit_r13(source,base,browser):
                 if suffix=='.uk.html' and 'all-approaches' in path:
                     assert audit.locator('.ao-v82-controls:visible').count()==0,path
                     assert audit.locator('[class^="ua-graphic-localization-"]:visible').count()==0,path
-                img=audit.locator('.sr-tappable-image:visible').first
-                img.scroll_into_view_if_needed()
-                img.click()
-                assert audit.locator('.sr-gallery').is_visible(),path
+                img=audit.locator('main img.sr-tappable-image').first
+                try:
+                    audit.wait_for_function('e=>e.complete&&e.naturalWidth>0&&e.naturalHeight>0',arg=img.element_handle(),timeout=15000)
+                    assert img.is_visible(),(path,mode,'first clinical image has no visible layout box')
+                    img.scroll_into_view_if_needed()
+                    img.click()
+                    assert audit.locator('.sr-gallery').is_visible(),(path,mode)
+                    large=audit.locator('.sr-gallery-canvas img')
+                    audit.wait_for_function('e=>e.complete&&e.naturalWidth>0',arg=large.element_handle(),timeout=15000)
+                except Exception as exc:
+                    raise AssertionError((path,mode,'clinical image/gallery regression',img.evaluate('e=>({src:e.currentSrc,loading:e.loading,width:e.naturalWidth,height:e.naturalHeight,rect:e.getBoundingClientRect().toJSON()})'))) from exc
                 audit.locator('.sr-gallery button[aria-label="'+('Закрити' if suffix=='.uk.html' else 'Close')+'"]').click()
                 assert not audit.locator('.sr-gallery').is_visible(),path
             if 'nonaccidental' in path and suffix=='.uk.html':
