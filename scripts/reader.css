@@ -364,3 +364,56 @@ html.sr-reader-expanded,html.sr-reader-expanded body{overflow:hidden!important}
 .sr-owner-atlas[data-sr-model="r15"] .sr-owner-zone{transition:background .18s ease,color .18s ease,box-shadow .18s ease}
 .sr-card,.sr-method-card,.sr-local-nav a,.sr-procedure-nav button{transition:background .16s ease,border-color .16s ease,box-shadow .16s ease}
 @media(prefers-reduced-motion:reduce){.sr-card,.sr-method-card,.sr-local-nav a,.sr-procedure-nav button,.sr-owner-zone{transition:none!important}}
+
+
+/* R16: coherent, accessible typography at every reader width.
+   Clinical reading size remains adjustable using the existing reader settings. */
+:root{
+ --sr-type-small:14px;
+ --sr-type-ui:16px;
+ --sr-type-body:17px;
+ --sr-type-subheading:20px;
+ --sr-type-heading:clamp(25px,4vw,36px);
+}
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+:root[data-ao-theme] body.sr-nav-page{font-size:var(--sr-type-body);line-height:1.55}
+:root[data-ao-theme] body .sr-top .sr-brand{font-size:clamp(18px,5vw,25px);font-weight:750}
+:root[data-ao-theme] body .sr-top nav a{font-size:var(--sr-type-small);font-weight:650;line-height:1.25;overflow-wrap:normal;text-wrap:balance}
+:root[data-ao-theme] body .sr-top-sub{font-size:var(--sr-type-small)}
+:root[data-ao-theme] body .sr-search :is(input,button){font-size:var(--sr-type-ui);line-height:1.35}
+:root[data-ao-theme] body :is(.sr-heading h1,.sr-article-nav+header h1){font-size:var(--sr-type-heading);line-height:1.25;font-weight:750}
+:root[data-ao-theme] body .sr-heading p{font-size:var(--sr-type-body);line-height:1.45}
+:root[data-ao-theme] body :is(.sr-crumb,.sr-code,.sr-footer,.sr-fullscreen-status,.sr-procedure-count,.sr-gallery-count,.sr-figure-note,.sr-atlas-credit){font-size:var(--sr-type-small);line-height:1.4}
+:root[data-ao-theme] body .sr-steps .sr-step{font-size:var(--sr-type-small);min-height:88px;justify-content:flex-start;padding:9px 3px;gap:6px}
+:root[data-ao-theme] body .sr-steps .sr-step b{width:30px;height:30px;font-size:var(--sr-type-ui)}
+:root[data-ao-theme] body .sr-steps .sr-step .sr-step-label{font-size:var(--sr-type-small);line-height:1.2;overflow-wrap:normal;text-wrap:balance}
+:root[data-ao-theme] body :is(.sr-button,.sr-local-nav a,.sr-region,.sr-topic,.sr-resource summary,.sr-resource li a,.sr-quick-link,.sr-credits summary,.sr-toolbar-details>summary,.sr-availability-note>summary,.sr-method-meta summary,.sr-procedure-nav select,.ao-l14-panel,.ao-l16-toc,.ao-l14-actions button,.ao-l14-actions a,.ao-l14-panel button){font-size:var(--sr-type-ui)!important;line-height:1.4}
+:root[data-ao-theme] body :is(.sr-button,.sr-local-nav a,.sr-quick-link,.sr-resource summary,.sr-method-meta summary,.sr-availability-note>summary,.sr-toolbar-details>summary){min-height:48px}
+:root[data-ao-theme] body :is(.sr-section h2,.sr-panel-title,.sr-quick-head h2,.sr-limb h2){font-size:var(--sr-type-subheading);line-height:1.3}
+:root[data-ao-theme] body :is(.sr-card h3,.sr-zone-group h2){font-size:var(--sr-type-body);line-height:1.4}
+:root[data-ao-theme] body :is(.sr-credits,.sr-method-meta,.sr-gallery-caption,.sr-gallery-status,.sr-availability-note>p){font-size:var(--sr-type-small);line-height:1.55}
+:root[data-ao-theme] body .sr-gallery-toolbar button{font-size:var(--sr-type-small)}
+:root[data-ao-theme] body .sr-article-nav~main.article{font-size:var(--ao-reading-font,var(--sr-type-body));line-height:1.65}
+:root[data-ao-theme] body .sr-article-nav~main.article :is(.ua-caption,.ua-figcaption,.ua-clinical-editorial,.sr-figure-legend,.ua-editorial p,.ua-source-alt,.sr-indication-note){font-size:max(var(--sr-type-small),.94em);line-height:1.55}
+:root[data-ao-theme] body .sr-owner-atlas :is(.sr-map-tag,.sr-owner-caption){font-size:var(--sr-type-ui);line-height:1.4;letter-spacing:0}
+:root[data-ao-theme] body .sr-owner-atlas .sr-owner-map{width:min(100%,400px,max(255px,40svh))}
+:root[data-ao-theme] body .sr-owner-atlas .sr-owner-zone{width:min(116px,42%)!important;height:44px!important;min-height:44px!important;padding:0 4px;gap:3px}
+:root[data-ao-theme] body .sr-owner-zone .sr-zone-label{font-size:var(--sr-type-small);font-weight:650;line-height:1.15;white-space:normal;text-align:center;overflow-wrap:normal}
+:root[data-ao-theme] body .sr-owner-zone .sr-zone-plus{width:17px;height:17px;flex:0 0 17px}
+@media(min-width:761px){
+ :root[data-ao-theme] body .sr-top nav a{font-size:var(--sr-type-ui)}
+ :root[data-ao-theme] body .sr-steps .sr-step .sr-step-label{font-size:var(--sr-type-ui)}
+ :root[data-ao-theme] body .sr-owner-zone .sr-zone-label{font-size:15px}
+}
+@media(max-width:350px){
+ :root[data-ao-theme] body .sr-top nav{grid-template-columns:minmax(0,1fr) minmax(0,1.4fr) minmax(0,.8fr) 44px}
+ :root[data-ao-theme] body .sr-top nav a{padding-inline:1px}
+ :root[data-ao-theme] body .sr-steps .sr-step{min-height:96px}
+ :root[data-ao-theme] body .sr-card-actions a{flex-basis:100%}
+}
+@media(max-width:300px){
+ :root[data-ao-theme] body .sr-steps{grid-template-columns:repeat(2,minmax(0,1fr))}
+ :root[data-ao-theme] body .sr-owner-zone .sr-zone-plus{display:none}
+ :root[data-ao-theme] body .sr-top-inner{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"brand full" "theme theme" "nav nav"}
+ :root[data-ao-theme] body .sr-top nav{grid-template-columns:repeat(2,minmax(0,1fr))}
+}

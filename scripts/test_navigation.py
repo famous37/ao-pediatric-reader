@@ -55,6 +55,10 @@ def audit_r13(source,base,browser):
     audit=browser.new_page(viewport={'width':390,'height':844})
     def layout(page,context):
         assert page.evaluate('document.documentElement.scrollWidth <= innerWidth + 2'),context
+        assert page.locator('.sr-top nav a').evaluate_all('els=>els.every(e=>parseFloat(getComputedStyle(e).fontSize)>=14)'),context
+        assert page.locator('.sr-step-label:visible').evaluate_all('''els=>els.every(e=>{const s=getComputedStyle(e),r=e.getBoundingClientRect(),p=e.closest(".sr-step").getBoundingClientRect();return parseFloat(s.fontSize)>=14&&r.height>0&&r.width>0&&r.left>=p.left-1&&r.right<=p.right+1&&r.bottom<=p.bottom+1&&e.scrollWidth<=e.clientWidth+2})'''),context
+        assert page.locator('.sr-zone-label:visible').evaluate_all('els=>els.every(e=>parseFloat(getComputedStyle(e).fontSize)>=14)'),context
+        assert page.locator('.sr-card-actions a:visible,.sr-module-tabs a:visible,.sr-secondary .sr-button:visible').evaluate_all('els=>els.every(e=>parseFloat(getComputedStyle(e).fontSize)>=16)'),context
         assert page.locator('.sr-top').evaluate('''e=>[...e.querySelectorAll("button:not([hidden]),nav a")].filter(a=>a.getClientRects().length).every(a=>{const r=a.getBoundingClientRect();return r.left>=-1&&r.right<=innerWidth+1&&r.height>=43&&a.getAttribute("aria-label")!==""})'''),context
     for lang in ['ua','en']:
         for width,height in [(320,640),(390,844),(430,932),(768,1024),(1280,900)]:
@@ -111,12 +115,14 @@ def audit_r13(source,base,browser):
         frame.locator('.sr-fullscreen').wait_for()
         assert frame.locator('html').evaluate('e=>e.classList.contains("sr-embedded")')
         assert frame.locator('html').evaluate('e=>e.scrollWidth<=e.ownerDocument.defaultView.innerWidth+2')
+        assert frame.locator('.sr-zone-label:visible,.sr-step-label:visible').evaluate_all('els=>els.every(e=>parseFloat(getComputedStyle(e).fontSize)>=14)')
         if frame.locator('.sr-owner-zone').count():
             frame.locator('.sr-owner-zone[data-zone=knee]').click()
             assert frame.locator('.sr-quick-link:visible').count()==2
             assert frame.locator('.sr-quick-panel').evaluate('e=>getComputedStyle(e).position')=='absolute'
             frame.locator('.sr-quick-close').click()
     audit.close()
+    print('R16 typography: minimum 14px labels, 16px controls and responsive text bounds verified.')
     print('R13: 1926 exact language switches; 121 bilingual fracture cards; 484 treatment/definition targets; 24 region pages; 10 responsive home layouts; keyboard, themes, fullscreen and iframe checks passed.')
 
 def run():
