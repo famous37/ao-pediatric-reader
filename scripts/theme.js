@@ -117,8 +117,9 @@ bar.querySelectorAll('.ao-l14-actions a').forEach(a=>{if(/^(Зміст|Пошу�
 const tabs=document.querySelector('.sr-module-tabs');
 if(tabs){
 const links=[...tabs.querySelectorAll('a[href^="#"]')],panels=links.map(a=>document.getElementById(a.hash.slice(1))).filter(Boolean);
-function show(id){if(!panels.some(p=>p.id===id))id=panels[0]?.id;panels.forEach(p=>p.hidden=p.id!==id);links.forEach(a=>{if(a.hash==='#'+id)a.setAttribute('aria-current','true');else a.removeAttribute('aria-current');});}
-show(location.hash.slice(1));links.forEach(a=>a.addEventListener('click',e=>{e.preventDefault();history.replaceState(null,'',a.hash);show(a.hash.slice(1));}));addEventListener('hashchange',()=>show(location.hash.slice(1)));
+const langLink=document.querySelector('.sr-language');
+function show(id,restore=false){const card=id.startsWith('fracture-')?document.getElementById(id):null;const section=card?.closest('.sr-section');if(section)id=section.id;if(!panels.some(p=>p.id===id))id=panels[0]?.id;panels.forEach(p=>p.hidden=p.id!==id);links.forEach(a=>{if(a.hash==='#'+id)a.setAttribute('aria-current','true');else a.removeAttribute('aria-current');});document.querySelectorAll('.sr-card[data-return-target]').forEach(n=>n.removeAttribute('data-return-target'));if(card){card.dataset.returnTarget='true';if(restore)requestAnimationFrame(()=>card.scrollIntoView({block:'center',behavior:'auto'}));}if(langLink){const target=new URL(langLink.href);target.hash=card?.id||id||'';langLink.href=target.href;}}
+show(location.hash.slice(1),true);links.forEach(a=>a.addEventListener('click',e=>{if(e.ctrlKey||e.metaKey||e.shiftKey||e.altKey)return;e.preventDefault();if(location.hash!==a.hash)history.pushState(null,'',a.hash);show(a.hash.slice(1));}));addEventListener('hashchange',()=>show(location.hash.slice(1),true));addEventListener('popstate',()=>show(location.hash.slice(1),true));
 }
 document.documentElement.classList.add('sr-ui-ready');
 }

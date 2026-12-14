@@ -78,8 +78,19 @@ def run():
                 img=page.locator('.sr-card:visible img').first
                 img.scroll_into_view_if_needed()
                 page.wait_for_function('(img) => img.complete && img.naturalWidth > 0',arg=img.element_handle())
+                fracture_id=page.locator('.sr-card:visible').first.get_attribute('id')
                 page.locator('.sr-card:visible .sr-card-actions a').first.click()
                 assert page.locator('.sr-step.sr-active').count()==1
+                assert page.locator('.sr-article-tabs a[aria-current=page]').count()==1
+                assert page.locator('.sr-steps a').filter(has_text='Діагноз').get_attribute('href').endswith('#'+fracture_id)
+                page.locator('.sr-steps a').filter(has_text='Діагноз').click()
+                assert page.locator('#'+fracture_id).is_visible()
+                assert page.locator('#'+fracture_id).get_attribute('data-return-target')=='true'
+                page.locator('.sr-language').click()
+                assert page.locator('html').get_attribute('lang')=='en'
+                assert page.locator('#'+fracture_id).is_visible()
+                page.locator('.sr-language').click()
+                page.locator('#'+fracture_id+' .sr-card-actions a').first.click()
                 page.locator('.sr-article-nav .sr-local-nav a').last.click()
                 assert page.locator('#ao-treatment-options').count()==1
                 assert page.locator('body').get_attribute('data-sr-options')=='true'
@@ -97,7 +108,7 @@ def run():
                 page.goto(base+'supplement/c49fa88b5cf345205cea.uk.html',wait_until='load')
                 assert page.locator('.sr-procedure-nav').count()==1
                 assert page.locator('.sr-procedure-section').count()>2
-                assert page.locator('.sr-step.sr-active').inner_text().endswith('Лікування')
+                assert page.locator('.sr-step.sr-active').inner_text().endswith('Методика')
                 page.locator('.sr-language').click()
                 assert page.locator('html').get_attribute('lang')=='en'
                 assert page.locator('.sr-procedure-nav').count()==1

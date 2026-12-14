@@ -33,8 +33,16 @@ def name(r,lang):return NAMES[r][0 if lang=='uk' else 1]
 def alt(p,lang):
     p=p.removesuffix('.uk.html').removesuffix('.html')
     return p+('.uk.html' if lang=='uk' else '.html')
-def a(page,target,label,cls=''):
-    return f'<a class="{E(cls)}" href="{E(rel(page,target))}">{E(label)}</a>'
+def href_to(page,target):
+    path,sep,frag=target.partition('#')
+    return rel(page,path)+(sep+frag if sep else '')
+def a(page,target,label,cls='',current=None):
+    state=f' aria-current="{E(current)}"' if current else ''
+    return f'<a class="{E(cls)}" href="{E(href_to(page,target))}"{state}>{E(label)}</a>'
+def fracture_anchor(card):
+    return 'fracture-'+card['links']['en'][0].rsplit('/',1)[-1].removesuffix('.html')
+def diagnosis_page(r,lang,card=None):
+    return region_page(r,lang)+('#'+fracture_anchor(card) if card else '')
 def write(root,p,s):
     dest=root/p;dest.parent.mkdir(parents=True,exist_ok=True);dest.write_text(s,encoding='utf-8')
 def title(node):return node.get_text(' ',strip=True) if node else ''
@@ -43,7 +51,7 @@ def top(page,lang,other):
 def crumb(page,lang,items):
     return '<nav class="sr-crumb" aria-label="'+T(lang,'Шлях навігації','Breadcrumb')+'">'+a(page,home(lang),T(lang,'Головна','Home'))+''.join('<span aria-hidden="true">›</span>'+ (a(page,p,l) if p else '<span aria-current="page">'+E(l)+'</span>') for p,l in items)+'</nav>'
 def steps(page,lang,r=None,card=None,stage=1):
-    vals=[(home(lang),T(lang,'Скелет','Skeleton')),(region_page(r,lang) if r else None,T(lang,'Діагноз','Diagnosis')),(card['links'][lang][1] if card else None,T(lang,'Вибір лікування','Treatment options')),(page if card and stage==4 else None,T(lang,'Лікування','Treatment'))]
+    vals=[(home(lang),T(lang,'Скелет','Skeleton')),(diagnosis_page(r,lang,card) if r else None,T(lang,'Діагноз','Diagnosis')),(card['links'][lang][1] if card else None,T(lang,'Вибір лікування','Treatment options')),(page if card and stage==4 else None,T(lang,'Методика','Technique'))]
     out=[]
     for i,(p,l) in enumerate(vals,1):
         cl='sr-step'+(' sr-active' if i==stage else ' sr-completed' if i<stage else '')
@@ -51,7 +59,7 @@ def steps(page,lang,r=None,card=None,stage=1):
         if p:
             path,sep,frag=p.partition('#'); href=rel(page,path)+(sep+frag if sep else '')
             out.append(f'<a class="{cl}" href="{E(href)}"'+(' aria-current="step"' if i==stage else '')+f'><b>{i}</b><span class="sr-step-label">{E(l)}</span></a>')
-        else:out.append(f'<span class="{cl}"><b>{i}</b><span class="sr-step-label">{E(l)}</span></span>')
+        else:out.append(f'<span class="{cl}"'+(' aria-current="step"' if i==stage else ' aria-disabled="true"')+f'><b>{i}</b><span class="sr-step-label">{E(l)}</span></span>')
     return '<nav class="sr-steps" aria-label="'+T(lang,'Клінічний маршрут','Clinical pathway')+'">'+''.join(out)+'</nav>'
 def footer(lang,page=None):
     return '<footer class="sr-footer"><span>AO Pediatric</span> · <a href="'+SRC+'">AO Surgery Reference</a>'+(' · '+a(page,T(lang,'ua/release-v100.html','en/about.html'),T(lang,'Про редакцію','About the edition')) if page else '')+'</footer>'
@@ -254,6 +262,20 @@ def main():
             for lang in ('uk','en'):
                 for i,t in enumerate(links[lang]):cardpaths[t]=(card,2 if i==0 else 3)
     assert count==121 and len(cardpaths)==484, (count,len(cardpaths))
+    # Prefer explicit treatment-option links over inferred source path prefixes.
+    treatment_parents=defaultdict(list)
+    for rs in cards.values():
+        for card in rs:
+            for lang in ('uk','en'):
+                option=card['links'][lang][1]
+                for link in soup(source/option).select('main article a[data-original-href]'):
+                    target=local(option,link.get('href','') or '')
+                    if not target:continue
+                    if target not in meta or meta[target]['lang']!=lang:target=alt(target,lang)
+                    if target not in meta or target in cardpaths:continue
+                    if meta[target]['r']!=card['r']:continue
+                    if card not in treatment_parents[target]:treatment_parents[target].append(card)
+    assert len({fracture_anchor(c) for rs in cards.values() for c in rs})==count
     # Build new static landing pages and regional fracture cards.
     for lang in ('uk','en'):
         write(out,home(lang),home_html(home(lang),lang))
@@ -273,7 +295,7 @@ def main():
                 body+='<section class="sr-section" id="'+key+'"><h2>'+T(lang,u,e)+'</h2><div class="sr-card-grid">'
                 for c in cs:
                     definition,indications=c['links'][lang];label=c['titles'][lang];code=c['code']
-                    body+='<article class="sr-card"><a class="sr-card-image" href="'+E(rel(page,definition))+'"><img loading="lazy" src="'+E(rel(page,c['image']))+'" alt="'+E(label)+'"></a><div class="sr-card-body">'+('<span class="sr-code">'+E(code)+'</span>' if code and not label.startswith(code) else '')+'<h3>'+a(page,definition,label)+'</h3><div class="sr-card-actions">'+a(page,definition,T(lang,'Визначення','Definition'),'sr-button')+a(page,indications,T(lang,'Вибір лікування','Treatment options'),'sr-button sr-primary')+'</div></div></article>'
+                    body+='<article class="sr-card" id="'+E(fracture_anchor(c))+'"><a class="sr-card-image" href="'+E(rel(page,definition))+'"><img loading="lazy" src="'+E(rel(page,c['image']))+'" alt="'+E(label)+'"></a><div class="sr-card-body">'+('<span class="sr-code">'+E(code)+'</span>' if code and not label.startswith(code) else '')+'<h3>'+a(page,definition,label)+'</h3><div class="sr-card-actions">'+a(page,definition,T(lang,'Визначення','Definition'),'sr-button')+a(page,indications,T(lang,'Вибір лікування','Treatment options'),'sr-button sr-primary')+'</div></div></article>'
                 body+='</div></section>'
             body+='<section class="sr-section" id="clinical-resources"><h2>'+T(lang,'Клінічні матеріали','Clinical resources')+'</h2><div class="sr-resource-grid">'
             for seg,u,e in [('further-reading','Анатомія, діагностика та додаткові матеріали','Anatomy, assessment and further reading'),('approach','Хірургічні доступи','Approaches'),('preparation','Підготовка та укладання','Patient preparation')]:
@@ -290,13 +312,25 @@ def main():
     # Preserve source clinical main exactly except an anchor/optional link inserted before it.
     n=0
     for path,m in meta.items():
-        p=out/path;old=p.read_text(encoding='utf-8');lang=m['lang'];r=m['r'];card_stage=cardpaths.get(path);card=card_stage[0] if card_stage else cardkeys.get(m['key']);stage=card_stage[1] if card_stage else (4 if card else (2 if r else 1))
+        p=out/path;old=p.read_text(encoding='utf-8');lang=m['lang'];r=m['r'];card_stage=cardpaths.get(path)
+        candidates=treatment_parents.get(path,[])
+        inferred=cardkeys.get(m['key'])
+        card=card_stage[0] if card_stage else candidates[0] if len(candidates)==1 else inferred
+        if not card_stage and len(candidates)>1:
+            # A shared technique may belong to several diagnoses. Use the source header's
+            # explicit backlink when available; otherwise do not invent a unique parent.
+            explicit={local(path,a.get('href','')) for a in soup(source/path).select('header nav.card-links a')}
+            matches=[c for c in candidates if any(t in explicit for t in c['links'][lang])]
+            card=matches[0] if len(matches)==1 else inferred if inferred in candidates else None
+        stage=card_stage[1] if card_stage else (4 if card else (2 if r else 1))
         items=[]
-        if r:items.append((region_page(r,lang),name(r,lang)))
+        if r:items.append((diagnosis_page(r,lang,card),name(r,lang)))
         if card and stage==4:items.append((card['links'][lang][1],card['titles'][lang]))
         items.append((None,T(lang,'Визначення','Definition') if card_stage and stage==2 else T(lang,'Вибір лікування','Treatment options') if card_stage and stage==3 else m['title']))
         extra=top(path,lang,m['other'])+'<div class="sr-article-nav">'+crumb(path,lang,items)+steps(path,lang,r,card,stage)
-        if card:extra+='<nav class="sr-local-nav sr-article-tabs">'+a(path,card['links'][lang][0],T(lang,'Визначення перелому','Fracture definition'))+a(path,card['links'][lang][1],T(lang,'Методи лікування','Treatment options'))+'</nav>'
+        if card:
+            extra+='<nav class="sr-local-nav sr-article-tabs" aria-label="'+T(lang,'Перелом і лікування','Fracture and treatment')+'">'+a(path,card['links'][lang][0],T(lang,'Визначення перелому','Fracture definition'),current='page' if stage==2 else None)+a(path,card['links'][lang][1],T(lang,'Методи лікування','Treatment options'),current='page' if stage==3 else None)+'</nav>'
+            if stage==4:extra+='<div class="sr-path-context">'+a(path,card['links'][lang][1],T(lang,'Усі методи цього перелому','All treatment options'),'sr-back-to-options')+'</div>'
         extra+='</div>'
         # Strip only technical header metadata; preserve authors, navigation to source and clinical cautions.
         match=re.search(r'<body\b[^>]*>',old,re.I);assert match,path
@@ -422,7 +456,10 @@ def main():
         nodes=h.select('.sr-top a,.sr-article-nav a,.sr-nav-page a,.sr-nav-page img,.sr-nav-page form')
         for x in nodes:
             href=x.get('href') or x.get('src') or x.get('action');target=local(path,href) if href else None
-            if target:assert (out/target).is_file(),(path,href,target);checks+=1
+            if target:
+                assert (out/target).is_file(),(path,href,target);checks+=1
+                if '#fracture-' in href:
+                    assert soup(out/target).find(id=urlsplit(href).fragment),(path,href,target)
     assert sum(len(soup(out/region_page(r,'uk')).select('.sr-card')) for r,_,_ in REGIONS)==121
     assert sum(len(soup(out/region_page(r,'en')).select('.sr-card')) for r,_,_ in REGIONS)==121
     images=[p for p in source.rglob('*') if p.is_file() and p.suffix in {'.png','.svg'}];assert len(images)==5097
