@@ -38,6 +38,20 @@ def run():
                 page.locator('#sr-q').fill('Salter')
                 page.locator('.sr-search button').click()
                 page.locator('.search-result').first.wait_for(timeout=30000)
+                page.locator('.sr-language').click()
+                assert page.locator('html').get_attribute('lang')=='en'
+                assert page.locator('#query').input_value()=='Salter'
+                assert page.locator('h1').inner_text()=='Full-text search'
+                page.locator('.search-result').first.wait_for(timeout=30000)
+                page.locator('.sr-language').click()
+                assert page.locator('html').get_attribute('lang')=='uk'
+                assert page.locator('#query').input_value()=='Salter'
+                page.goto(base+'en/',wait_until='load')
+                page.locator('#sr-q').fill('Salter')
+                page.locator('.sr-search button').click()
+                assert page.locator('html').get_attribute('lang')=='en'
+                assert page.locator('#language').input_value()=='en'
+                page.locator('.search-result').first.wait_for(timeout=30000)
                 mobile=browser.new_page(viewport={'width':390,'height':844},is_mobile=True,has_touch=True)
                 mobile.goto(base+'ua/',wait_until='load')
                 assert mobile.locator('.sr-region').count()==12
