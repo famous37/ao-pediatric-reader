@@ -236,15 +236,20 @@ if(main){
  // Upgrade only unlocalized raster previews; retain the original on failure.
  const previewImages=[...main.querySelectorAll('img[src]')].filter(img=>!img.dataset.aoLocalizedSvg&&!img.closest('button,a'));
  if(previewImages.length){
-  const indexUrl=new URL(script.src);indexUrl.pathname=indexUrl.pathname.replace(/theme(\.[^.]+)?\.js$/,'previews$1.json');
-  fetch(indexUrl).then(r=>{if(!r.ok)throw Error();return r.json();}).then(index=>{
+  const upgrade=index=>{
    for(const img of previewImages){
     const old=new URL(img.src,root);if(!old.href.startsWith(root.href))continue;
     const path=decodeURIComponent(old.pathname.slice(root.pathname.length));const best=index[path];if(!best)continue;
     const url=new URL(best,root);if(!url.href.startsWith(root.href))continue;
-    const candidate=new Image();candidate.onload=()=>{if(!candidate.naturalWidth)return;img.dataset.srPreviewOriginal=img.getAttribute('src');img.src=url.href;img.dataset.srPreviewQuality='verified';};candidate.src=url.href;
+    const candidate=new Image();candidate.decoding='async';candidate.onload=()=>{if(!candidate.naturalWidth||img.src!==old.href)return;img.dataset.srPreviewOriginal=img.getAttribute('src');img.src=url.href;img.dataset.srPreviewQuality='verified';};candidate.src=url.href;
    }
-  }).catch(()=>{});
+  };
+  const pageIndex=document.getElementById('sr-page-previews');
+  if(pageIndex){try{upgrade(JSON.parse(pageIndex.textContent));}catch{}}
+  else{
+   const indexUrl=new URL(script.src);indexUrl.pathname=indexUrl.pathname.replace(/theme(\.[^.]+)?\.js$/,'previews$1.json');
+   fetch(indexUrl).then(r=>{if(!r.ok)throw Error();return r.json();}).then(upgrade).catch(()=>{});
+  }
  }
  const sectionSelector='div[data-id],section[data-id]';
  const candidates=[...main.querySelectorAll(sectionSelector)].filter(n=>n.querySelector(':scope > h2'));
@@ -290,6 +295,7 @@ if(main){
    // Load the first gallery image even when it starts below the viewport.
    // Later images remain lazy; CSS reserves their aspect ratio until decoded.
    imgs[0].loading='eager';
+   for(const img of imgs)img.decoding='async';
    const dlg=document.createElement('dialog');dlg.className='sr-image-dialog sr-gallery';dlg.setAttribute('aria-label',uk?'Перегляд ілюстрацій':'Image viewer');
    const toolbar=document.createElement('div');toolbar.className='sr-gallery-toolbar';const count=document.createElement('span');count.className='sr-gallery-count';count.setAttribute('aria-live','polite');
    const canvas=document.createElement('div');canvas.className='sr-gallery-canvas';canvas.tabIndex=0;canvas.setAttribute('aria-label',uk?'Область зображення':'Image canvas');

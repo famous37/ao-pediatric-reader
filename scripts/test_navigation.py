@@ -27,9 +27,14 @@ def audit_r13(source,base,browser):
     numbered_original=re.compile(r'^(?:(?:Англомовний|Англійський) оригінал|English original)\s*(?:№|#|No\.?)\s*\d+\s*$',re.I)
     original_examples=[]
     table_examples=[]
+    preview_index=json.loads((source/'navigation/previews.json').read_text(encoding='utf-8'))
+    preview_pages=0
     for a,b in pairs.items():
         assert a.endswith('.uk.html') != b.endswith('.uk.html'), (a,b)
         doc=parse(a)
+        page_map=json.loads(doc.select_one('#sr-page-previews').string)
+        assert all(preview_index.get(key)==value and (source/value).is_file() for key,value in page_map.items()),a
+        if page_map:preview_pages+=1
         if len(table_examples)<4 and a.endswith('.uk.html') and doc.select_one('main table'):table_examples.append(a)
         for link in doc.select('main a[href]'):
             label=' '.join(link.get_text(' ',strip=True).split())
@@ -38,6 +43,7 @@ def audit_r13(source,base,browser):
                 break
         switch=doc.select_one('.sr-language')
         assert switch and target(a,switch['href'])==(b,''), a
+    assert preview_pages>0
     region_paths=sorted(p.relative_to(source).as_posix() for p in (source/'navigation/uk').glob('*.html') if p.name!='topics.html')
     assert len(region_paths)==12
     cards=0;destinations=set()

@@ -22,7 +22,7 @@ def soup(p):return BeautifulSoup(p.read_text(encoding='utf-8'),'html.parser')
 UI_CSS=''
 UI_VERSION='dev'
 # Previously published asset URLs remain valid for cached HTML in embedded readers.
-COMPAT_VERSIONS=('79eb0bd1df9a','f48288c9ff56','9a27ca9aaf0d','ca58449e53c3','5ff9ba3c7f5d','7d221ecb945c','a57556b702f4','2ce5286af728','590313708837','b8db0fac7ef1','f6ec61abde3a','746fc4a74c5d')
+COMPAT_VERSIONS=('79eb0bd1df9a','f48288c9ff56','9a27ca9aaf0d','ca58449e53c3','5ff9ba3c7f5d','7d221ecb945c','a57556b702f4','2ce5286af728','590313708837','b8db0fac7ef1','f6ec61abde3a','746fc4a74c5d','fa7730f1138d','8f8d6fb935a5')
 def rel(page,target):return posixpath.relpath(target,posixpath.dirname(page) or '.')
 def asset(page,filename):
     stem,ext=filename.rsplit('.',1)
@@ -522,7 +522,15 @@ def main():
         # Normalize the presentation viewport without touching clinical main markup.
         old=re.sub(r'(<meta\b[^>]*\bname=["\']viewport["\'][^>]*>)',lambda m: re.sub(r'\bcontent=["\'][^"\']*["\']','content="width=device-width,initial-scale=1,viewport-fit=cover"',m.group(0),count=1),old,count=1,flags=re.I)
         old=old.replace('<head>','<head>'+theme_boot(path),1)
-        old=old.replace('</head>','<link rel="stylesheet" href="'+asset(path,'reader.css')+'"><script defer src="'+asset(path,'routes.js')+'"></script></head>',1)
+        # Per-article verified previews; older cached HTML retains the global index.
+        preview_map={}
+        if previews:
+            for img in BeautifulSoup(old,'html.parser').select('main img[src]'):
+                if img.get('data-ao-localized-svg'):continue
+                key=local(path,img.get('src',''))
+                if key in previews:preview_map[key]=previews[key]
+        preview_json=json.dumps(preview_map,ensure_ascii=True,separators=(',',':')).replace('<','\\u003c')
+        old=old.replace('</head>','<link rel="stylesheet" href="'+asset(path,'reader.css')+'"><script type="application/json" id="sr-page-previews">'+preview_json+'</script><script defer src="'+asset(path,'routes.js')+'"></script></head>',1)
         hmatch=re.search(r'<header\b[^>]*>.*?</header>',old,re.S|re.I)
         if hmatch:
             header=BeautifulSoup(hmatch.group(0),'html.parser').header
