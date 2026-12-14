@@ -417,3 +417,16 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
  :root[data-ao-theme] body .sr-top-inner{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"brand full" "theme theme" "nav nav"}
  :root[data-ao-theme] body .sr-top nav{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
+
+
+/* R16.1: preserve legibility when the embedded reader is narrower than a phone.
+   Four equally sized clinical steps become two rows instead of shrinking text. */
+:root[data-ao-theme] body .sr-steps .sr-step .sr-step-label{
+ width:100%;min-width:0;max-width:100%;overflow-wrap:anywhere;
+}
+@media(max-width:360px){
+ :root[data-ao-theme] body .sr-steps{grid-template-columns:repeat(2,minmax(0,1fr))}
+ :root[data-ao-theme] body .sr-steps .sr-step{min-height:78px;padding:8px 6px;justify-content:center}
+ :root[data-ao-theme] body .sr-steps .sr-step:nth-child(2){border-right:0}
+ :root[data-ao-theme] body .sr-steps .sr-step:nth-child(-n+2){border-bottom:1px solid var(--sr-line)}
+}

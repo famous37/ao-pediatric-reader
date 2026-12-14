@@ -56,7 +56,10 @@ def audit_r13(source,base,browser):
     def layout(page,context):
         assert page.evaluate('document.documentElement.scrollWidth <= innerWidth + 2'),context
         assert page.locator('.sr-top nav a').evaluate_all('els=>els.every(e=>parseFloat(getComputedStyle(e).fontSize)>=14)'),context
-        assert page.locator('.sr-step-label:visible').evaluate_all('''els=>els.every(e=>{const s=getComputedStyle(e),r=e.getBoundingClientRect(),p=e.closest(".sr-step").getBoundingClientRect();return parseFloat(s.fontSize)>=14&&r.height>0&&r.width>0&&r.left>=p.left-1&&r.right<=p.right+1&&r.bottom<=p.bottom+1&&e.scrollWidth<=e.clientWidth+2})'''),context
+        steps=page.locator('.sr-step-label:visible').evaluate_all('''els=>els.map(e=>{const s=getComputedStyle(e),r=e.getBoundingClientRect(),p=e.closest(".sr-step").getBoundingClientRect();return {label:e.textContent,font:parseFloat(s.fontSize),width:r.width,height:r.height,scrollWidth:e.scrollWidth,clientWidth:e.clientWidth,inside:r.left>=p.left-1&&r.right<=p.right+1&&r.top>=p.top-1&&r.bottom<=p.bottom+1}})''')
+        assert all(s['font']>=14 and s['width']>0 and s['height']>0 and s['inside'] and s['scrollWidth']<=s['clientWidth']+2 for s in steps),(context,steps)
+        if page.locator('.sr-steps').count() and page.evaluate('innerWidth<=360'):
+            assert page.locator('.sr-steps').evaluate('e=>getComputedStyle(e).gridTemplateColumns.split(" ").length')==2,context
         assert page.locator('.sr-zone-label:visible').evaluate_all('els=>els.every(e=>parseFloat(getComputedStyle(e).fontSize)>=14)'),context
         assert page.locator('.sr-card-actions a:visible,.sr-module-tabs a:visible,.sr-secondary .sr-button:visible').evaluate_all('els=>els.every(e=>parseFloat(getComputedStyle(e).fontSize)>=16)'),context
         assert page.locator('.sr-top').evaluate('''e=>[...e.querySelectorAll("button:not([hidden]),nav a")].filter(a=>a.getClientRects().length).every(a=>{const r=a.getBoundingClientRect();return r.left>=-1&&r.right<=innerWidth+1&&r.height>=43&&a.getAttribute("aria-label")!==""})'''),context
