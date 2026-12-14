@@ -558,3 +558,19 @@ details[open]>summary .sr-disclosure-icon{transform:rotate(90deg)}
 :root[data-ao-theme] body .sr-card-actions .sr-button{min-height:48px;font-size:16px}
 :root[data-ao-theme] body .sr-footer{overflow-wrap:anywhere}
 @media(prefers-reduced-motion:reduce){.sr-disclosure-icon{transition:none}}
+
+
+/* R20.1: foreground and background must switch together, never interpolate
+   through low-contrast intermediate colors during selection or theme changes.
+   Keep the disclosure and other non-color motion from R20. */
+:root[data-ao-theme] body :is(.sr-module-tabs a,.sr-article-tabs a,.sr-local-nav a,.sr-button,.sr-step,.sr-step b,.sr-top .sr-theme button,.sr-fullscreen,.sr-owner-zone,.sr-quick-link,.sr-method-cta){
+ transition-property:box-shadow,border-color!important;
+ transition-duration:.16s!important;
+}
+:root[data-ao-theme] body :is(.sr-module-tabs a[aria-current=true],.sr-article-tabs a[aria-current=page]){
+ color:var(--sr-on-primary)!important;
+ background-color:var(--sr-primary)!important;
+}
+@media(prefers-reduced-motion:reduce){
+ :root[data-ao-theme] body :is(.sr-module-tabs a,.sr-article-tabs a,.sr-local-nav a,.sr-button,.sr-step,.sr-step b,.sr-top .sr-theme button,.sr-fullscreen,.sr-owner-zone,.sr-quick-link,.sr-method-cta){transition:none!important}
+}

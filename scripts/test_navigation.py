@@ -97,9 +97,12 @@ def audit_r13(source,base,browser):
                     for tab in audit.locator('.sr-module-tabs a').all():
                         tab.click()
                         assert tab.get_attribute('aria-current')=='true',path
+                        palette=tab.evaluate(r'''e=>{const s=getComputedStyle(e);const lum=v=>{const a=v.match(/[\d.]+/g).slice(0,3).map(x=>{x=Number(x)/255;return x<=.04045?x/12.92:((x+.055)/1.055)**2.4});return .2126*a[0]+.7152*a[1]+.0722*a[2]};const a=lum(s.color),b=lum(s.backgroundColor);return {contrast:(Math.max(a,b)+.05)/(Math.min(a,b)+.05),foreground:s.color,background:s.backgroundColor,transitions:s.transitionProperty,primary:getComputedStyle(document.documentElement).getPropertyValue('--sr-primary').trim()}}''')
+                        assert palette['contrast']>=4.5,(path,width,mode,tab.inner_text(),'after click',palette)
+                        assert not any(p in palette['transitions'].replace(' ','').split(',') for p in ['all','color','background','background-color']),(path,palette)
                         tab.hover()
-                        contrast=tab.evaluate('''e=>{const s=getComputedStyle(e);const lum=v=>{const a=v.match(/[\d.]+/g).slice(0,3).map(x=>{x=Number(x)/255;return x<=.04045?x/12.92:((x+.055)/1.055)**2.4});return .2126*a[0]+.7152*a[1]+.0722*a[2]};const a=lum(s.color),b=lum(s.backgroundColor);return (Math.max(a,b)+.05)/(Math.min(a,b)+.05)}''')
-                        assert contrast>=4.5,(path,width,mode,tab.inner_text(),contrast)
+                        palette=tab.evaluate(r'''e=>{const s=getComputedStyle(e);const lum=v=>{const a=v.match(/[\d.]+/g).slice(0,3).map(x=>{x=Number(x)/255;return x<=.04045?x/12.92:((x+.055)/1.055)**2.4});return .2126*a[0]+.7152*a[1]+.0722*a[2]};const a=lum(s.color),b=lum(s.backgroundColor);return {contrast:(Math.max(a,b)+.05)/(Math.min(a,b)+.05),foreground:s.color,background:s.backgroundColor,transitions:s.transitionProperty,primary:getComputedStyle(document.documentElement).getPropertyValue('--sr-primary').trim()}}''')
+                        assert palette['contrast']>=4.5,(path,width,mode,tab.inner_text(),'on hover',palette)
                         assert audit.evaluate('document.documentElement.scrollWidth <= innerWidth + 2'),(path,width,tab.inner_text())
             audit.set_viewport_size({'width':390,'height':844})
     # Fullscreen is exercised through a genuine user gesture, when supported.
