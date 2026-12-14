@@ -9,6 +9,7 @@ on:
       - 'scripts/build_navigation.py'
       - 'scripts/reader.css'
       - 'scripts/theme.js'
+      - 'scripts/search.js'
       - 'scripts/assets/**'
       - 'scripts/test_navigation.py'
       - '.github/workflows/import-browser.yml'
@@ -33,6 +34,7 @@ jobs:
         run: |
           python3 -m py_compile scripts/import_browser.py scripts/build_navigation.py scripts/test_navigation.py
           node --check scripts/theme.js
+          node --check scripts/search.js
       - name: Verify immutable clinical corpus
         run: python3 scripts/import_browser.py --verify site
       - name: Prepare reader navigation

@@ -565,6 +565,68 @@ def audit_r13(source,base,browser):
     print('R17 typography: 16px navigation and pathway labels, 15px anatomy labels, larger clinical previews and responsive bounds verified.')
     print('R13: 1926 exact language switches; 121 bilingual fracture cards; 484 treatment/definition targets; 24 region pages; 10 responsive home layouts; keyboard, themes, fullscreen and iframe checks passed.')
 
+def audit_r43(source,base,browser):
+    """R43: one shell on every page, region-filtered search and archive redirects."""
+    import re
+    page=browser.new_page(viewport={'width':1280,'height':900})
+    # Every remaining HTML page uses the shared header, except explicit redirects.
+    for path in source.rglob('*.html'):
+        text=path.read_text(encoding='utf-8',errors='ignore')
+        assert 'class="sr-top"' in text or 'http-equiv="refresh"' in text,path
+    # Breadcrumb never repeats its parent as the current page.
+    for path in ['pages/pediatric-trauma/proximal-humerus.uk.html','pages/pediatric-trauma/proximal-humerus.html']:
+        page.goto(base+path,wait_until='load')
+        labels=page.locator('.sr-crumb a, .sr-crumb [aria-current]').all_inner_texts()
+        assert len(labels)==len(set(l.strip().casefold() for l in labels)),(path,labels)
+        assert page.locator('.sr-nav-row .sr-back').count()==1,path
+    # Archived catalogue links resolve to the regional fracture page in the reader language.
+    for path,lang in [('pages/pediatric-trauma/proximal-humerus.uk.html','uk'),('pages/pediatric-trauma/distal-femur.html','en')]:
+        page.goto(base+path,wait_until='load')
+        for href in page.locator('main a[href]').evaluate_all('els=>els.map(e=>e.href)'):
+            assert '/catalog/' not in href,(path,href)
+    # English pages never show a Ukrainian article title.
+    page.goto(base+'pages/pediatric-trauma/distal-femur.html',wait_until='load')
+    assert page.locator('body > header h1').inner_text().strip()=='Distal femur'
+    assert page.title()=='Distal femur | AO Pediatric',page.title()
+    for path in source.glob('pages/**/*.html'):
+        if path.name.endswith('.uk.html'):continue
+        text=path.read_text(encoding='utf-8')
+        head=re.search(r'<header\b.*?</header>',text,re.S)
+        h1=re.search(r'<h1[^>]*>(.*?)</h1>',head.group(0),re.S) if head else None
+        assert not (h1 and re.search('[А-Яа-яІіЇїЄєҐґ]',re.sub('<[^>]+>','',h1.group(1)))),path
+    page.goto(base+'catalog/proximal-humerus.uk.html',wait_until='load')
+    page.wait_for_url(re.compile(r'navigation/uk/proximal-humerus\.html'))
+    assert page.locator('.sr-card').count()>0
+    # Search: shared shell, anatomical filters, language-locked, highlighted and deduplicated results.
+    for path,lang,filter_label in [('ua/fulltext-v100.html','uk','Діафіз стегнової кістки'),('en/search.html','en','Femoral shaft')]:
+        page.goto(base+path+'?q=ESIN&section=femoral-shaft',wait_until='load')
+        assert page.locator('body.sr-nav-page.sr-search-page').count()==1
+        assert page.locator('#section-filter option').count()<=14
+        assert page.locator('#section-filter').evaluate('e=>e.selectedOptions[0].textContent')==filter_label
+        page.locator('.search-result').first.wait_for(timeout=30000)
+        meta=page.locator('.search-result small').all_inner_texts()
+        assert meta and all(m==filter_label for m in meta),(path,meta)
+        assert page.locator('.search-result mark').count()>0
+        assert page.locator(f'.search-result h2 a:not([lang={lang}])').count()==0
+        keys=page.locator('.search-result').evaluate_all('els=>els.map(e=>e.querySelector("h2").textContent+"|"+e.querySelector("p").textContent)')
+        assert len(keys)==len(set(keys)),path
+        page.locator('#clear').click()
+        assert page.locator('.search-result').count()==0 and page.locator('#query').input_value()==''
+    page.goto(base+'ua/fulltext-v100.html?q=Salter',wait_until='load')
+    page.locator('.search-result').first.wait_for(timeout=30000)
+    assert 'визначення' in page.locator('.search-result h2').first.inner_text()
+    # Mobile header: one row of primary links, no wrapped labels.
+    mobile=browser.new_page(viewport={'width':360,'height':780})
+    for path in ['ua/index.html','en/index.html','ua/evidence-l45.html','ua/fulltext-v100.html']:
+        mobile.goto(base+path,wait_until='load')
+        tops=mobile.locator('.sr-top nav a').evaluate_all('els=>els.filter(e=>e.getClientRects().length).map(e=>Math.round(e.getBoundingClientRect().top))')
+        assert len(set(tops))==1,(path,tops)
+        heights=mobile.locator('.sr-top nav a').evaluate_all('els=>els.filter(e=>e.getClientRects().length).map(e=>e.getBoundingClientRect().height)')
+        assert max(heights)<60,(path,heights)
+        assert mobile.evaluate('document.documentElement.scrollWidth <= innerWidth + 2'),path
+    mobile.close();page.close()
+    print('R43: shared shell on every page, catalogue redirects, unique breadcrumbs and region-filtered search verified.')
+
 def run():
     source=Path(sys.argv[1]).resolve()
     with tempfile.TemporaryDirectory() as temp:
@@ -811,6 +873,7 @@ def run():
                 page.locator('.sr-theme button[data-theme=light]').click()
                 assert page.locator('main.article').evaluate('(e)=>getComputedStyle(e).color')!=palette[0]
                 audit_r13(source,base,browser)
+                audit_r43(source,base,browser)
                 browser.close()
         finally:
             server.shutdown()

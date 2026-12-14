@@ -1,5 +1,6 @@
 (()=>{'use strict';
 const script=document.currentScript,root=new URL('../',script.src),key='ao-pediatric-l14:'+root.href,allowed=['light','dark'];
+const REGIONS=new Set(['proximal-humerus','humeral-shaft','distal-humerus','proximal-forearm','forearm-shaft','distal-forearm','proximal-femur','femoral-shaft','distal-femur','proximal-tibia','tibial-shaft','distal-tibia-fibula']);
 const themeKey='ao-pediatric-theme:'+root.href,modelKey='ao-pediatric-model:'+root.href;
 function preference(k){try{const v=localStorage.getItem(k);if(v)return v;}catch{}try{return sessionStorage.getItem(k);}catch{return null;}}
 function rememberPreference(k,v){try{localStorage.setItem(k,v);}catch{}try{sessionStorage.setItem(k,v);}catch{}}
@@ -14,6 +15,9 @@ for(const a of document.querySelectorAll('main a[href],header a[href]')){
  const u=new URL(a.href,location.href);
  if(!u.href.startsWith(root.href))continue;
  const path=decodeURIComponent(u.pathname.slice(root.pathname.length));
+ // R43: the archived card catalogues are superseded by the regional fracture pages.
+ const catalog=path.match(/^catalog\/([a-z-]+?)(?:\.uk)?\.html$/);
+ if(catalog&&REGIONS.has(catalog[1])){const to=new URL('navigation/'+(uk?'uk':'en')+'/'+catalog[1]+'.html',root);to.hash=u.hash;a.href=to.href;continue;}
  if(routes[path]&&(uk?!path.endsWith('.uk.html'):path.endsWith('.uk.html'))){
   if(/^(EN\s*·|UA\s*·|English$|Українська$|Англійський каталог|← Англійський каталог)/i.test(a.textContent.trim())){a.dataset.srRedundant='true';continue;}
   const to=new URL(routes[path],root);to.hash=u.hash;to.search=u.search;a.href=to.href;
