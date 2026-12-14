@@ -22,7 +22,7 @@ def soup(p):return BeautifulSoup(p.read_text(encoding='utf-8'),'html.parser')
 UI_CSS=''
 UI_VERSION='dev'
 # Previously published asset URLs remain valid for cached HTML in embedded readers.
-COMPAT_VERSIONS=('79eb0bd1df9a','f48288c9ff56','9a27ca9aaf0d','ca58449e53c3','5ff9ba3c7f5d','7d221ecb945c','a57556b702f4','2ce5286af728')
+COMPAT_VERSIONS=('79eb0bd1df9a','f48288c9ff56','9a27ca9aaf0d','ca58449e53c3','5ff9ba3c7f5d','7d221ecb945c','a57556b702f4','2ce5286af728','590313708837')
 def rel(page,target):return posixpath.relpath(target,posixpath.dirname(page) or '.')
 def asset(page,filename):
     stem,ext=filename.rsplit('.',1)

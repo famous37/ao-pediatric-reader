@@ -49,7 +49,13 @@ if(themeBar){
 document.querySelectorAll('.sr-quick-close').forEach(b=>{b.classList.add('sr-icon-button');b.innerHTML=glyphs.close;});
 const switcher=document.querySelector('.sr-language');
 if(switcher){const target=new URL(switcher.href,location.href);document.querySelectorAll('header a,main a,.ao-l14-actions a').forEach(a=>{if(a===switcher)return;const u=new URL(a.href,location.href);const label=a.textContent.trim();if(u.origin===target.origin&&u.pathname===target.pathname||/^(EN\s*[·:—-]?\s*(оригінал|original)?|English|UA|Українська)$/i.test(label))a.dataset.srRedundant='true';});}
-const main=document.querySelector('main.article');
+// Clinical pages have two source layouts: main.article and main > div.article.
+ // Normalize the rendered container only; immutable source bytes are preserved.
+ const main=document.body.hasAttribute('data-sr-stage')?document.querySelector('main'):document.querySelector('main.article');
+ if(main&&!main.classList.contains('article')){
+  main.classList.add('article','sr-legacy-article');
+  for(const inner of main.querySelectorAll(':scope > .article'))inner.classList.add('sr-legacy-inner');
+ }
 if(window.self!==window.top)document.documentElement.classList.add('sr-embedded');
 if(main){
  // Keep clinical corrections, translated legends and cautions. Only suppress
@@ -157,7 +163,9 @@ if(main){
    }
   }).catch(()=>{});
  }
- const topSections=[...main.children].filter(n=>n.matches('div[data-id],section[data-id]')&&n.querySelector(':scope > h2'));
+ const sectionSelector='div[data-id],section[data-id]';
+ const candidates=[...main.querySelectorAll(sectionSelector)].filter(n=>n.querySelector(':scope > h2'));
+ const topSections=candidates.filter(n=>!candidates.some(p=>p!==n&&p.contains(n)));
  if(topSections.length){
   main.classList.add('sr-procedure-main');
   for(const [i,sec] of topSections.entries()){
@@ -186,6 +194,15 @@ if(main){
  if(window.HTMLDialogElement){
   const localImage=(value)=>{try{const u=new URL(value,document.baseURI);return u.href.startsWith(root.href)&&/\.(png|svg|jpe?g|webp)$/i.test(u.pathname)?u.href:null;}catch{return null;}};
   const imgs=[...main.querySelectorAll('img[src]')].filter(img=>!img.closest('a,button')&&localImage(img.getAttribute('src')));
+  // An image linked to its own raster/SVG is also a gallery item. A link to
+  // an article or any other destination retains its original navigation.
+  for(const img of main.querySelectorAll('a[href] > img[src]')){
+   const a=img.parentElement,src=localImage(img.getAttribute('src')),href=localImage(a.getAttribute('href'));
+   if(!src||!href||![src,localImage(img.dataset.aoOriginalPng),localImage(img.dataset.aoLocalizedSvg)].includes(href))continue;
+   if(a.children.length!==1||a.textContent.trim())continue;
+   a.replaceWith(img);imgs.push(img);
+  }
+  imgs.sort((a,b)=>a.compareDocumentPosition(b)&Node.DOCUMENT_POSITION_FOLLOWING?-1:1);
   if(imgs.length){
    const dlg=document.createElement('dialog');dlg.className='sr-image-dialog sr-gallery';dlg.setAttribute('aria-label',uk?'Перегляд ілюстрацій':'Image viewer');
    const toolbar=document.createElement('div');toolbar.className='sr-gallery-toolbar';const count=document.createElement('span');count.className='sr-gallery-count';count.setAttribute('aria-live','polite');
@@ -242,10 +259,35 @@ if(main){
      });
     }
    }
-   main.querySelectorAll('.ao-l14-image-button').forEach(b=>b.dataset.srRedundant='true');
+   // Retire the old button only after its associated image can open the new gallery.
+   // Nonduplicate clinical labels and captions stay visible.
+   for(const img of imgs){
+    let node=img.nextElementSibling;
+    while(node&&!node.matches('img,article,section,div,h1,h2,h3,h4,ul,ol,table')){
+     if(node.matches('.ao-l14-image-button,.sr-figure-open,.ua-source-alt'))node.dataset.srRedundant='true';
+     if(node.matches('.ao-v82-controls')&&localImage(img.dataset.aoOriginalPng)&&localImage(img.dataset.aoLocalizedSvg))node.dataset.srRedundant='true';
+     node=node.nextElementSibling;
+    }
+   }
   }
  }
 
+ // Source article indexes use nested headers and duplicate Read more links.
+ // Convert only cards with one unambiguous article target, preserving all
+ // other links and the associated medical image.
+ for(const card of main.querySelectorAll('article[data-offset]')){
+  const title=card.querySelector('header h2');if(!title)continue;
+  const links=[...card.querySelectorAll('a[href]')].filter(a=>/^(Докладніше|Детальніше|Read more|Learn more)$/i.test(a.textContent.trim()));
+  if(!links.length||new Set(links.map(a=>a.href)).size!==1)continue;
+  card.classList.add('sr-related-card');const primary=links.find(a=>a.closest('footer'))||links[links.length-1];
+  primary.classList.add('sr-button','sr-primary','sr-related-cta');primary.textContent=uk?'Відкрити статтю':'Open article';
+  primary.setAttribute('aria-label',(uk?'Відкрити статтю: ':'Open article: ')+title.textContent.trim());
+  const arrow=document.createElement('span');arrow.className='sr-link-arrow';arrow.setAttribute('aria-hidden','true');arrow.innerHTML=glyphs.right;primary.append(arrow);
+  for(const a of links)if(a!==primary)a.dataset.srRedundant='true';
+ }
+ // Only exact duplicate page headings are removed from the reading flow.
+ const pageTitle=document.querySelector('body > header h1')?.textContent.trim();
+ if(pageTitle)for(const h of main.querySelectorAll('h1'))if(h.textContent.trim()===pageTitle)h.dataset.srRedundant='true';
 }
 const bar=document.querySelector('.ao-l14-bar');
 if(bar&&!bar.querySelector('.sr-toolbar-details')){
@@ -261,7 +303,7 @@ show(location.hash.slice(1),true);links.forEach(a=>a.addEventListener('click',e=
 }
 // Use one SVG chevron for the entire disclosure system. Existing native
 // details behavior and accessible names are preserved.
-for(const summary of document.querySelectorAll('.sr-resource>summary,.sr-credits>summary,.sr-toolbar-details>summary,.sr-method-meta>summary,.sr-availability-note>summary')){
+for(const summary of document.querySelectorAll('.sr-resource>summary,.sr-credits>summary,.sr-toolbar-details>summary,.sr-method-meta>summary,.sr-availability-note>summary,.ao-l16-toc>summary')){
  if(summary.querySelector('.sr-disclosure-icon'))continue;
  const icon=document.createElement('span');icon.className='sr-disclosure-icon';icon.setAttribute('aria-hidden','true');icon.innerHTML=glyphs.right;
  summary.append(icon);

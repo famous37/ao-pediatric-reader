@@ -574,3 +574,24 @@ details[open]>summary .sr-disclosure-icon{transform:rotate(90deg)}
 @media(prefers-reduced-motion:reduce){
  :root[data-ao-theme] body :is(.sr-module-tabs a,.sr-article-tabs a,.sr-local-nav a,.sr-button,.sr-step,.sr-step b,.sr-top .sr-theme button,.sr-fullscreen,.sr-owner-zone,.sr-quick-link,.sr-method-cta){transition:none!important}
 }
+
+
+/* R21: one reading system for both canonical source HTML layouts. */
+:root[data-ao-theme] body main.sr-legacy-article{padding:clamp(10px,2.5vw,20px);width:100%;min-width:0}
+:root[data-ao-theme] body main.sr-legacy-article>.sr-legacy-inner{margin:0;padding:0;border:0;background:transparent;box-shadow:none;min-width:0}
+:root[data-ao-theme] body main.article{color:var(--sr-text);font-family:var(--sr-font);line-height:1.65}
+:root[data-ao-theme] body main.article :is(p,li){overflow-wrap:break-word}
+:root[data-ao-theme] body main.article h2{font-size:clamp(21px,3.4vw,27px);line-height:1.35;color:var(--sr-text)!important}
+:root[data-ao-theme] body main.article h3{font-size:clamp(18px,2.8vw,22px);line-height:1.4;color:var(--sr-text)!important}
+:root[data-ao-theme] body main.article :is(header,footer){background:transparent!important;color:var(--sr-text)!important;padding:0;margin:0;min-width:0}
+:root[data-ao-theme] body main.article header :is(h1,h2,h3,a){color:var(--sr-text)!important}
+:root[data-ao-theme] body main.article header a:not(.sr-button){color:var(--sr-blue)!important}
+:root[data-ao-theme] body main.article .sr-related-card{margin:0 0 16px;padding:clamp(14px,3vw,22px);border:1px solid var(--sr-line);border-radius:14px;background:var(--sr-surface);min-width:0}
+:root[data-ao-theme] body main.article .sr-related-card header h2{margin:0 0 12px}
+:root[data-ao-theme] body main.article .sr-related-card footer{padding-top:12px;text-align:start}
+:root[data-ao-theme] body main.article .sr-related-card .sr-related-cta{display:flex;gap:8px;width:100%;min-height:48px;text-decoration:none}
+.sr-link-arrow{width:20px;height:20px;flex:0 0 20px;display:grid;place-items:center}
+.sr-link-arrow svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+:root[data-ao-theme] body .sr-toolbar-details .ao-l16-toc>summary{display:flex;align-items:center;gap:8px;list-style:none;font-size:16px;min-height:44px}
+:root[data-ao-theme] body .sr-toolbar-details .ao-l16-toc>summary::-webkit-details-marker{display:none}
+:root[data-ao-theme] body .sr-toolbar-details .ao-l16-toc>summary::marker{content:""}

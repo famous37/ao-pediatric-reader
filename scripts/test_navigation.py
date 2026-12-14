@@ -155,12 +155,12 @@ def audit_r13(source,base,browser):
         layout(audit,(path,'CSS unavailable'))
         assert audit.locator('.sr-about').evaluate('e=>getComputedStyle(e).display')=='grid'
         audit.unroute('**/navigation/reader.*.css')
-    for version in ['79eb0bd1df9a','f48288c9ff56','9a27ca9aaf0d','ca58449e53c3','5ff9ba3c7f5d','7d221ecb945c','a57556b702f4','2ce5286af728']:
+    for version in ['79eb0bd1df9a','f48288c9ff56','9a27ca9aaf0d','ca58449e53c3','5ff9ba3c7f5d','7d221ecb945c','a57556b702f4','2ce5286af728','590313708837']:
         for stem,ext in [('reader','css'),('theme','js'),('routes','js'),('previews','json')]:
             res=audit.request.get(base+f'navigation/{stem}.{version}.{ext}')
             assert res.ok,(version,stem,res.status)
             assert res.body()==(source/f'navigation/{stem}.{ext}').read_bytes(),(version,stem)
-    print('R20: bilingual about pages survive unavailable CSS; 32 previous resource URLs verified.')
+    print('R21: bilingual about pages survive unavailable CSS; 36 previous resource URLs verified.')
     preview_file=source/'navigation/previews.json'
     assert all(p.read_bytes()==preview_file.read_bytes() for p in (source/'navigation').glob('previews.*.json'))
     upgrades=json.loads(preview_file.read_text(encoding='utf-8'))
@@ -173,6 +173,47 @@ def audit_r13(source,base,browser):
         w,h=png_size(low);W,H=png_size(high)
         assert W>w*1.25 and abs((W/H)/(w/h)-1)<=.04,(low,high)
     print('R18: one horizontal pathway; separate UA/EN about pages; exact higher-resolution PNG mappings:',len(upgrades))
+
+    # Regressions from real mobile screenshots: legacy nested article HTML.
+    legacy=[
+        'pages/pediatric-trauma/distal-humerus/approach/all-approaches',
+        'pages/pediatric-trauma/distal-humerus/approach/lateral-approach',
+        'pages/pediatric-trauma/distal-humerus/approach/posterior-approach-without-olecranon-osteotomy',
+        'pages/pediatric-trauma/distal-humerus/approach/medial-approach',
+        'pages/pediatric-trauma/further-reading/nonaccidental-injuries-in-children',
+    ]
+    for stem in legacy:
+        for suffix in ['.uk.html','.html']:
+            path=stem+suffix
+            audit.set_viewport_size({'width':390,'height':844})
+            audit.goto(base+path,wait_until='load')
+            audit.locator('html.sr-ui-ready').wait_for()
+            assert audit.locator('main.article').count()==1,path
+            for mode in ['light','dark']:
+                audit.locator('.sr-theme button[data-theme='+mode+']').click()
+                assert audit.locator('.ao-l14-image-button:visible,.sr-figure-open:visible,.ua-source-alt:visible').count()==0,(path,mode)
+                assert audit.locator('.sr-tappable-image').count()>0,path
+                assert audit.evaluate('document.documentElement.scrollWidth<=innerWidth+2'),(path,mode)
+                assert audit.locator('main.article header h2').evaluate_all('''els=>els.every(e=>getComputedStyle(e).color===getComputedStyle(document.body).color&&getComputedStyle(e.closest("header")).backgroundColor==="rgba(0, 0, 0, 0)")'''),(path,mode)
+                if 'all-approaches' in path:
+                    assert audit.locator('.sr-related-card').count()==4,path
+                    assert audit.locator('.sr-related-cta:visible').count()==4,path
+                    assert audit.locator('.sr-related-card a:visible').filter(has_text='Докладніше').count()==0,path
+                else:
+                    assert audit.locator('.sr-procedure-nav').count()==1,path
+                    assert audit.locator('.sr-procedure-section').count()>=2,path
+                if suffix=='.uk.html' and 'all-approaches' in path:
+                    assert audit.locator('.ao-v82-controls:visible').count()==0,path
+                    assert audit.locator('[class^="ua-graphic-localization-"]:visible').count()==0,path
+                img=audit.locator('.sr-tappable-image:visible').first
+                img.scroll_into_view_if_needed()
+                img.click()
+                assert audit.locator('.sr-gallery').is_visible(),path
+                audit.locator('.sr-gallery button[aria-label="'+('Закрити' if suffix=='.uk.html' else 'Close')+'"]').click()
+                assert not audit.locator('.sr-gallery').is_visible(),path
+            if 'nonaccidental' in path and suffix=='.uk.html':
+                assert audit.locator('[data-clinical-warning="source-verification"]').is_visible(),path
+    print('R21: legacy article layouts, 10 bilingual screenshot regression pages, direct gallery access and clinical warnings verified.')
     audit.close()
     print('R17 typography: 16px navigation and pathway labels, 15px anatomy labels, larger clinical previews and responsive bounds verified.')
     print('R13: 1926 exact language switches; 121 bilingual fracture cards; 484 treatment/definition targets; 24 region pages; 10 responsive home layouts; keyboard, themes, fullscreen and iframe checks passed.')
