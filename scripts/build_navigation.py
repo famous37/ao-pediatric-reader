@@ -72,12 +72,12 @@ def footer(lang,page=None):
     return '<footer class="sr-footer"><span>AO Pediatric</span> · <a href="'+SRC+'">AO Surgery Reference</a>'+(' · '+a(page,T(lang,'ua/release-v100.html','en/about.html'),T(lang,'Про редакцію','About the edition')) if page else '')+'</footer>'
 def theme_boot(page):
     root=rel(page,'.')+'/'
-    return '<script>(function(){try{var k="ao-pediatric-l14:"+new URL('+json.dumps(root)+',location.href).href;var t=JSON.parse(localStorage.getItem(k)||"{}").theme;if(t!=="dark")t="light";document.documentElement.dataset.aoTheme=t;var d=t==="dark";document.documentElement.style.colorScheme=d?"dark":"light";document.documentElement.style.backgroundColor=d?"#111f29":"#f4f8f7";}catch(e){document.documentElement.dataset.aoTheme="light";document.documentElement.style.colorScheme="light";}})();</script>'
+    return '<meta name="theme-color" content="#123d58"><script>(function(){try{var k="ao-pediatric-l14:"+new URL('+json.dumps(root)+',location.href).href;var t=JSON.parse(localStorage.getItem(k)||"{}").theme;if(t!=="dark")t="light";document.documentElement.dataset.aoTheme=t;var d=t==="dark";document.documentElement.style.colorScheme=d?"dark":"light";document.documentElement.style.backgroundColor=d?"#111f29":"#f4f8f7";}catch(e){document.documentElement.dataset.aoTheme="light";document.documentElement.style.colorScheme="light";}})();</script>'
 def shell(page,lang,label,body,other):
     # Inline the full stylesheet on anatomy landing pages: they remain usable even
     # when a stale service/CDN cache or embedded browser fails to load CSS.
     inline='<style data-sr-fallback>'+UI_CSS+'</style>'
-    return '<!doctype html><html lang="'+lang+'"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+E(label)+' | AO Pediatric</title>'+theme_boot(page)+'<link rel="stylesheet" href="'+asset(page,'reader.css')+'">'+inline+'</head><body class="sr-nav-page">'+top(page,lang,other)+'<main class="sr-container">'+body+'</main>'+footer(lang,page)+'</body></html>'
+    return '<!doctype html><html lang="'+lang+'"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>'+E(label)+' | AO Pediatric</title>'+theme_boot(page)+'<link rel="stylesheet" href="'+asset(page,'reader.css')+'">'+inline+'</head><body class="sr-nav-page">'+top(page,lang,other)+'<main class="sr-container">'+body+'</main>'+footer(lang,page)+'</body></html>'
 def heading(label,desc=''):
     return '<div class="sr-heading"><h1>'+E(label)+'</h1>'+('<p>'+E(desc)+'</p>' if desc else '')+'</div>'
 
@@ -509,6 +509,8 @@ def main():
         match=re.search(r'<body\b[^>]*>',old,re.I);assert match,path
         parents=[{'option':c['links'][lang][1],'definition':c['links'][lang][0],'diagnosis':diagnosis_page(c['r'],lang,c)} for c in candidates]
         old=old[:match.start()]+match.group(0)[:-1]+' data-sr-parents="'+E(json.dumps(parents,ensure_ascii=False,separators=(',',':')))+'" data-sr-stage="'+str(stage)+'" data-sr-options="'+('true' if card_stage and stage==3 else 'false')+'">'+extra+old[match.end():]
+        # Normalize the presentation viewport without touching clinical main markup.
+        old=re.sub(r'(<meta\b[^>]*\bname=["\']viewport["\'][^>]*>)',lambda m: re.sub(r'\bcontent=["\'][^"\']*["\']','content="width=device-width,initial-scale=1,viewport-fit=cover"',m.group(0),count=1),old,count=1,flags=re.I)
         old=old.replace('<head>','<head>'+theme_boot(path),1)
         old=old.replace('</head>','<link rel="stylesheet" href="'+asset(path,'reader.css')+'"><script defer src="'+asset(path,'routes.js')+'"></script></head>',1)
         hmatch=re.search(r'<header\b[^>]*>.*?</header>',old,re.S|re.I)
@@ -565,6 +567,9 @@ def main():
     assert n==1926
     # Keep search behavior, remove purely technical wording on search landing.
     p=out/'ua/fulltext-v100.html';h=soup(p);h.head.insert(0,BeautifulSoup(theme_boot('ua/fulltext-v100.html'),'html.parser'));h.head.append(h.new_tag('link',rel='stylesheet',href=asset('ua/fulltext-v100.html','reader.css')));h.body.insert(0,BeautifulSoup(top('ua/fulltext-v100.html','uk','en/search.html'),'html.parser'))
+    viewport=h.head.find('meta',attrs={'name':'viewport'})
+    if viewport:viewport['content']='width=device-width,initial-scale=1,viewport-fit=cover'
+    else:h.head.append(h.new_tag('meta',attrs={'name':'viewport','content':'width=device-width,initial-scale=1,viewport-fit=cover'}))
     for x in h.select('header > p, #search-form + p.hint,script[src$="reader-l14.js"]'):x.decompose()
     h.select_one('#status').string='Введіть клінічний термін або код класифікації.'
     for node in h.select('main p.hint'):

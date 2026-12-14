@@ -152,6 +152,8 @@ def audit_r13(source,base,browser):
         assert button.get_attribute('aria-pressed')=='true'
         full=audit.frame_locator('iframe.sr-fullscreen-frame')
         full.locator('.sr-fullscreen').wait_for()
+        assert audit.locator('.sr-fullscreen-host').evaluate('''e=>{const r=e.getBoundingClientRect(),f=e.querySelector('iframe').getBoundingClientRect();return Math.abs(r.top)<2&&Math.abs(r.left)<2&&Math.abs(r.width-innerWidth)<2&&Math.abs(r.height-innerHeight)<2&&Math.abs(f.height-r.height)<2&&Math.abs(f.width-r.width)<2}''')
+        assert full.locator('html').evaluate('e=>e.classList.contains("sr-fullscreen-child")')
         assert full.locator('.sr-fullscreen').get_attribute('aria-pressed')=='true'
         full.locator('.sr-top nav a').filter(has_text='Загальні принципи').click()
         full.locator('.sr-heading h1').filter(has_text='Загальні принципи').wait_for()
@@ -161,6 +163,20 @@ def audit_r13(source,base,browser):
         audit.wait_for_function('!document.fullscreenElement')
         audit.wait_for_url('**/navigation/uk/topics.html')
         assert audit.locator('.sr-fullscreen').get_attribute('aria-pressed')=='false'
+    # Mobile fallback: block native fullscreen and verify the visual viewport is filled.
+    fallback=browser.new_page(viewport={'width':390,'height':844},is_mobile=True,has_touch=True)
+    fallback.add_init_script("Object.defineProperty(HTMLElement.prototype,'requestFullscreen',{value:undefined,configurable:true});Object.defineProperty(HTMLElement.prototype,'webkitRequestFullscreen',{value:undefined,configurable:true});")
+    fallback.goto(base+'ua/',wait_until='load')
+    assert 'viewport-fit=cover' in fallback.locator('meta[name=viewport]').get_attribute('content')
+    fallback.locator('.sr-fullscreen').click()
+    fallback.locator('iframe.sr-fullscreen-frame').wait_for()
+    for width,height in [(390,844),(844,390),(320,640)]:
+        fallback.set_viewport_size({'width':width,'height':height})
+        fallback.wait_for_function('''()=>{const e=document.querySelector('.sr-fullscreen-host'),v=visualViewport;if(!e||!v)return false;const r=e.getBoundingClientRect(),f=e.querySelector('iframe').getBoundingClientRect();return Math.abs(r.top-v.offsetTop)<2&&Math.abs(r.left-v.offsetLeft)<2&&Math.abs(r.width-v.width)<2&&Math.abs(r.height-v.height)<2&&Math.abs(f.height-r.height)<2&&Math.abs(f.width-r.width)<2}''')
+    child=fallback.frame_locator('iframe.sr-fullscreen-frame')
+    child.locator('.sr-fullscreen').click()
+    fallback.locator('.sr-fullscreen-host').wait_for(state='detached')
+    fallback.close()
     # Embedded reader: same-origin fixture reproduces a narrow host iframe.
     for lang in ['ua','en']:
         audit.set_content('<iframe title="Reader" allow="fullscreen" allowfullscreen width="390" height="700" src="'+base+lang+'/"></iframe>')

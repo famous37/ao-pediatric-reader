@@ -26,7 +26,21 @@ const themeBar=document.querySelector('.sr-theme');
 if(themeBar){
  const b=document.createElement('button');b.type='button';b.className='sr-fullscreen sr-icon-button';themeBar.after(b);
  const isChild=()=>{try{return window.parent!==window&&window.parent.document.querySelector('iframe.sr-fullscreen-frame')?.contentWindow===window;}catch{return false;}};
- let host=null,frame=null,entered=false,closing=false;
+ if(isChild())document.documentElement.classList.add('sr-fullscreen-child');
+ let host=null,frame=null,entered=false,closing=false,previousScroll=0;
+ const vv=window.visualViewport;
+ function fitReader(){
+  if(!host)return;
+  const full=(document.fullscreenElement||document.webkitFullscreenElement)===host;
+  // Native fullscreen uses the actual fullscreen containing block, not legacy 100vh.
+  // In fallback mode use the visual viewport, including browser toolbar changes.
+  if(full||!vv||Math.abs(vv.scale-1)>.01){for(const k of ['width','height','top','left'])host.style.removeProperty(k);return;}
+  host.style.width=vv.width+'px';host.style.height=vv.height+'px';
+  host.style.top=vv.offsetTop+'px';host.style.left=vv.offsetLeft+'px';
+ }
+ addEventListener('resize',fitReader,{passive:true});
+ vv?.addEventListener('resize',fitReader,{passive:true});
+ vv?.addEventListener('scroll',fitReader,{passive:true});
  const active=()=>Boolean(host||isChild());
  function sync(){const full=active(),label=full?(uk?'Вийти з повноекранного режиму':'Exit fullscreen'):(uk?'Повноекранний режим':'Fullscreen');b.innerHTML=full?glyphs.shrink:glyphs.expand;b.setAttribute('aria-label',label);b.title=label;b.setAttribute('aria-pressed',String(full));}
  const status=document.createElement('span');status.className='sr-fullscreen-status';status.hidden=true;status.setAttribute('role','status');themeBar.parentElement.append(status);
@@ -34,17 +48,17 @@ if(themeBar){
  function closeReader(){if(!host||closing)return;closing=true;let url=location.href;try{const next=new URL(frame.contentWindow.location.href);if(next.href.startsWith(root.href))url=next.href;}catch{}
   const old=host;host=null;frame=null;old.remove();document.documentElement.classList.remove('sr-reader-expanded');for(const n of document.querySelectorAll('[data-sr-fullscreen-inert]')){n.inert=false;n.removeAttribute('data-sr-fullscreen-inert');}
   const exit=document.exitFullscreen||document.webkitExitFullscreen;if(native()&&exit)Promise.resolve(exit.call(document)).catch(()=>{});
-  entered=false;closing=false;sync();if(url!==location.href)location.assign(url);else b.focus({preventScroll:true});
+  entered=false;closing=false;sync();if(url!==location.href)location.assign(url);else{window.scrollTo({top:previousScroll,behavior:'instant'});b.focus({preventScroll:true});}
  }
- function nativeChange(){if(native()===host&&host)entered=true;else if(entered&&host&&!native())closeReader();sync();}
+ function nativeChange(){if(native()===host&&host)entered=true;else if(entered&&host&&!native())closeReader();fitReader();sync();}
  addEventListener('message',e=>{if(host&&e.origin===location.origin&&e.source===frame?.contentWindow&&e.data==='sr-exit-fullscreen')closeReader();});
  document.addEventListener('fullscreenchange',nativeChange);document.addEventListener('webkitfullscreenchange',nativeChange);
  b.addEventListener('click',async()=>{status.hidden=true;if(isChild()){window.parent.postMessage('sr-exit-fullscreen',location.origin);return;}if(host){closeReader();return;}
-  host=document.createElement('div');host.className='sr-fullscreen-host';frame=document.createElement('iframe');frame.className='sr-fullscreen-frame';frame.title=uk?'Повноекранний читач':'Fullscreen reader';frame.allow='fullscreen';frame.allowFullscreen=true;frame.src=location.href;host.append(frame);document.body.append(host);
+  previousScroll=window.scrollY;host=document.createElement('div');host.className='sr-fullscreen-host';frame=document.createElement('iframe');frame.className='sr-fullscreen-frame';frame.title=uk?'Повноекранний читач':'Fullscreen reader';frame.allow='fullscreen';frame.allowFullscreen=true;frame.src=location.href;host.append(frame);document.body.append(host);
   for(const n of [...document.body.children])if(n!==host&&!n.inert&&!n.matches('script,style,link')){n.inert=true;n.dataset.srFullscreenInert='true';}
-  document.documentElement.classList.add('sr-reader-expanded');sync();
-  const enter=host.requestFullscreen||host.webkitRequestFullscreen;try{if(enter&&(document.fullscreenEnabled??document.webkitFullscreenEnabled)!==false){await enter.call(host);entered=Boolean(native());}}catch{/* Expanded iframe remains usable if native fullscreen is denied. */}
-  frame?.focus();
+  document.documentElement.classList.add('sr-reader-expanded');fitReader();sync();
+  const enter=host.requestFullscreen||host.webkitRequestFullscreen;try{if(enter&&(document.fullscreenEnabled??document.webkitFullscreenEnabled)!==false){await enter.call(host,{navigationUI:'hide'});entered=Boolean(native());fitReader();}}catch{/* Expanded iframe remains usable if native fullscreen is denied. */}
+  fitReader();frame?.focus();
  });sync();
 }
 document.querySelectorAll('.sr-quick-close').forEach(b=>{b.classList.add('sr-icon-button');b.innerHTML=glyphs.close;});
