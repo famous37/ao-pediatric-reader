@@ -121,13 +121,13 @@ if(document.body.dataset.srOptions==='true'){
 main.classList.add('sr-options-main');const articles=[...main.querySelectorAll(':scope > article')];const urls=new Set();
 const missing=articles.filter(a=>a.querySelector('[data-source-lacuna="indications"]'));
 if(missing.length){
- const note=document.createElement('details');note.className='sr-availability-note';const summary=document.createElement('summary');summary.innerHTML=glyphs.info+(uk?'Доступність показань':'Availability of indications');const message=document.createElement('p');
- message.textContent=missing.length===articles.length?(uk?'Показання в джерелі не наведено. Перелік методик не є рекомендацією для всіх випадків.':'Indications are not provided in the source. Listed methods are not recommendations for every case.'):(uk?'Для деяких методик показання в джерелі не наведено.':'Indications are not provided for some methods.');
+ const note=document.createElement('details');note.className='sr-availability-note';const summary=document.createElement('summary');summary.innerHTML=glyphs.info+(uk?'Показання':'Indications');const message=document.createElement('p');
+ message.textContent=missing.length===articles.length?(uk?'Показання до цих методик не наведено.':'Indications for these techniques are not specified.'):(uk?'Показання до окремих методик не наведено.':'Indications for some techniques are not specified.');
  note.append(summary,message);main.prepend(note);
  for(const a of missing){
   const n=a.querySelector('[data-source-lacuna="indications"]');
   if(missing.length===articles.length){n.dataset.srRedundant='true';const h=n.previousElementSibling;if(h?.matches('h3,h4'))h.dataset.srRedundant='true';}
-  else n.textContent=uk?'Показання в джерелі не наведено; це не означає їх відсутності.':'Indications are not provided in the source; this does not establish their absence.';
+  else n.textContent=uk?'Показання не наведено.':'Indications not specified.';
  }
 }
 
@@ -147,7 +147,7 @@ if(main){
  // Upgrade only unlocalized raster previews; retain the original on failure.
  const previewImages=[...main.querySelectorAll('.sr-method-card img[src]')].filter(img=>!img.dataset.aoLocalizedSvg);
  if(previewImages.length){
-  const indexUrl=new URL(script.src);indexUrl.pathname=indexUrl.pathname.replace(/theme\.([^.]+)\.js$/,'previews.$1.json');
+  const indexUrl=new URL(script.src);indexUrl.pathname=indexUrl.pathname.replace(/theme(\.[^.]+)?\.js$/,'previews$1.json');
   fetch(indexUrl).then(r=>{if(!r.ok)throw Error();return r.json();}).then(index=>{
    for(const img of previewImages){
     const old=new URL(img.src,root);if(!old.href.startsWith(root.href))continue;

@@ -19,6 +19,8 @@ def sha(p):
 def soup(p):return BeautifulSoup(p.read_text(encoding='utf-8'),'html.parser')
 UI_CSS=''
 UI_VERSION='dev'
+# Previously published asset URLs remain valid for cached HTML in embedded readers.
+COMPAT_VERSIONS=('79eb0bd1df9a','f48288c9ff56','9a27ca9aaf0d','ca58449e53c3','5ff9ba3c7f5d','7d221ecb945c','a57556b702f4')
 def rel(page,target):return posixpath.relpath(target,posixpath.dirname(page) or '.')
 def asset(page,filename):
     stem,ext=filename.rsplit('.',1)
@@ -70,7 +72,7 @@ def theme_boot(page):
 def shell(page,lang,label,body,other):
     # Inline the full stylesheet on anatomy landing pages: they remain usable even
     # when a stale service/CDN cache or embedded browser fails to load CSS.
-    inline='<style>'+UI_CSS+'</style>' if 'sr-owner-map' in body else ''
+    inline='<style data-sr-fallback>'+UI_CSS+'</style>'
     return '<!doctype html><html lang="'+lang+'"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+E(label)+' | AO Pediatric</title>'+theme_boot(page)+'<link rel="stylesheet" href="'+asset(page,'reader.css')+'">'+inline+'</head><body class="sr-nav-page">'+top(page,lang,other)+'<main class="sr-container">'+body+'</main>'+footer(lang,page)+'</body></html>'
 def heading(label,desc=''):
     return '<div class="sr-heading"><h1>'+E(label)+'</h1>'+('<p>'+E(desc)+'</p>' if desc else '')+'</div>'
@@ -242,10 +244,9 @@ def about_edition(page,lang):
     free=T(lang,'Безкоштовно. Без реклами. Без реєстрації.','Free. Ad-free. No registration required.')
     copyright_text=T(lang,'© Усі авторські права на оригінальні матеріали та ілюстрації AO належать відповідним правовласникам. Оригінальні зображення збережено без змін, авторські позначення та посилання на джерела збережено, текстові позначення й примітки локалізовано українською.','© All copyrights to the original AO content and illustrations remain with their respective rights holders. Original images, copyright notices and source references are preserved, with textual labels and annotations localized into Ukrainian.')
     review=T(lang,'Незалежний освітній проєкт, що доповнює, а не замінює оригінальне джерело. Клінічне рецензування триває.','An independent educational project that complements rather than replaces the original reference. Clinical review is ongoing.')
-    caution=T(lang,'У деяких статтях джерельний текст показань або деталей ілюстрацій відсутній. Відсутність тексту не означає відсутності клінічних показань. Звіряйте клінічні рішення з актуальним оригіналом.','Some source passages are unavailable. Missing text is not evidence that a clinical indication is absent. Consult the current original for clinical decisions.')
     funding=T(lang,'Проєкт створено виключно за власні кошти для некомерційного освітнього, науково-дослідницького та медичного використання.','Entirely self-funded and freely accessible for non-commercial educational, scientific, research and medical use.')
     links=[('https://www.drshlemko.com/2018/02/ao-pccf.html?m=1','AO PCCF — '+T(lang,'Всебічна дитяча класифікація переломів довгих кісток','Pediatric Comprehensive Classification of Long-Bone Fractures')),(SRC,T(lang,'Оригінал AO Surgery Reference','Original AO Surgery Reference'))]
-    return crumb(page,lang,[(None,T(lang,'Про редакцію','About the edition'))])+heading(heading_text,intro)+'<article class="sr-about"><section class="sr-about-panel"><h2>'+T(lang,'Можливості редакції','Edition features')+'</h2><ul class="sr-about-features">'+''.join('<li>'+E(f)+'</li>' for f in features)+'</ul><p class="sr-about-free">'+E(free)+'</p></section><section class="sr-about-panel"><h2>'+T(lang,'Класифікація та джерела','Classification and sources')+'</h2><div class="sr-about-links">'+''.join('<a href="'+E(url)+'">'+E(label)+'</a>' for url,label in links)+a(page,T(lang,'ua/bibliography-v81.html','en/references.html'),T(lang,'Література','References'))+'</div></section><section class="sr-about-panel"><h2>'+T(lang,'Авторські права та клінічна відповідальність','Copyright and clinical responsibility')+'</h2><p>'+E(copyright_text)+'</p><p>'+E(review)+'</p><p class="sr-about-caution">'+E(caution)+'</p></section><section class="sr-about-panel"><h2>'+T(lang,'Про проєкт','About the project')+'</h2><p>'+E(funding)+'</p><p class="sr-about-signature">'+T(lang,'З повагою,','Regards,')+'<strong>Dr Vasyl Shlemko</strong></p></section></article>'
+    return crumb(page,lang,[(None,T(lang,'Про редакцію','About the edition'))])+heading(heading_text,intro)+'<article class="sr-about"><section class="sr-about-panel"><h2>'+T(lang,'Можливості редакції','Edition features')+'</h2><ul class="sr-about-features">'+''.join('<li>'+E(f)+'</li>' for f in features)+'</ul><p class="sr-about-free">'+E(free)+'</p></section><section class="sr-about-panel"><h2>'+T(lang,'Класифікація та джерела','Classification and sources')+'</h2><div class="sr-about-links">'+''.join('<a href="'+E(url)+'">'+E(label)+'</a>' for url,label in links)+a(page,T(lang,'ua/bibliography-v81.html','en/references.html'),T(lang,'Література','References'))+'</div></section><section class="sr-about-panel"><h2>'+T(lang,'Авторські права та клінічна відповідальність','Copyright and clinical responsibility')+'</h2><p>'+E(copyright_text)+'</p><p>'+E(review)+'</p></section><section class="sr-about-panel"><h2>'+T(lang,'Про проєкт','About the project')+'</h2><p>'+E(funding)+'</p><p class="sr-about-signature">'+T(lang,'З повагою,','Regards,')+'<strong>Dr Vasyl Shlemko</strong></p></section></article>'
 
 def main():
     global UI_CSS,UI_VERSION
@@ -257,6 +258,9 @@ def main():
     write(out,'navigation/theme.js',ui_js)
     write(out,f'navigation/reader.{UI_VERSION}.css',UI_CSS)
     write(out,f'navigation/theme.{UI_VERSION}.js',ui_js)
+    for version in COMPAT_VERSIONS:
+        write(out,f'navigation/reader.{version}.css',UI_CSS)
+        write(out,f'navigation/theme.{version}.js',ui_js)
     cache_skeleton(out)
     # Source paired index: authoritative titles and exact path pairs.
     raw=(source/'ua/fulltext-data.js').read_text(encoding='utf-8');rows=json.loads(raw.split('=',1)[1].strip().removesuffix(';'));assert len(rows)==963
@@ -283,6 +287,11 @@ def main():
     write(out,f'navigation/routes.{UI_VERSION}.js','window.AO_READER_ROUTES='+json.dumps(pairs,ensure_ascii=False,separators=(',',':'))+';')
     previews,preview_report=preview_index(source,[*meta,*(f'catalog/{r}.html' for r,_,_ in REGIONS)])
     write(out,f'navigation/previews.{UI_VERSION}.json',json.dumps(previews,ensure_ascii=False,separators=(',',':')))
+    for version in COMPAT_VERSIONS:
+        for stem,ext in [('routes','js'),('previews','json')]:
+            shutil.copyfile(out/f'navigation/{stem}.{UI_VERSION}.{ext}',out/f'navigation/{stem}.{version}.{ext}')
+    for stem,ext in [('routes','js'),('previews','json')]:
+        shutil.copyfile(out/f'navigation/{stem}.{UI_VERSION}.{ext}',out/f'navigation/{stem}.{ext}')
     print('R18 preview audit:',json.dumps(preview_report))
     cards=defaultdict(list); cardkeys={}; cardpaths={}; count=0
     for r,_,_ in REGIONS:
@@ -461,7 +470,7 @@ def main():
     for x in h.select('header > p, #search-form + p.hint,script[src$="reader-l14.js"]'):x.decompose()
     h.select_one('#status').string='Введіть клінічний термін або код класифікації.'
     for node in h.select('main p.hint'):
-        if 'Незалежна клінічна' in title(node):node.string='Пошук не відновлює відсутні фрагменти джерела.'
+        if 'Незалежна клінічна' in title(node):node.decompose()
     write(out,'ua/fulltext-v100.html',str(h))
     page='ua/fulltext-v100.js';js=(source/page).read_text(encoding='utf-8')
     js=js.replace('Не вдалося завантажити локальний індекс.','Пошук тимчасово недоступний.').replace('Знайдено ${found.length} пар сторінок. Показано ${shown}.','Знайдено: ${found.length}. Показано: ${shown}.').replace('Індекс готовий: ${index.length} пар сторінок.','Введіть клінічний термін або код класифікації.')

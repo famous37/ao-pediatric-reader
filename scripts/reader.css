@@ -504,3 +504,10 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 .sr-about-links a::after{content:"›";font-size:24px;flex:none}
 .sr-about-panel .sr-about-caution{padding:12px 14px;border-left:3px solid #b78642;background:var(--sr-soft);border-radius:8px}
 .sr-about-signature strong{display:block;margin-top:3px}
+
+
+/* R19: preserve anatomy coordinates while slightly enlarging the complete map. */
+:root[data-ao-theme] body .sr-owner-atlas .sr-owner-map{width:min(100%,460px,max(255px,46svh))}
+@media(min-width:761px){:root[data-ao-theme] body .sr-atlas-layout:has(.sr-owner-atlas){max-width:900px}}
+:root[data-ao-theme] body .sr-about-panel h2{overflow-wrap:break-word}
+:root[data-ao-theme] body .sr-about-links a:focus-visible{outline:2px solid var(--sr-focus);outline-offset:3px}

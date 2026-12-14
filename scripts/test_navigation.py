@@ -18,9 +18,10 @@ def audit_r13(source,base,browser):
         u=urlsplit(href)
         assert not u.scheme and not u.netloc, (path,href)
         return posixpath.normpath(posixpath.join(posixpath.dirname(path),unquote(u.path))) if u.path else path,unquote(u.fragment)
-    route_file=list((source/'navigation').glob('routes.*.js'))
-    assert len(route_file)==1
-    pairs=json.loads(route_file[0].read_text(encoding='utf-8').split('=',1)[1].strip().removesuffix(';'))
+    route_file=source/'navigation/routes.js'
+    route_bytes=route_file.read_bytes()
+    assert all(p.read_bytes()==route_bytes for p in (source/'navigation').glob('routes.*.js'))
+    pairs=json.loads(route_file.read_text(encoding='utf-8').split('=',1)[1].strip().removesuffix(';'))
     assert len(pairs)==1926 and all(pairs.get(b)==a and (source/a).is_file() for a,b in pairs.items())
     for a,b in pairs.items():
         assert a.endswith('.uk.html') != b.endswith('.uk.html'), (a,b)
@@ -134,9 +135,23 @@ def audit_r13(source,base,browser):
         assert audit.locator('.sr-about-features li').count()==5
         assert signature in audit.locator('.sr-about-signature').inner_text()
         assert audit.locator('.sr-about-links a').count()==3
-    preview_files=list((source/'navigation').glob('previews.*.json'))
-    assert len(preview_files)==1
-    upgrades=json.loads(preview_files[0].read_text(encoding='utf-8'))
+        assert audit.locator('.sr-about-caution').count()==0
+        assert audit.locator('style[data-sr-fallback]').count()==1
+        # Force stylesheet failure to reproduce the unstyled iframe screenshot.
+        audit.route('**/navigation/reader.*.css',lambda route:route.abort())
+        audit.reload(wait_until='load')
+        layout(audit,(path,'CSS unavailable'))
+        assert audit.locator('.sr-about').evaluate('e=>getComputedStyle(e).display')=='grid'
+        audit.unroute('**/navigation/reader.*.css')
+    for version in ['79eb0bd1df9a','f48288c9ff56','9a27ca9aaf0d','ca58449e53c3','5ff9ba3c7f5d','7d221ecb945c','a57556b702f4']:
+        for stem,ext in [('reader','css'),('theme','js'),('routes','js'),('previews','json')]:
+            res=audit.request.get(base+f'navigation/{stem}.{version}.{ext}')
+            assert res.ok,(version,stem,res.status)
+            assert res.body()==(source/f'navigation/{stem}.{ext}').read_bytes(),(version,stem)
+    print('R19: bilingual about pages survive unavailable CSS; 28 previous resource URLs verified.')
+    preview_file=source/'navigation/previews.json'
+    assert all(p.read_bytes()==preview_file.read_bytes() for p in (source/'navigation').glob('previews.*.json'))
+    upgrades=json.loads(preview_file.read_text(encoding='utf-8'))
     from struct import unpack
     def png_size(path):
         with (source/path).open('rb') as stream:head=stream.read(24)
