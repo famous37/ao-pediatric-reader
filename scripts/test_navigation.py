@@ -89,10 +89,19 @@ def audit_r13(source,base,browser):
             audit.locator('.sr-fullscreen').wait_for()
             layout(audit,path)
             assert audit.locator('.sr-card').count()>0,path
-            for tab in audit.locator('.sr-module-tabs a').all():
-                tab.click()
-                assert tab.get_attribute('aria-current')=='true',path
-                assert audit.evaluate('document.documentElement.scrollWidth <= innerWidth + 2'),(path,tab.inner_text())
+            for width in [320,390,430,1280]:
+                audit.set_viewport_size({'width':width,'height':844})
+                assert audit.locator('.sr-module-tabs').evaluate('''e=>{const r=e.getBoundingClientRect();return [...e.querySelectorAll("a")].every(a=>{const b=a.getBoundingClientRect();return b.left>=r.left-1&&b.right<=r.right+1&&a.scrollWidth<=a.clientWidth+2&&a.scrollHeight<=a.clientHeight+2})}'''),(path,width)
+                for mode in ['light','dark','system']:
+                    audit.locator('.sr-theme button[data-theme='+mode+']').click()
+                    for tab in audit.locator('.sr-module-tabs a').all():
+                        tab.click()
+                        assert tab.get_attribute('aria-current')=='true',path
+                        tab.hover()
+                        contrast=tab.evaluate('''e=>{const s=getComputedStyle(e);const lum=v=>{const a=v.match(/[\d.]+/g).slice(0,3).map(x=>{x=Number(x)/255;return x<=.04045?x/12.92:((x+.055)/1.055)**2.4});return .2126*a[0]+.7152*a[1]+.0722*a[2]};const a=lum(s.color),b=lum(s.backgroundColor);return (Math.max(a,b)+.05)/(Math.min(a,b)+.05)}''')
+                        assert contrast>=4.5,(path,width,mode,tab.inner_text(),contrast)
+                        assert audit.evaluate('document.documentElement.scrollWidth <= innerWidth + 2'),(path,width,tab.inner_text())
+            audit.set_viewport_size({'width':390,'height':844})
     # Fullscreen is exercised through a genuine user gesture, when supported.
     audit.set_viewport_size({'width':1280,'height':900})
     audit.goto(base+'ua/',wait_until='load')
@@ -143,12 +152,12 @@ def audit_r13(source,base,browser):
         layout(audit,(path,'CSS unavailable'))
         assert audit.locator('.sr-about').evaluate('e=>getComputedStyle(e).display')=='grid'
         audit.unroute('**/navigation/reader.*.css')
-    for version in ['79eb0bd1df9a','f48288c9ff56','9a27ca9aaf0d','ca58449e53c3','5ff9ba3c7f5d','7d221ecb945c','a57556b702f4']:
+    for version in ['79eb0bd1df9a','f48288c9ff56','9a27ca9aaf0d','ca58449e53c3','5ff9ba3c7f5d','7d221ecb945c','a57556b702f4','2ce5286af728']:
         for stem,ext in [('reader','css'),('theme','js'),('routes','js'),('previews','json')]:
             res=audit.request.get(base+f'navigation/{stem}.{version}.{ext}')
             assert res.ok,(version,stem,res.status)
             assert res.body()==(source/f'navigation/{stem}.{ext}').read_bytes(),(version,stem)
-    print('R19: bilingual about pages survive unavailable CSS; 28 previous resource URLs verified.')
+    print('R20: bilingual about pages survive unavailable CSS; 32 previous resource URLs verified.')
     preview_file=source/'navigation/previews.json'
     assert all(p.read_bytes()==preview_file.read_bytes() for p in (source/'navigation').glob('previews.*.json'))
     upgrades=json.loads(preview_file.read_text(encoding='utf-8'))

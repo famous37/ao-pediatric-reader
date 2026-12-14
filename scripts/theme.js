@@ -145,7 +145,7 @@ for(const list of main.querySelectorAll(':scope > ul,:scope > ol')){const a=[...
 if(main){
  // The build has verified exact AO source identity and raster dimensions.
  // Upgrade only unlocalized raster previews; retain the original on failure.
- const previewImages=[...main.querySelectorAll('.sr-method-card img[src]')].filter(img=>!img.dataset.aoLocalizedSvg);
+ const previewImages=[...main.querySelectorAll('img[src]')].filter(img=>!img.dataset.aoLocalizedSvg&&!img.closest('button,a'));
  if(previewImages.length){
   const indexUrl=new URL(script.src);indexUrl.pathname=indexUrl.pathname.replace(/theme(\.[^.]+)?\.js$/,'previews$1.json');
   fetch(indexUrl).then(r=>{if(!r.ok)throw Error();return r.json();}).then(index=>{
@@ -258,6 +258,13 @@ const links=[...tabs.querySelectorAll('a[href^="#"]')],panels=links.map(a=>docum
 const langLink=document.querySelector('.sr-language');
 function show(id,restore=false){const card=id.startsWith('fracture-')?document.getElementById(id):null;const section=card?.closest('.sr-section');if(section)id=section.id;if(!panels.some(p=>p.id===id))id=panels[0]?.id;panels.forEach(p=>p.hidden=p.id!==id);links.forEach(a=>{if(a.hash==='#'+id)a.setAttribute('aria-current','true');else a.removeAttribute('aria-current');});document.querySelectorAll('.sr-card[data-return-target]').forEach(n=>n.removeAttribute('data-return-target'));if(card){card.dataset.returnTarget='true';if(restore)requestAnimationFrame(()=>card.scrollIntoView({block:'center',behavior:'auto'}));}if(langLink){const target=new URL(langLink.href);target.hash=card?.id||id||'';langLink.href=target.href;}}
 show(location.hash.slice(1),true);links.forEach(a=>a.addEventListener('click',e=>{if(e.ctrlKey||e.metaKey||e.shiftKey||e.altKey)return;e.preventDefault();if(location.hash!==a.hash)history.pushState(null,'',a.hash);show(a.hash.slice(1));}));addEventListener('hashchange',()=>show(location.hash.slice(1),true));addEventListener('popstate',()=>show(location.hash.slice(1),true));
+}
+// Use one SVG chevron for the entire disclosure system. Existing native
+// details behavior and accessible names are preserved.
+for(const summary of document.querySelectorAll('.sr-resource>summary,.sr-credits>summary,.sr-toolbar-details>summary,.sr-method-meta>summary,.sr-availability-note>summary')){
+ if(summary.querySelector('.sr-disclosure-icon'))continue;
+ const icon=document.createElement('span');icon.className='sr-disclosure-icon';icon.setAttribute('aria-hidden','true');icon.innerHTML=glyphs.right;
+ summary.append(icon);
 }
 document.documentElement.classList.add('sr-ui-ready');
 }

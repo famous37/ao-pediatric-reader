@@ -2,7 +2,9 @@
 """Presentation-only AO-style navigation; verified source site is immutable."""
 import sys, os, re, html, json, shutil, hashlib, posixpath
 from pathlib import Path
-from urllib.parse import urlsplit, unquote, parse_qsl
+from urllib.parse import urlsplit, unquote, parse_qsl, urlencode, urlunsplit
+from concurrent.futures import ThreadPoolExecutor
+import zlib
 from struct import unpack
 from urllib.request import Request, urlopen
 from collections import defaultdict
@@ -20,7 +22,7 @@ def soup(p):return BeautifulSoup(p.read_text(encoding='utf-8'),'html.parser')
 UI_CSS=''
 UI_VERSION='dev'
 # Previously published asset URLs remain valid for cached HTML in embedded readers.
-COMPAT_VERSIONS=('79eb0bd1df9a','f48288c9ff56','9a27ca9aaf0d','ca58449e53c3','5ff9ba3c7f5d','7d221ecb945c','a57556b702f4')
+COMPAT_VERSIONS=('79eb0bd1df9a','f48288c9ff56','9a27ca9aaf0d','ca58449e53c3','5ff9ba3c7f5d','7d221ecb945c','a57556b702f4','2ce5286af728')
 def rel(page,target):return posixpath.relpath(target,posixpath.dirname(page) or '.')
 def asset(page,filename):
     stem,ext=filename.rsplit('.',1)
@@ -197,7 +199,7 @@ def home_html(page,lang):
     return shell(page,lang,T(lang,'Дитяча травматологія','Pediatric trauma'),body,home('en' if lang=='uk' else 'uk'))
 
 
-def preview_index(source, pages):
+def preview_index(source, out, pages):
     """Match only identical AO asset identities, ignoring resize parameters.
     Original clinical HTML and images remain byte-for-byte unchanged."""
     dimensions={}
@@ -210,6 +212,7 @@ def preview_index(source, pages):
         return dimensions[path]
     groups=defaultdict(set)
     requested=defaultdict(set)
+    origins={}
     for page in pages:
         for img in soup(source/page).select('img[data-original-src],img[data-source-url]'):
             origin=img.get('data-original-src') or img.get('data-source-url')
@@ -219,6 +222,7 @@ def preview_index(source, pages):
             target=local(page,img.get('data-ao-original-png') or img.get('src',''))
             if not target or not target.lower().endswith('.png') or not all(png_size(target)):continue
             groups[key].add(target)
+            origins.setdefault(key,origin)
             if png_size(target)[0]<420 and not img.get('data-ao-localized-svg'):requested[target].add(key)
     mapped={}
     for target,keys in requested.items():
@@ -229,7 +233,52 @@ def preview_index(source, pages):
             if candidates:best.add(max(candidates,key=lambda p:(png_size(p)[0]*png_size(p)[1],p)))
         # A shared thumbnail is not upgraded when source identities disagree.
         if len(keys)==1 and len(best)==1:mapped[target]=next(iter(best))
-    return mapped,{'low_resolution_assets':len(requested),'exact_local_upgrades':len(mapped),'unmatched_assets':len(requested)-len(mapped)}
+    local_count=len(mapped)
+    # Fetch only the very same original asset at a larger requested width.
+    # No substitute drawing, AI reconstruction or modified source image.
+    # Failure is nonfatal; exact local originals remain available offline.
+    def valid_png(data):
+        if len(data)<33 or data[:8]!=b'\x89PNG\r\n\x1a\n' or data[12:16]!=b'IHDR':return None
+        width,height=unpack('>II',data[16:24])
+        if not (1<=width<=5000 and 1<=height<=5000 and width*height<=16000000):return None
+        pos=8;has_data=False
+        while pos+12<=len(data):
+            size=unpack('>I',data[pos:pos+4])[0];end=pos+12+size
+            if end>len(data):return None
+            tag=data[pos+4:pos+8]
+            if zlib.crc32(data[pos+4:end-4])!=unpack('>I',data[end-4:end])[0]:return None
+            if tag==b'IDAT':has_data=True
+            if tag==b'IEND':return (width,height) if has_data and end==len(data) else None
+            pos=end
+        return None
+    def retrieve(item):
+        low,key=item;w,h=png_size(low);u=urlsplit(origins[key])
+        # Skip constrained height / crop variants rather than assume equivalence.
+        q=[(k,v) for k,v in parse_qsl(u.query,keep_blank_values=True) if k.lower() not in {'w','h','width','height'}]
+        q.append(('w','1000'))
+        url=urlunsplit((u.scheme,u.netloc,u.path,urlencode(q),''))
+        try:
+            req=Request(url,headers={'User-Agent':'AO Pediatric reader educational asset verification','Accept':'image/png'})
+            with urlopen(req,timeout=5) as response:
+                final=urlsplit(response.geturl())
+                if final.scheme!='https' or final.hostname!='media.aofoundation.org' or final.path!=u.path:return None
+                data=response.read(5_000_001)
+            if len(data)>5_000_000:return None
+            dims=valid_png(data)
+            if not dims:return None
+            W,H=dims
+            if W<420 or W<=w*1.25 or abs((W/H)/(w/h)-1)>.04:return None
+            path='navigation/previews-hd/'+hashlib.sha256(data).hexdigest()+'.png'
+            return low,path,data
+        except Exception:return None
+    unresolved=[(low,next(iter(keys))) for low,keys in requested.items() if low not in mapped and len(keys)==1]
+    # The canonical site is untouched; successful new assets live only in the generated presentation.
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        for result in pool.map(retrieve,unresolved):
+            if result:
+                low,path,data=result
+                dest=out/path;dest.parent.mkdir(parents=True,exist_ok=True);dest.write_bytes(data);mapped[low]=path
+    return mapped,{'low_resolution_assets':len(requested),'exact_local_upgrades':local_count,'verified_source_downloads':len(mapped)-local_count,'unmatched_assets':len(requested)-len(mapped)}
 
 def about_edition(page,lang):
     uk=lang=='uk'
@@ -285,7 +334,7 @@ def main():
     # Exact verified language pairs, for internal links embedded in immutable clinical text.
     pairs={p:m['other'] for p,m in meta.items()}
     write(out,f'navigation/routes.{UI_VERSION}.js','window.AO_READER_ROUTES='+json.dumps(pairs,ensure_ascii=False,separators=(',',':'))+';')
-    previews,preview_report=preview_index(source,[*meta,*(f'catalog/{r}.html' for r,_,_ in REGIONS)])
+    previews,preview_report=preview_index(source,out,[*meta,*(f'catalog/{r}.html' for r,_,_ in REGIONS)])
     write(out,f'navigation/previews.{UI_VERSION}.json',json.dumps(previews,ensure_ascii=False,separators=(',',':')))
     for version in COMPAT_VERSIONS:
         for stem,ext in [('routes','js'),('previews','json')]:
@@ -377,7 +426,7 @@ def main():
             for seg,u,e in [('further-reading','Анатомія, діагностика та додаткові матеріали','Anatomy, assessment and further reading'),('approach','Хірургічні доступи','Approaches'),('preparation','Підготовка та укладання','Patient preparation')]:
                 rr=[x for x in regional[r] if len(x[4])>=3 and x[4][1]==seg];
                 if rr:body+='<details class="sr-resource"><summary>'+T(lang,u,e)+'</summary><ul>'+''.join('<li>'+a(page,x[0 if lang=='uk' else 1],x[2 if lang=='uk' else 3])+'</li>' for x in rr)+'</ul></details>'
-            body+='</div>'+a(page,'pages/pediatric-trauma/'+r+('.uk.html' if lang=='uk' else '.html'),T(lang,'Про розділ','About this section'))+'</section>'
+            body+='</div>'+a(page,'pages/pediatric-trauma/'+r+('.uk.html' if lang=='uk' else '.html'),T(lang,'Про розділ','About this section'),'sr-button sr-region-about')+'</section>'
             write(out,page,shell(page,lang,name(r,lang),body,other))
         page=f'navigation/{lang}/topics.html';body=crumb(page,lang,[(None,T(lang,'Загальні принципи','Principles'))])+heading(T(lang,'Загальні принципи','Principles'),T(lang,'Клінічні матеріали та базові техніки','Clinical resources and basic techniques'))
         for seg,u,e in [('further-reading','Основи дитячої травматології','Essentials of pediatric trauma'),('basic-technique','Базові хірургічні техніки','Basic surgical techniques')]:
