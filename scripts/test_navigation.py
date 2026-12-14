@@ -50,7 +50,7 @@ def run():
                 page.emulate_media(color_scheme='dark')
                 page.locator('.sr-theme button[data-theme=system]').click()
                 assert page.evaluate("getComputedStyle(document.documentElement).getPropertyValue('--sr-bg').trim()")==dark_palette
-                assert page.evaluate("getComputedStyle(document.documentElement).getPropertyValue('--ao-bg').trim()")=='var(--sr-bg)'
+                assert page.evaluate("getComputedStyle(document.documentElement).getPropertyValue('--ao-bg').trim()")==dark_palette
                 page.emulate_media(color_scheme='light')
                 assert page.evaluate("getComputedStyle(document.documentElement).getPropertyValue('--sr-bg').trim()")=='#f4f8f7'
                 page.locator('.sr-theme button[data-theme=light]').click()
