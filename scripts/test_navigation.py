@@ -113,7 +113,7 @@ def run():
                 assert page.locator('.sr-procedure-nav').count()==1
                 assert page.locator('.sr-procedure-section').count()>2
                 assert page.locator('.sr-step.sr-active').inner_text().endswith('Методика')
-                assert page.locator('.sr-figure-legend:visible').filter(has_text='Нейрологічне обстеження').count()>0
+                assert page.locator('.sr-figure-legend:visible').filter(has_text='Неврологічне обстеження: рухова функція').count()>0
                 assert page.locator('.ua-clinical-editorial:visible').filter(has_text='компартмент-синдрому').count()>0
                 page.locator('#sr-procedure-select').select_option(index=1)
                 section_id=page.locator('#sr-procedure-select').input_value()
