@@ -43,15 +43,15 @@ def top(page,lang,other):
 def crumb(page,lang,items):
     return '<nav class="sr-crumb" aria-label="'+T(lang,'Шлях навігації','Breadcrumb')+'">'+a(page,home(lang),T(lang,'Головна','Home'))+''.join('<span aria-hidden="true">›</span>'+ (a(page,p,l) if p else '<span aria-current="page">'+E(l)+'</span>') for p,l in items)+'</nav>'
 def steps(page,lang,r=None,card=None,stage=1):
-    vals=[(home(lang),T(lang,'Скелет','Skeleton')),(region_page(r,lang) if r else None,T(lang,'Діагноз','Diagnosis')),(card['links'][lang][1] if card else None,T(lang,'Показання','Indications')),(page if card and stage==4 else None,T(lang,'Лікування','Treatment'))]
+    vals=[(home(lang),T(lang,'Скелет','Skeleton')),(region_page(r,lang) if r else None,T(lang,'Діагноз','Diagnosis')),(card['links'][lang][1] if card else None,T(lang,'Вибір лікування','Treatment options')),(page if card and stage==4 else None,T(lang,'Лікування','Treatment'))]
     out=[]
     for i,(p,l) in enumerate(vals,1):
         cl='sr-step'+(' sr-active' if i==stage else ' sr-completed' if i<stage else '')
         # Anchor exists on every mapped indication page; use a plain label when unavailable.
         if p:
             path,sep,frag=p.partition('#'); href=rel(page,path)+(sep+frag if sep else '')
-            out.append(f'<a class="{cl}" href="{E(href)}"'+(' aria-current="step"' if i==stage else '')+f'><b>{i}</b>{E(l)}</a>')
-        else:out.append(f'<span class="{cl}"><b>{i}</b>{E(l)}</span>')
+            out.append(f'<a class="{cl}" href="{E(href)}"'+(' aria-current="step"' if i==stage else '')+f'><b>{i}</b><span class="sr-step-label">{E(l)}</span></a>')
+        else:out.append(f'<span class="{cl}"><b>{i}</b><span class="sr-step-label">{E(l)}</span></span>')
     return '<nav class="sr-steps" aria-label="'+T(lang,'Клінічний маршрут','Clinical pathway')+'">'+''.join(out)+'</nav>'
 def footer(lang,page=None):
     return '<footer class="sr-footer"><span>AO Pediatric</span> · <a href="'+SRC+'">AO Surgery Reference</a>'+(' · '+a(page,T(lang,'ua/release-v100.html','en/about.html'),T(lang,'Про редакцію','About the edition')) if page else '')+'</footer>'
@@ -145,8 +145,8 @@ def owner_anatomical_map(page,lang):
     short={'shoulder':('Плече','Shoulder'),'elbow':('Лікоть','Elbow'),'wrist':('Зап’ясток','Wrist'),'hip':('Кульша','Hip'),'knee':('Коліно','Knee'),'ankle':('Гомілка','Ankle')}
     for key,u,e,x,y,rs in ZONES:
         bx,by,mx,my=USER_POINTS[key];label=T(lang,*short[key])
-        parts.append(f'<a class="sr-zone sr-owner-zone" href="#zone-{key}" data-zone="{key}" aria-controls="zone-{key}" aria-label="{E(T(lang,u,e))}" style="--x:{mx/1024*100:.4f}%;--y:{my/1536*100:.4f}%"><span class="sr-zone-plus" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></span><span class="sr-zone-label">{E(label)}</span></a>')
-    parts.append('</div><div class="sr-quick-panel" hidden aria-live="polite"><div class="sr-quick-head"><h2 tabindex="-1"></h2><button type="button" class="sr-quick-close" aria-label="'+T(lang,'Закрити вибір','Close selection')+'">×</button></div><div class="sr-quick-links"></div></div><figcaption class="sr-owner-caption">'+T(lang,'Натисніть на потрібну ділянку.','Tap an anatomical region.')+'</figcaption></figure>')
+        parts.append(f'<a class="sr-zone sr-owner-zone" href="#zone-{key}" data-zone="{key}" aria-controls="sr-zone-picker" aria-expanded="false" aria-label="{E(T(lang,u,e))}" style="--x:{mx/1024*100:.4f}%;--y:{my/1536*100:.4f}%"><span class="sr-zone-plus" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></span><span class="sr-zone-label">{E(label)}</span></a>')
+    parts.append('</div><div class="sr-quick-panel" id="sr-zone-picker" hidden role="region" aria-labelledby="sr-zone-heading"><div class="sr-quick-head"><h2 id="sr-zone-heading" tabindex="-1"></h2><button type="button" class="sr-quick-close" aria-label="'+T(lang,'Закрити вибір','Close selection')+'">×</button></div><div class="sr-quick-links"></div></div><figcaption class="sr-owner-caption">'+T(lang,'Натисніть на потрібну ділянку.','Tap an anatomical region.')+'</figcaption></figure>')
     return ''.join(parts)
 def anatomical_map(page,lang):
     if USER_ART:return owner_anatomical_map(page,lang)
@@ -173,7 +173,7 @@ def home_html(page,lang):
     def group(rows,offset,label):
         return '<div class="sr-limb"><h2>'+E(label)+'</h2>'+''.join('<a class="sr-region" href="'+E(rel(page,region_page(r,lang)))+'"><b>'+str(i)+'</b><span>'+E(name(r,lang))+'</span><span aria-hidden="true">›</span></a>' for i,(r,_,_) in enumerate(rows,offset))+'</div>'
     search='<form class="sr-search" action="'+rel(page,search_page(lang))+'" method="get"><label class="sr-only" for="sr-q">'+T(lang,'Пошук','Search')+'</label><input id="sr-q" type="search" name="q" placeholder="'+T(lang,'Перелом, код AO/OTA, методика…','Fracture, AO/OTA code, technique…')+'" required maxlength="300"><input type="hidden" name="lang" value="'+lang+'"><button>'+T(lang,'Знайти','Search')+'</button></form>'
-    body=search+steps(page,lang)+heading(T(lang,'Дитяча травматологія','Pediatric trauma'),T(lang,'Оберіть анатомічну ділянку','Select an anatomical region'))+'<div class="sr-atlas-layout">'+anatomical_map(page,lang)+'<div class="sr-region-panel"'+(' data-map-fallback' if USER_ART else '')+'><h2 class="sr-panel-title">'+T(lang,'Анатомічні ділянки','Anatomical regions')+'</h2>'+region_groups(page,lang)+'</div></div><div class="sr-secondary">'+a(page,f'navigation/{lang}/topics.html',T(lang,'Загальні принципи та базові методики','Principles and basic techniques'),'sr-button')+a(page,T(lang,'ua/glossary.html','en/glossary.html'),T(lang,'Термінологія','Terminology'),'sr-button')+a(page,T(lang,'ua/bibliography-v81.html','en/references.html'),T(lang,'Література','References'),'sr-button')+'</div>'
+    body=search+steps(page,lang)+heading(T(lang,'Дитяча травматологія','Pediatric trauma'),T(lang,'Оберіть анатомічну ділянку','Select an anatomical region'))+'<div class="sr-atlas-layout">'+anatomical_map(page,lang)+(('<details class="sr-region-panel" data-map-fallback><summary>'+T(lang,'Обрати ділянку зі списку','Choose a region from the list')+'</summary>'+region_groups(page,lang)+'</details>') if USER_ART else '<div class="sr-region-panel"><h2 class="sr-panel-title">'+T(lang,'Анатомічні ділянки','Anatomical regions')+'</h2>'+region_groups(page,lang)+'</div>')+'</div><div class="sr-secondary">'+a(page,f'navigation/{lang}/topics.html',T(lang,'Загальні принципи та базові методики','Principles and basic techniques'),'sr-button')+a(page,T(lang,'ua/glossary.html','en/glossary.html'),T(lang,'Термінологія','Terminology'),'sr-button')+a(page,T(lang,'ua/bibliography-v81.html','en/references.html'),T(lang,'Література','References'),'sr-button')+'</div>'
     return shell(page,lang,T(lang,'Дитяча травматологія','Pediatric trauma'),body,home('en' if lang=='uk' else 'uk'))
 
 def main():

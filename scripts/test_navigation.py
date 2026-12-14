@@ -30,6 +30,8 @@ def run():
                     page.locator('.sr-zone[data-zone=hip]').click()
                     assert page.locator('#zone-hip').get_attribute('data-selected')=='true'
                     assert page.locator('.sr-quick-panel').is_visible()
+                    assert page.locator('.sr-owner-zone[data-zone=hip]').get_attribute('aria-expanded')=='true'
+                    assert page.locator('.sr-quick-panel').evaluate('(el) => getComputedStyle(el).position')=='absolute'
                     assert page.locator('.sr-quick-link').count()==2
                     page.locator('.sr-quick-close').click()
                     assert not page.locator('.sr-quick-panel').is_visible()
@@ -48,6 +50,9 @@ def run():
                 assert page.locator('html').get_attribute('data-ao-theme')=='light'
                 if page.locator('.sr-owner-map').count():
                     assert not page.locator('[data-map-fallback]').is_visible()
+                    assert page.locator('.sr-fullscreen').count()==1
+                    assert page.locator('.sr-fullscreen svg').count()==1
+                    assert page.locator('.sr-step-label:visible').count()==4
                     page.locator('.sr-zone[data-zone=shoulder]').click()
                     page.locator('.sr-quick-link[href*="proximal-humerus"]').click()
                 else:
@@ -73,6 +78,10 @@ def run():
                 assert page.locator('body').get_attribute('data-sr-options')=='true'
                 assert page.locator('.sr-method-card').count()>0
                 assert page.locator('.sr-availability-note').count()<=1
+                if page.locator('.sr-availability-note').count():
+                    assert not page.locator('.sr-availability-note').get_attribute('open')
+                    page.locator('.sr-availability-note summary').click()
+                    assert page.locator('.sr-availability-note p').is_visible()
                 page.locator('main a[href$=".uk.html"]').first.click()
                 assert page.locator('.sr-article-nav').count()==1
                 page.locator('.sr-language').click()
@@ -115,6 +124,8 @@ def run():
                     mobile.locator('.sr-zone[data-zone=knee]').click()
                     assert mobile.locator('#zone-knee').get_attribute('data-selected')=='true'
                     assert mobile.locator('.sr-quick-panel').is_visible()
+                    assert mobile.locator('.sr-quick-panel').evaluate('(el) => getComputedStyle(el).position')=='fixed'
+                    assert not mobile.locator('[data-map-fallback]').is_visible()
                     assert mobile.locator('.sr-quick-link').count()==2
                     assert mobile.locator('.sr-owner-map').evaluate('(e) => {const r=e.getBoundingClientRect();return r.width<=innerWidth && r.height<=innerHeight*.7 && [...e.querySelectorAll(".sr-zone")].every(a=>{const p=a.getBoundingClientRect();return p.left>=r.left && p.right<=r.right && p.top>=r.top && p.bottom<=r.bottom;})}')
                     mobile.locator('.sr-quick-close').click()
