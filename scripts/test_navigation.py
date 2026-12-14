@@ -26,9 +26,11 @@ def audit_r13(source,base,browser):
     import re
     numbered_original=re.compile(r'^(?:(?:Англомовний|Англійський) оригінал|English original)\s*(?:№|#|No\.?)\s*\d+\s*$',re.I)
     original_examples=[]
+    table_examples=[]
     for a,b in pairs.items():
         assert a.endswith('.uk.html') != b.endswith('.uk.html'), (a,b)
         doc=parse(a)
+        if len(table_examples)<4 and a.endswith('.uk.html') and doc.select_one('main table'):table_examples.append(a)
         for link in doc.select('main a[href]'):
             label=' '.join(link.get_text(' ',strip=True).split())
             if numbered_original.fullmatch(label):
@@ -72,6 +74,17 @@ def audit_r13(source,base,browser):
         assert all(not item.is_visible() for item in original.all()),(path,label)
         assert audit.locator('.sr-language').is_visible(),path
         assert audit.locator('main img').count()>0,path
+    # R31: actual clinical tables keep their cells and fit the reading viewport.
+    for path in table_examples:
+        audit.goto(base+path,wait_until='load')
+        audit.locator('html.sr-ui-ready').wait_for()
+        before=parse(path).select('main table')
+        assert audit.locator('main table').count()==len(before),path
+        for width in [320,390,1280]:
+            audit.set_viewport_size({'width':width,'height':844})
+            assert audit.evaluate('document.documentElement.scrollWidth<=innerWidth+2'),(path,width)
+            assert audit.locator('main .sr-table-scroll').evaluate_all('els=>els.every(e=>{const r=e.getBoundingClientRect();return r.width>0&&r.left>=-1&&r.right<=innerWidth+1})'),(path,width)
+    audit.set_viewport_size({'width':390,'height':844})
     # Real regression: the exact physis page contained repeated "Ілюстрація: фізис".
     path='pages/pediatric-trauma/further-reading/the-physis.uk.html'
     audit.goto(base+path,wait_until='load')

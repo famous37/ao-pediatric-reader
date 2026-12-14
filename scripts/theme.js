@@ -148,6 +148,13 @@ if(main){
     for(const n of bad)n.dataset.srRedundant='true';
     const description=corrected?text(corrected).replace(correct,'').trim(): 'Ілюстрація; опис джерела некоректний.';
     img.alt=description;img.dataset.srCorrectedAlt='true';
+    // A source alt known to be incorrect must never silently become a clinical caption.
+    // Keep a compact visible warning if a verified replacement is not present.
+    if(!corrected&&!parent.querySelector(':scope > .sr-image-caution')){
+     const warning=document.createElement('p');warning.className='sr-image-caution';
+     warning.textContent='Опис джерела не відповідає ілюстрації. Потрібна клінічна перевірка.';
+     img.after(warning);
+    }
    }else if(correct.test(img.alt||'')){img.alt=img.alt.replace(correct,'').replace(/\s*Оригінальний alt джерела некоректний\.?\s*$/i,'');}
    for(const n of caps){
     if(n.dataset.srRedundant)continue;
@@ -186,7 +193,7 @@ if(main){
   for(const p of aside.querySelectorAll(':scope > p')){
    const value=text(p);
    if(document.body.dataset.srOptions==='true'&&main.querySelector('[data-source-lacuna="indications"]')&&/^У наданому MHTML заголовки «Main indications» є, але текст показань у цих блоках відсутній\. Не додано показань від редактора; див\. окремі статті методик та оригінальне джерело\.$/i.test(value))p.dataset.srRedundant='true';
-   if(/^Деякі вихідні alt-описи помилково стосуються щелепно-лицевої хірургії\. Позначено під відповідними рисунками; графічні файли не замінено\.$/i.test(value)&&main.querySelector('[data-sr-corrected-alt]'))p.dataset.srRedundant='true';
+   if(/^Деякі вихідні alt-описи помилково стосуються щелепно-лицевої хірургії\. Позначено під відповідними рисунками; графічні файли не замінено\.$/i.test(value))p.textContent='Окремі описи ілюстрацій у джерелі стосуються іншої анатомічної ділянки. Перевіряйте їх відповідність клінічному контексту.';
   }
   const content=[...aside.children].filter(n=>n!==h&&!n.dataset.srRedundant);
   if(!content.length&&aside.children.length>1)aside.dataset.srRedundant='true';
@@ -442,6 +449,15 @@ if(main){
   }
  }
 
+ // R31: preserve clinical tables and their semantics, isolate horizontal scrolling.
+ for(const table of main.querySelectorAll('table')){
+  if(table.closest('.sr-table-scroll')||table.parentElement?.closest('table'))continue;
+  const wrap=document.createElement('div');wrap.className='sr-table-scroll';
+  table.before(wrap);wrap.append(table);
+  const label=table.caption?.textContent.trim()||table.getAttribute('aria-label')||(uk?'Клінічна таблиця':'Clinical table');
+  const update=()=>{const overflow=wrap.scrollWidth>wrap.clientWidth+2;if(overflow){wrap.tabIndex=0;wrap.setAttribute('role','region');wrap.setAttribute('aria-label',label);}else{wrap.removeAttribute('tabindex');wrap.removeAttribute('role');wrap.removeAttribute('aria-label');}};
+  if(window.ResizeObserver)new ResizeObserver(update).observe(wrap);else window.addEventListener('resize',update);update();
+ }
  // Source article indexes use nested headers and duplicate Read more links.
  // Convert only cards with one unambiguous article target, preserving all
  // other links and the associated medical image.

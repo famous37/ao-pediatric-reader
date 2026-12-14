@@ -747,3 +747,14 @@ html.sr-gallery-open,html.sr-gallery-open body{overflow:hidden!important;overscr
 @media(max-width:760px){
  :root[data-ao-theme] body .sr-gallery-toolbar{grid-template-columns:minmax(0,1fr) 46px}
 }
+
+/* R31 — clinical tables, readable safety warnings and long text. */
+:root[data-ao-theme] body main.article .sr-table-scroll{display:block;max-width:100%;min-width:0;width:100%;overflow-x:auto;overscroll-behavior-inline:contain;margin:16px 0;border:1px solid var(--sr-line);border-radius:10px;background:var(--sr-surface);-webkit-overflow-scrolling:touch}
+:root[data-ao-theme] body main.article .sr-table-scroll table{border-collapse:collapse;width:100%;min-width:100%;max-width:none;margin:0;table-layout:auto;color:var(--sr-text);font-family:var(--sr-font);font-size:max(15px,.9em);line-height:1.5;background:var(--sr-surface)}
+:root[data-ao-theme] body main.article .sr-table-scroll :is(td,th){padding:10px 12px;border:1px solid var(--sr-line);vertical-align:top;word-break:normal;overflow-wrap:break-word;color:var(--sr-text);background:var(--sr-surface)}
+:root[data-ao-theme] body main.article .sr-table-scroll th{font-weight:650;background:var(--sr-soft)}
+:root[data-ao-theme] body main.article .sr-table-scroll caption{padding:12px;text-align:left;color:var(--sr-text);font-weight:650;caption-side:top}
+:root[data-ao-theme] body main.article .sr-table-scroll:focus-visible{outline:2px solid var(--sr-focus);outline-offset:2px}
+:root[data-ao-theme] body main.article .sr-image-caution{font-size:15px;line-height:1.5;padding:10px 12px;margin:8px 0 12px;border-inline-start:3px solid var(--sr-outline);background:var(--sr-soft);color:var(--sr-text);overflow-wrap:anywhere}
+:root[data-ao-theme] body main.article :is(pre,code){white-space:pre-wrap;overflow-wrap:anywhere}
+:root[data-ao-theme] body main.article :is(h2,h3,h4,li,p){max-width:100%;overflow-wrap:break-word;word-break:normal}
