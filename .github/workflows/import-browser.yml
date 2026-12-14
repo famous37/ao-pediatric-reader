@@ -1,10 +1,14 @@
 name: Import and deploy AO Pediatric Browser RC
 on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/import-browser.yml']
   workflow_dispatch:
     inputs:
       drive_folder:
         description: 'Google Drive URL of the browser-only v85 transfer folder'
         required: true
+        default: 'https://drive.google.com/drive/folders/1pCAHKHBbxMSLUa7SmbnJzkI1gmU3g0LZ'
         type: string
 permissions:
   contents: read
@@ -25,7 +29,7 @@ jobs:
         uses: actions/configure-pages@v5
       - name: Download authorized browser-only package
         env:
-          DRIVE_FOLDER: ${{ inputs.drive_folder }}
+          DRIVE_FOLDER: ${{ inputs.drive_folder || 'https://drive.google.com/drive/folders/1pCAHKHBbxMSLUa7SmbnJzkI1gmU3g0LZ' }}
         run: |
           set -euo pipefail
           if test -d site; then exit 0; fi
