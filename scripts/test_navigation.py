@@ -93,9 +93,17 @@ def audit_r13(source,base,browser):
         button.click()
         audit.wait_for_function('Boolean(document.fullscreenElement)')
         assert button.get_attribute('aria-pressed')=='true'
-        button.click()
+        full=audit.frame_locator('iframe.sr-fullscreen-frame')
+        full.locator('.sr-fullscreen').wait_for()
+        assert full.locator('.sr-fullscreen').get_attribute('aria-pressed')=='true'
+        full.locator('.sr-top nav a').filter(has_text='Загальні принципи').click()
+        full.locator('.sr-heading h1').filter(has_text='Загальні принципи').wait_for()
+        assert audit.evaluate('Boolean(document.fullscreenElement)')
+        assert full.locator('.sr-fullscreen').get_attribute('aria-pressed')=='true'
+        full.locator('.sr-fullscreen').click()
         audit.wait_for_function('!document.fullscreenElement')
-        assert button.get_attribute('aria-pressed')=='false'
+        audit.wait_for_url('**/navigation/uk/topics.html')
+        assert audit.locator('.sr-fullscreen').get_attribute('aria-pressed')=='false'
     # Embedded reader: same-origin fixture reproduces a narrow host iframe.
     for lang in ['ua','en']:
         audit.set_content('<iframe title="Reader" allow="fullscreen" allowfullscreen width="390" height="700" src="'+base+lang+'/"></iframe>')
@@ -165,6 +173,7 @@ def run():
                     assert page.locator('.sr-fullscreen').count()==1
                     assert page.locator('.sr-fullscreen svg').count()==1
                     assert page.locator('.sr-step-label:visible').count()==4
+                    assert page.locator('.sr-step-label').evaluate_all('els=>els.every(e=>getComputedStyle(e).color!=="rgb(255, 255, 255)" || getComputedStyle(e.closest(".sr-step")).backgroundColor!=="rgb(255, 255, 255)")')
                     page.locator('.sr-zone[data-zone=shoulder]').click()
                     page.locator('.sr-quick-link[href*="proximal-humerus"]').click()
                 else:
@@ -186,6 +195,8 @@ def run():
                 fracture_id=page.locator('.sr-card:visible').first.get_attribute('id')
                 page.locator('.sr-card:visible .sr-card-actions a').first.click()
                 assert page.locator('.sr-step.sr-active').count()==1
+                assert page.locator('.sr-step.sr-active .sr-step-label').inner_text().strip()
+                assert page.locator('.sr-step.sr-active .sr-step-label').evaluate('e=>getComputedStyle(e).color===getComputedStyle(document.body).color')
                 assert page.locator('.sr-article-tabs a[aria-current=page]').count()==1
                 assert page.locator('.sr-steps a').filter(has_text='Діагноз').get_attribute('href').endswith('#'+fracture_id)
                 page.locator('.sr-steps a').filter(has_text='Діагноз').click()
@@ -218,13 +229,14 @@ def run():
                 assert page.locator('.sr-procedure-nav').count()==1
                 assert page.locator('.sr-procedure-section').count()>2
                 assert page.locator('.sr-step.sr-active').inner_text().endswith('Методика')
-                assert page.locator('.sr-figure-legend:visible').filter(has_text='Неврологічне обстеження: рухова функція').count()>0
+                assert page.locator('.sr-figure-legend').filter(has_text='Неврологічне обстеження: рухова функція').count()>0
+                assert page.locator('.sr-figure-open:visible,.ao-l14-image-button:visible').count()==0
                 assert page.locator('.ua-clinical-editorial:visible').filter(has_text='компартмент-синдрому').count()>0
                 page.locator('#sr-procedure-select').select_option(index=1)
                 section_id=page.locator('#sr-procedure-select').input_value()
                 assert page.url.endswith('#'+section_id)
                 assert page.locator('.sr-procedure-count').inner_text().startswith('2 /')
-                page.locator('.sr-figure-open').first.click()
+                page.locator('.sr-tappable-image').first.click()
                 assert page.locator('.sr-gallery').is_visible()
                 assert page.locator('.sr-gallery-count').inner_text().startswith('1 /')
                 page.locator('.sr-gallery button[aria-label="Збільшити"]').click()
@@ -236,7 +248,7 @@ def run():
                 # Localized graphics can be compared with original pixels in the same viewer.
                 localized=page.locator('img[data-ao-localized-svg]').first
                 if localized.count():
-                    localized.locator('xpath=following-sibling::button[contains(@class,"sr-figure-open")]').first.click()
+                    localized.click()
                     assert page.locator('.sr-gallery-language').is_visible()
                     page.locator('.sr-gallery-language').click()
                     assert page.locator('.sr-gallery-canvas img').get_attribute('src').endswith('.png')
@@ -247,7 +259,7 @@ def run():
                 assert page.locator('html').get_attribute('lang')=='en'
                 assert page.locator('.sr-procedure-nav').count()==1
                 assert page.locator('.sr-procedure-section').count()>2
-                page.locator('.sr-figure-open').first.click()
+                page.locator('.sr-tappable-image').first.click()
                 assert page.locator('.sr-gallery').is_visible()
                 page.locator('.sr-gallery button[aria-label="Close"]').click()
                 assert not page.locator('.sr-gallery').is_visible()

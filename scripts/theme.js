@@ -24,11 +24,27 @@ const glyphs={expand:svg('<path d="M8 3H3v5m13-5h5v5M3 16v5h5m13-5v5h-5"/>'),shr
 const themeBar=document.querySelector('.sr-theme');
 if(themeBar){
  const b=document.createElement('button');b.type='button';b.className='sr-fullscreen sr-icon-button';themeBar.after(b);
- const active=()=>Boolean(document.fullscreenElement||document.webkitFullscreenElement);
- function sync(){const full=active();const enabled=document.fullscreenEnabled??document.webkitFullscreenEnabled;const label=full?(uk?'Вийти з повноекранного режиму':'Exit fullscreen'):enabled?(uk?'Повноекранний режим':'Fullscreen'):(uk?'Відкрити читач окремо':'Open standalone reader');b.innerHTML=full?glyphs.shrink:glyphs.expand;b.setAttribute('aria-label',label);b.title=label;b.setAttribute('aria-pressed',String(full));}
+ const isChild=()=>{try{return window.parent!==window&&window.parent.document.querySelector('iframe.sr-fullscreen-frame')?.contentWindow===window;}catch{return false;}};
+ let host=null,frame=null,entered=false,closing=false;
+ const active=()=>Boolean(host||isChild());
+ function sync(){const full=active(),label=full?(uk?'Вийти з повноекранного режиму':'Exit fullscreen'):(uk?'Повноекранний режим':'Fullscreen');b.innerHTML=full?glyphs.shrink:glyphs.expand;b.setAttribute('aria-label',label);b.title=label;b.setAttribute('aria-pressed',String(full));}
  const status=document.createElement('span');status.className='sr-fullscreen-status';status.hidden=true;status.setAttribute('role','status');themeBar.parentElement.append(status);
- b.addEventListener('click',async()=>{status.hidden=true;try{if(active()){const exit=document.exitFullscreen||document.webkitExitFullscreen;await exit.call(document);}else{const enter=document.documentElement.requestFullscreen||document.documentElement.webkitRequestFullscreen;const enabled=document.fullscreenEnabled??document.webkitFullscreenEnabled;if(!enter||enabled===false){if(window.self!==window.top){window.open(location.href,'_blank','noopener');return;}throw Error('Fullscreen unavailable');}await enter.call(document.documentElement);}}catch{status.textContent=uk?'Повноекранний режим недоступний у цьому браузері.':'Fullscreen is unavailable in this browser.';status.hidden=false;}sync();});
- document.addEventListener('fullscreenchange',sync);document.addEventListener('webkitfullscreenchange',sync);sync();
+ const native=()=>document.fullscreenElement||document.webkitFullscreenElement;
+ function closeReader(){if(!host||closing)return;closing=true;let url=location.href;try{const next=new URL(frame.contentWindow.location.href);if(next.href.startsWith(root.href))url=next.href;}catch{}
+  const old=host;host=null;frame=null;old.remove();document.documentElement.classList.remove('sr-reader-expanded');for(const n of document.querySelectorAll('[data-sr-fullscreen-inert]')){n.inert=false;n.removeAttribute('data-sr-fullscreen-inert');}
+  const exit=document.exitFullscreen||document.webkitExitFullscreen;if(native()&&exit)Promise.resolve(exit.call(document)).catch(()=>{});
+  entered=false;closing=false;sync();if(url!==location.href)location.assign(url);else b.focus({preventScroll:true});
+ }
+ function nativeChange(){if(native()===host&&host)entered=true;else if(entered&&host&&!native())closeReader();sync();}
+ addEventListener('message',e=>{if(host&&e.origin===location.origin&&e.source===frame?.contentWindow&&e.data==='sr-exit-fullscreen')closeReader();});
+ document.addEventListener('fullscreenchange',nativeChange);document.addEventListener('webkitfullscreenchange',nativeChange);
+ b.addEventListener('click',async()=>{status.hidden=true;if(isChild()){window.parent.postMessage('sr-exit-fullscreen',location.origin);return;}if(host){closeReader();return;}
+  host=document.createElement('div');host.className='sr-fullscreen-host';frame=document.createElement('iframe');frame.className='sr-fullscreen-frame';frame.title=uk?'Повноекранний читач':'Fullscreen reader';frame.allow='fullscreen';frame.allowFullscreen=true;frame.src=location.href;host.append(frame);document.body.append(host);
+  for(const n of [...document.body.children])if(n!==host&&!n.inert&&!n.matches('script,style,link')){n.inert=true;n.dataset.srFullscreenInert='true';}
+  document.documentElement.classList.add('sr-reader-expanded');sync();
+  const enter=host.requestFullscreen||host.webkitRequestFullscreen;try{if(enter&&(document.fullscreenEnabled??document.webkitFullscreenEnabled)!==false){await enter.call(host);entered=Boolean(native());}}catch{/* Expanded iframe remains usable if native fullscreen is denied. */}
+  frame?.focus();
+ });sync();
 }
 document.querySelectorAll('.sr-quick-close').forEach(b=>{b.classList.add('sr-icon-button');b.innerHTML=glyphs.close;});
 const switcher=document.querySelector('.sr-language');
@@ -141,14 +157,14 @@ if(main){
   const nav=document.createElement('nav');nav.className='sr-procedure-nav';nav.setAttribute('aria-label',uk?'Розділи методики':'Procedure sections');
   const label=document.createElement('label');label.textContent=uk?'Розділи методики':'Procedure sections';const select=document.createElement('select');select.setAttribute('aria-label',label.textContent);
   for(const sec of topSections){const o=document.createElement('option');o.value=sec.id;o.textContent=sec.querySelector(':scope > h2').textContent.trim();select.append(o);}
-  const jump=(n,remember=true)=>{const s=topSections[n];if(!s)return;select.selectedIndex=n;if(remember&&location.hash!=='#'+s.id)history.pushState(null,'','#'+s.id);s.scrollIntoView({behavior:'instant',block:'start'});state();};
+  const jump=(n,remember=true)=>{const s=topSections[n];if(!s)return;select.selectedIndex=n;nav._srJumpUntil=performance.now()+(remember?650:0);if(remember&&location.hash!=='#'+s.id)history.pushState(null,'','#'+s.id);s.scrollIntoView({behavior:remember&&!matchMedia('(prefers-reduced-motion: reduce)').matches?'smooth':'instant',block:'start'});state();};
   const prev=document.createElement('button'),next=document.createElement('button');prev.type=next.type='button';prev.innerHTML=glyphs.left;next.innerHTML=glyphs.right;prev.classList.add('sr-icon-button');next.classList.add('sr-icon-button');prev.setAttribute('aria-label',uk?'Попередній розділ':'Previous section');next.setAttribute('aria-label',uk?'Наступний розділ':'Next section');
   const counter=document.createElement('span');counter.className='sr-procedure-count';
   const state=()=>{prev.disabled=select.selectedIndex===0;next.disabled=select.selectedIndex===topSections.length-1;counter.textContent=(select.selectedIndex+1)+' / '+topSections.length;const link=document.querySelector('.sr-language');if(link){const target=new URL(link.href);target.hash=topSections[select.selectedIndex]?.id||'';link.href=target.href;}};
   prev.onclick=()=>jump(select.selectedIndex-1);next.onclick=()=>jump(select.selectedIndex+1);select.onchange=()=>jump(select.selectedIndex);state();
   label.className='sr-only';label.htmlFor='sr-procedure-select';select.id='sr-procedure-select';nav.append(label,prev,select,next,counter);main.before(nav);
   const legacyToc=document.querySelector('.ao-l16-toc');if(legacyToc)legacyToc.dataset.srRedundant='true';
-  let ticking=false;const follow=()=>{if(ticking)return;ticking=true;requestAnimationFrame(()=>{ticking=false;const boundary=Math.max(nav.getBoundingClientRect().bottom+20,90);let n=0;for(let i=0;i<topSections.length;i++){if(topSections[i].getBoundingClientRect().top<=boundary)n=i;else break;}if(select.selectedIndex!==n){select.selectedIndex=n;state();}});};
+  let ticking=false;const follow=()=>{if(ticking||performance.now()<(nav._srJumpUntil||0))return;ticking=true;requestAnimationFrame(()=>{ticking=false;const boundary=Math.max(nav.getBoundingClientRect().bottom+20,90);let n=0;for(let i=0;i<topSections.length;i++){if(topSections[i].getBoundingClientRect().top<=boundary)n=i;else break;}if(select.selectedIndex!==n){select.selectedIndex=n;state();}});};
   addEventListener('scroll',follow,{passive:true});addEventListener('resize',follow);
   const restore=()=>{const hash=location.hash.slice(1);const n=topSections.findIndex(s=>s.id===hash);if(n>=0)jump(n,false);};
   addEventListener('hashchange',restore);addEventListener('popstate',restore);if(location.hash.startsWith('#sr-section-'))requestAnimationFrame(restore);
@@ -178,7 +194,27 @@ if(main){
    large.addEventListener('error',()=>{if(dlg.open){notice.textContent=uk?'Не вдалося завантажити ілюстрацію.':'Image could not be loaded.';notice.hidden=false;}});
    dlg.addEventListener('close',()=>{large.removeAttribute('src');active?.focus({preventScroll:true});});
    dlg.addEventListener('keydown',e=>{if(e.altKey||e.ctrlKey||e.metaKey||e.shiftKey||e.target===canvas&&zoom)return;if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();show(index+(e.key==='ArrowLeft'?-1:1));}});
-   for(const [i,img] of imgs.entries()){const b=control(zoomIcon,uk?'Збільшити ілюстрацію':'Enlarge image',()=>{active=b;dlg.showModal();show(i);close.focus();});b.classList.add('sr-figure-open');b.innerHTML=zoomIcon+'<span>'+(uk?'Переглянути':'View')+'</span>';img.classList.add('sr-tappable-image');img.addEventListener('click',()=>b.click());img.after(b);}
+   for(const [i,img] of imgs.entries()){
+    img.classList.add('sr-tappable-image');img.tabIndex=0;img.setAttribute('role','button');img.setAttribute('aria-haspopup','dialog');img.setAttribute('aria-label',(uk?'Збільшити ілюстрацію: ':'Enlarge image: ')+(img.alt||String(i+1)));
+    const open=()=>{active=img;dlg.showModal();show(i);close.focus();};img.addEventListener('click',open);img.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();open();}});
+   }
+   // Suppress bilingual text only if its Ukrainian equivalents are actually present
+   // in the linked localized SVG; retain all nonduplicated clinical information.
+   if(uk){
+    const normalize=s=>(s||'').normalize('NFKC').toLocaleLowerCase('uk').replace(/[\s\p{P}\p{S}]+/gu,'');
+    for(const legend of main.querySelectorAll('.sr-figure-legend')){
+     const image=[...legend.parentElement.children].find(n=>n.matches('img[data-ao-localized-svg]'));
+     const url=image&&localImage(image.dataset.aoLocalizedSvg);if(!url)continue;
+     const value=legend.textContent.split(/Позначення\s*:/i).slice(1).join(':').trim();
+     const translations=value.split(';').map(p=>p.split(/\s+[—–]\s+/).slice(1).join(' — ').trim()).filter(Boolean);
+     if(!translations.length||translations.length!==value.split(';').filter(p=>p.trim()).length)continue;
+     fetch(url).then(r=>{if(!r.ok)throw Error();return r.text();}).then(raw=>{
+      const doc=new DOMParser().parseFromString(raw,'image/svg+xml');
+      const labels=normalize([...doc.querySelectorAll('text')].map(n=>n.textContent).join(' '));
+      if(labels&&translations.every(t=>labels.includes(normalize(t))))legend.dataset.srRedundant='true';
+     }).catch(()=>{});
+    }
+   }
    main.querySelectorAll('.ao-l14-image-button').forEach(b=>b.dataset.srRedundant='true');
   }
  }

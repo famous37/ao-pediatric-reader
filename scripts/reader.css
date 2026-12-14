@@ -330,3 +330,23 @@ body:has(#search-form) main{max-width:1000px;padding:14px}.search-result{border:
 .sr-method-meta summary::after{content:"+";margin-inline-start:auto;font-size:18px}
 .sr-method-meta[open] summary::after{content:"−"}
 .sr-method-meta{padding:0 12px 2px}
+
+
+/* R14: legible clinical pathway, direct illustration interaction, persistent reader. */
+:root[data-ao-theme] body .sr-steps .sr-step{display:flex;flex-flow:column nowrap;justify-content:center;align-items:center;gap:5px;min-height:76px;padding:7px 4px;color:var(--sr-text)!important}
+:root[data-ao-theme] body .sr-steps .sr-step .sr-step-label{display:block!important;visibility:visible!important;opacity:1!important;color:var(--sr-text)!important;font-weight:600;line-height:1.2;white-space:normal;overflow-wrap:break-word;text-align:center;max-width:100%;flex:none}
+:root[data-ao-theme] body .sr-steps .sr-step.sr-active .sr-step-label{color:var(--sr-text)!important;font-weight:750}
+.sr-steps .sr-step b{flex:none}
+.sr-tappable-image{cursor:zoom-in;touch-action:manipulation}
+.sr-tappable-image:focus-visible{outline:3px solid var(--sr-focus);outline-offset:3px}
+main.article .sr-tappable-image{max-width:100%;height:auto;object-fit:contain;border-radius:8px}
+.sr-clinical-figure{background:var(--sr-surface)}
+.sr-fullscreen-host{position:fixed;inset:0;z-index:2147483647;display:flex;background:var(--sr-bg);width:100%;height:100%;margin:0;padding:0;border:0}
+.sr-fullscreen-host:fullscreen{width:100vw;height:100vh;max-width:none;max-height:none}
+.sr-fullscreen-frame{display:block;flex:1;width:100%;height:100%;min-width:0;min-height:0;border:0;background:var(--sr-bg)}
+html.sr-reader-expanded,html.sr-reader-expanded body{overflow:hidden!important}
+.sr-procedure-section{scroll-margin-top:110px}
+.sr-gallery[open]{animation:sr-dialog-in .18s ease-out}
+@keyframes sr-dialog-in{from{opacity:.2;transform:translateY(8px) scale(.985)}to{opacity:1;transform:none}}
+@media(max-width:480px){:root[data-ao-theme] body .sr-steps .sr-step{min-height:78px;font-size:11px}.sr-procedure-section{scroll-margin-top:105px}}
+@media(prefers-reduced-motion:reduce){.sr-gallery[open]{animation:none}.sr-tappable-image{transition:none}}
