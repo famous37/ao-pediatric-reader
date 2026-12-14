@@ -233,7 +233,7 @@ def audit_r13(source,base,browser):
     # R27: real image fit, wheel zoom, mouse drag, keyboard and mobile pinch.
     gallery_path='pages/pediatric-trauma/further-reading/healing-times.uk.html'
     audit.goto(base+gallery_path,wait_until='load')
-    audit.locator('.sr-healing-original summary').click()
+    audit.locator('.sr-healing-original > summary').click()
     audit.locator('.sr-tappable-image').first.click()
     canvas=audit.locator('.sr-gallery-canvas')
     picture=canvas.locator('img')
@@ -261,7 +261,7 @@ def audit_r13(source,base,browser):
     assert not audit.locator('.sr-gallery').is_visible()
     touch=browser.new_page(viewport={'width':390,'height':844},is_mobile=True,has_touch=True)
     touch.goto(base+gallery_path,wait_until='load')
-    touch.locator('.sr-healing-original summary').tap()
+    touch.locator('.sr-healing-original > summary').tap()
     touch.locator('.sr-tappable-image').first.tap()
     tc=touch.locator('.sr-gallery-canvas')
     touch.wait_for_function('e=>e.querySelector("img").complete&&e.querySelector("img").naturalWidth>0',arg=tc.element_handle())
