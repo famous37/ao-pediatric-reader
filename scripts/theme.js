@@ -562,12 +562,41 @@ function show(id,restore=false){
 }
 show(location.hash.slice(1),true);links.forEach(a=>a.addEventListener('click',e=>{if(e.ctrlKey||e.metaKey||e.shiftKey||e.altKey)return;e.preventDefault();if(location.hash!==a.hash)history.pushState(null,'',a.hash);show(a.hash.slice(1));}));addEventListener('hashchange',()=>show(location.hash.slice(1),true));addEventListener('popstate',()=>show(location.hash.slice(1),true));
 }
-// R33: keep the selected reference directory section across UA/EN.
-const directory=document.querySelector('.sr-directory');
+// R42: preserve expanded topic and anatomical group across UA/EN, reload and back.
+const directory=document.querySelector('.sr-grouped-directory');
 if(directory){
  const language=document.querySelector('.sr-language');
- const syncDirectory=()=>{if(!language)return;const id=location.hash.slice(1);const section=document.getElementById(id);const url=new URL(language.href);url.hash=section&&directory.contains(section)?id:'';language.href=url.href;};
- syncDirectory();window.addEventListener('hashchange',syncDirectory);window.addEventListener('popstate',syncDirectory);
+ const groups=[...directory.querySelectorAll(':scope > details.sr-directory-group')];
+ function selected(){
+  let id;try{id=decodeURIComponent(location.hash.slice(1));}catch{return null;}
+  const target=document.getElementById(id);return target&&directory.contains(target)?target:null;
+ }
+ function syncDirectory(restore=true){
+  const target=selected();
+  if(restore&&target){
+   let item=target;
+   while(item&&directory.contains(item)){if(item.matches('details'))item.open=true;item=item.parentElement;}
+  }
+  if(language){const url=new URL(language.href);url.hash=target?.id||'';language.href=url.href;}
+ }
+ function setDirectoryHash(id){
+  const url=new URL(location.href);url.hash=id||'';history.replaceState(history.state,'',url.href);syncDirectory(false);
+ }
+ for(const group of groups){
+  group.querySelector(':scope > summary').addEventListener('click',e=>{
+   e.preventDefault();const willOpen=!group.open;
+   groups.forEach(n=>n.open=n===group&&willOpen);
+   setDirectoryHash(willOpen?group.id:'');
+  });
+  for(const region of group.querySelectorAll('.sr-directory-region')){
+   region.querySelector(':scope > summary').addEventListener('click',e=>{
+    e.preventDefault();const willOpen=!region.open;
+    group.querySelectorAll('.sr-directory-region').forEach(n=>n.open=n===region&&willOpen);
+    setDirectoryHash(willOpen?region.id:group.id);
+   });
+  }
+ }
+ syncDirectory();window.addEventListener('hashchange',()=>syncDirectory());window.addEventListener('popstate',()=>syncDirectory());window.addEventListener('pageshow',()=>syncDirectory());
 }
 // R37: deliberate single-finger horizontal swipes on the reading surface.
 // Keep the OS edge-back gesture, vertical scrolling, pinch and image viewer native.
@@ -742,6 +771,15 @@ if(main){
  }
 }
 
+// R42: shared chevrons for resource links, including dynamically inserted controls.
+for(const link of document.querySelectorAll('.sr-resource li > a[href],.sr-topic[href]')){
+ if(link.querySelector('.sr-link-arrow'))continue;
+ const arrow=document.createElement('span');arrow.className='sr-link-arrow';arrow.setAttribute('aria-hidden','true');arrow.innerHTML=glyphs.right;link.append(arrow);
+}
+for(const summary of document.querySelectorAll('.sr-resource > summary')){
+ if(summary.querySelector('.sr-disclosure-icon'))continue;
+ const arrow=document.createElement('span');arrow.className='sr-disclosure-icon';arrow.setAttribute('aria-hidden','true');arrow.innerHTML=glyphs.right;summary.append(arrow);
+}
 document.documentElement.classList.add('sr-ui-ready');
 }
 function init(){

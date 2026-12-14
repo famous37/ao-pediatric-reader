@@ -230,6 +230,40 @@ def audit_r13(source,base,browser):
         assert audit.evaluate('document.documentElement.scrollWidth<=innerWidth+2'),path
         audit.goto(base+'navigation/'+lang+'/topics.html',wait_until='load')
         assert audit.locator('#author-clinical-resource a').count()==1,lang
+    # R42: grouped directory, preserved fragment navigation and common controls.
+    for lang in ['uk','en']:
+        path='navigation/'+lang+'/topics.html'
+        doc=parse(path)
+        groups=doc.select('.sr-grouped-directory > details.sr-directory-group')
+        assert [g['id'] for g in groups]==['essential','techniques','all-approaches','all-preparations','all-reading','author-clinical-resource'],path
+        assert not doc.select('.sr-resource-shortcuts'),path
+        for group in groups:
+            assert group.select_one(':scope > summary') and group.select('a[href]'),(path,group['id'])
+            links=[a['href'] for a in group.select('a[href]')]
+            assert len(links)==len(set(links)),(path,group['id'])
+        audit.goto(base+path,wait_until='load')
+        audit.locator('html.sr-ui-ready').wait_for()
+        assert audit.locator('.sr-directory-group[open]').count()==0,path
+        for width in [320,390,1280]:
+            audit.set_viewport_size({'width':width,'height':844})
+            for mode in ['light','dark']:
+                audit.locator('.sr-theme button[data-theme='+mode+']').click()
+                for key in ['essential','techniques','all-approaches','all-preparations','all-reading','author-clinical-resource']:
+                    group=audit.locator('#'+key)
+                    group.locator(':scope > summary').click()
+                    assert group.evaluate('e=>e.open'),(path,key)
+                    assert audit.locator('.sr-directory-group[open]').count()==1,(path,key)
+                    assert audit.evaluate('document.documentElement.scrollWidth<=innerWidth+2'),(path,key,width,mode)
+                    assert group.locator(':scope > summary').evaluate('e=>parseFloat(getComputedStyle(e).paddingLeft)>=12&&e.getBoundingClientRect().height>=48')
+                    assert audit.locator('.sr-language').get_attribute('href').endswith('#'+key)
+                audit.locator('#author-clinical-resource > summary').click()
+            audit.locator('.sr-theme button[data-theme=light]').click()
+        audit.goto(base+path+'#all-approaches-proximal-humerus',wait_until='load')
+        assert audit.locator('#all-approaches').evaluate('e=>e.open'),path
+        assert audit.locator('#all-approaches-proximal-humerus').evaluate('e=>e.open'),path
+        audit.locator('.sr-language').click()
+        assert audit.locator('#all-approaches-proximal-humerus').evaluate('e=>e.open'),path
+    audit.set_viewport_size({'width':390,'height':844})
     # R27: real image fit, wheel zoom, mouse drag, keyboard and mobile pinch.
     gallery_path='pages/pediatric-trauma/further-reading/healing-times.uk.html'
     audit.goto(base+gallery_path,wait_until='load')
