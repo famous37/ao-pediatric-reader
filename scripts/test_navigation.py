@@ -21,8 +21,16 @@ def run():
                 page.goto(base+'ua/',wait_until='load')
                 assert page.locator('.sr-region').count()==12
                 assert page.locator('.sr-skeleton a').count()==12
+                assert page.locator('.sr-bones path').count()>40
+                page.locator('.sr-theme button[data-theme=dark]').click()
+                assert page.locator('html').get_attribute('data-ao-theme')=='dark'
+                page.reload(wait_until='load')
+                assert page.locator('.sr-theme button[data-theme=dark]').get_attribute('aria-pressed')=='true'
+                page.locator('.sr-theme button[data-theme=light]').click()
+                assert page.locator('html').get_attribute('data-ao-theme')=='light'
                 page.locator('.sr-region[href*="proximal-humerus"]').click()
                 assert page.locator('.sr-card').count()==4
+                assert page.locator('html').get_attribute('data-ao-theme')=='light'
                 img=page.locator('.sr-card img').first
                 img.scroll_into_view_if_needed()
                 page.wait_for_function('(img) => img.complete && img.naturalWidth > 0',arg=img.element_handle())
@@ -55,6 +63,8 @@ def run():
                 mobile=browser.new_page(viewport={'width':390,'height':844},is_mobile=True,has_touch=True)
                 mobile.goto(base+'ua/',wait_until='load')
                 assert mobile.locator('.sr-region').count()==12
+                mobile.locator('.sr-theme button[data-theme=dark]').click()
+                assert mobile.locator('html').get_attribute('data-ao-theme')=='dark'
                 assert mobile.evaluate('document.documentElement.scrollWidth <= innerWidth + 2')
                 mobile.locator('.sr-region[href*="distal-tibia-fibula"]').click()
                 assert mobile.locator('.sr-card').count()>0

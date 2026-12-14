@@ -33,7 +33,7 @@ def write(root,p,s):
     dest=root/p;dest.parent.mkdir(parents=True,exist_ok=True);dest.write_text(s,encoding='utf-8')
 def title(node):return node.get_text(' ',strip=True) if node else ''
 def top(page,lang,other):
-    return '<div class="sr-top"><div class="sr-top-inner">'+a(page,home(lang),'AO Pediatric','sr-brand')+'<span class="sr-top-sub">'+E(T(lang,'Дитяча травматологія','Pediatric trauma'))+'</span><nav aria-label="'+T(lang,'Основна навігація','Main navigation')+'">'+a(page,home(lang),T(lang,'Анатомія','Anatomy'))+a(page,f'navigation/{lang}/topics.html',T(lang,'Загальні принципи','Principles'))+a(page,search_page(lang),T(lang,'Пошук','Search'))+a(page,other,'EN' if lang=='uk' else 'UA','sr-language')+'</nav></div></div>'
+    return '<div class="sr-top"><div class="sr-top-inner">'+a(page,home(lang),'AO Pediatric','sr-brand')+'<span class="sr-top-sub">'+E(T(lang,'Дитяча травматологія','Pediatric trauma'))+'</span><nav aria-label="'+T(lang,'Основна навігація','Main navigation')+'">'+a(page,home(lang),T(lang,'Анатомія','Anatomy'))+a(page,f'navigation/{lang}/topics.html',T(lang,'Загальні принципи','Principles'))+a(page,search_page(lang),T(lang,'Пошук','Search'))+a(page,other,'EN' if lang=='uk' else 'UA','sr-language')+'</nav><div class="sr-theme"><button type="button" data-theme="light" aria-label="'+T(lang,'Світла тема','Light theme')+'" title="'+T(lang,'Світла тема','Light theme')+'"><span aria-hidden="true">☀</span></button><button type="button" data-theme="dark" aria-label="'+T(lang,'Темна тема','Dark theme')+'" title="'+T(lang,'Темна тема','Dark theme')+'"><span aria-hidden="true">☾</span></button><button type="button" data-theme="system" aria-label="'+T(lang,'Системна тема','System theme')+'" title="'+T(lang,'Системна тема','System theme')+'"><span aria-hidden="true">◐</span></button></div></div></div><script defer src="'+E(rel(page,'navigation/theme.js'))+'"></script>'
 def crumb(page,lang,items):
     return '<nav class="sr-crumb" aria-label="'+T(lang,'Шлях навігації','Breadcrumb')+'">'+a(page,home(lang),T(lang,'Головна','Home'))+''.join('<span aria-hidden="true">›</span>'+ (a(page,p,l) if p else '<span aria-current="page">'+E(l)+'</span>') for p,l in items)+'</nav>'
 def steps(page,lang,r=None,card=None,stage=1):
@@ -55,25 +55,45 @@ def heading(label,desc=''):
     return '<div class="sr-heading"><h1>'+E(label)+'</h1>'+('<p>'+E(desc)+'</p>' if desc else '')+'</div>'
 
 def schematic(page,lang):
-    # Original, deliberately schematic navigation graphic, not a diagnostic illustration.
-    pts=[(77,95),(66,128),(55,164),(48,178),(39,211),(30,246),(120,222),(123,273),(126,323),(127,340),(130,390),(132,438)]
-    lines='<g fill="none" stroke="#8198a5" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"><path d="M78 94L55 165L30 246 M172 94L195 165L220 246 M120 222L126 323L132 438 M130 222L145 323L152 438"/><path stroke-width="6" d="M55 165L39 246 M195 165L211 246 M126 323L119 438 M145 323L139 438 M78 94L125 108L172 94 M125 73V213"/><path stroke-width="4" d="M95 112Q125 130 155 112 M91 128Q125 146 159 128 M89 144Q125 163 161 144 M94 161Q125 181 156 161 M100 179Q125 196 150 179"/><path fill="#d9e3e8" stroke-width="3" d="M99 202Q88 226 112 234L125 219L138 234Q162 226 151 202Z"/><ellipse fill="#d9e3e8" stroke-width="3" cx="125" cy="47" rx="27" ry="33"/><path stroke-width="5" d="M30 246L19 261 M220 246L231 261 M132 438L112 448 M152 438L172 448"/></g>'
+    # Original vector anatomical orientation drawing; not a diagnostic image.
+    # Anterior view, bilateral long bones, distinct epiphyses, separated callouts.
+    skull='<path d="M200 22 C165 22 149 44 151 75 Q151 93 163 105 L170 120 Q182 133 200 134 Q218 133 230 120 L237 105 Q249 93 249 75 C251 44 235 22 200 22Z"/><path class="sr-bone-detail" d="M164 78 Q178 65 190 78 L187 94 Q174 98 165 89Z M236 78 Q222 65 210 78 L213 94 Q226 98 235 89Z M200 84 L194 104 L206 104Z M178 112 Q200 119 222 112 M181 120 Q200 129 219 120 M190 113V122 M200 115V125 M210 113V122"/>'
+    axial='<path d="M194 135 Q200 131 206 135 L209 250 L205 306 L195 306 L191 250Z"/><path d="M195 159 Q200 151 205 159 L207 210 L200 229 L193 210Z"/>'
+    for y in range(140,300,10):axial+=f'<path class="sr-bone-detail" d="M193 {y} Q200 {y+4} 207 {y}"/>'
+    # One side is mirrored, including scapula, clavicle, paired forearm/leg bones and phalanges.
+    left='<path d="M194 153 Q177 142 157 146 Q137 144 121 155 L116 162 Q140 155 156 157 Q179 154 194 161Z"/><path d="M126 161 Q144 150 166 163 L155 205 Q136 196 125 178Z"/><path class="sr-bone-detail" d="M132 168L157 165L151 194"/>'
+    for i in range(10):
+        y=163+i*10;edge=145-max(0,5-abs(i-4))*5;end=192 if i<7 else 183-(i-7)*5
+        left+=f'<path class="sr-rib" d="M193 {y} Q{edge+13} {y-9} {edge} {y+9} Q{edge-2} {y+23} {end} {y+30}"/>'
+    left+='<path d="M117 161 Q105 158 101 172 Q98 182 107 190 L102 214 L90 251 Q86 261 91 270 Q100 278 108 269 L115 263 Q118 258 110 251 L122 198 Q129 185 129 176 Q127 164 117 161Z"/><path class="sr-bone-detail" d="M106 187 Q116 193 126 187 M91 257 Q102 262 114 256"/><path d="M92 272 Q84 266 81 275 L73 301 L54 337 Q51 344 58 349 L65 351 Q70 347 68 340 L86 302 L98 282 Q102 274 92 272Z"/><path d="M106 274 Q101 268 97 278 L90 305 L77 343 Q74 351 81 353 Q88 353 89 346 L99 306 L111 282 Q114 275 106 274Z"/><path class="sr-bone-detail" d="M57 339L67 343 M79 343L89 346 M83 280L94 284"/>'
+    left+='<g><path d="M56 350 L66 353 L63 362 L53 361Z M70 353 L80 355 L77 364 L66 363Z M52 363 L62 365 L59 372 L49 371Z M65 365 L75 366 L73 374 L62 372Z"/>'
+    for j in range(5):
+        x=48+j*7;y=371+abs(j-2)*2;dx=-9+j*2;left+=f'<path class="sr-small-bone" d="M{x} {y} l{dx} 16 m0 4 l{dx/2} 9 m0 3 l{dx/3} 5"/>'
+    left+='</g>'
+    left+='<path d="M194 277 Q172 259 155 267 Q138 271 141 289 Q145 307 159 318 L170 332 Q179 337 191 324 L200 311 L194 302 Q179 314 171 309 Q162 303 165 292 Q175 285 194 291Z"/><path class="sr-bone-detail" d="M151 277Q172 271 187 281 M168 316Q181 324 189 313"/><path d="M160 311 Q151 305 145 313 Q140 320 146 329 L157 335 L151 352 L146 381 L140 414 Q136 425 143 434 Q152 441 161 434 Q169 430 165 420 L168 387 L174 352 L177 335 Q182 329 177 322 Q171 316 165 321Z"/><path class="sr-bone-detail" d="M147 325Q160 335 174 327 M141 421Q152 428 165 421"/><path d="M143 438 Q151 431 159 438 L161 449 Q153 457 145 449Z"/><path d="M145 454 Q136 451 134 460 L131 484 L126 530 L121 553 Q119 563 129 567 L139 565 Q143 560 139 552 L144 520 L151 480 L156 461 Q155 454 145 454Z"/><path d="M163 454 Q169 452 171 460 L164 490 L155 528 L149 557 Q151 565 144 568 Q138 568 140 558 L147 526 L155 489 L159 461Z"/><path class="sr-bone-detail" d="M134 462L153 465 M122 555L139 557 M141 558L149 560"/>'
+    left+='<path d="M127 570 Q138 566 144 573 L143 584 L129 589 L113 586 L108 580Z M114 588 L128 591 L121 600 L108 596Z M130 589 L139 588 L139 600 L128 602Z"/>'
+    for j in range(5):
+        x=110+j*6;y=600+abs(j-2);dx=-8+j*2;left+=f'<path class="sr-small-bone" d="M{x} {y} l{dx} 10 m0 3 l{dx/2} 5"/>'
+    bones='<g class="sr-bones">'+skull+axial+left+'<g transform="translate(400 0) scale(-1 1)">'+left+'</g></g>'
+    # Callouts are deliberately offset, so elbow/knee pairs do not overlap.
+    pts=[(117,176,53,151),(107,221,53,206),(100,261,53,254),(91,283,53,299),(77,316,36,345),(68,348,36,391),(239,322,332,309),(245,378,332,366),(248,426,332,420),(252,462,332,468),(260,512,332,520),(266,562,332,574)]
     spots=[]
-    for i,((r,_,_), (x,y)) in enumerate(zip(REGIONS,pts),1):
-        spots.append(f'<a href="{E(rel(page,region_page(r,lang)))}" aria-label="{E(name(r,lang))}"><title>{E(name(r,lang))}</title><circle cx="{x}" cy="{y}" r="13"/><text x="{x}" y="{y+4}">{i}</text></a>')
-    return '<svg class="sr-skeleton" viewBox="0 0 250 466" xmlns="http://www.w3.org/2000/svg" aria-label="'+T(lang,'Схема вибору анатомічної ділянки','Anatomical region selector')+'" role="group">'+lines+''.join(spots)+'</svg>'
+    for i,((r,_,_), (x,y,cx,cy)) in enumerate(zip(REGIONS,pts),1):
+        spots.append(f'<a href="{E(rel(page,region_page(r,lang)))}" aria-label="{E(name(r,lang))}" class="sr-hotspot"><title>{E(name(r,lang))}</title><path class="sr-leader" d="M{x} {y} L{cx} {cy}"/><circle class="sr-target" cx="{x}" cy="{y}" r="4"/><circle class="sr-hit" cx="{cx}" cy="{cy}" r="21"/><circle class="sr-marker" cx="{cx}" cy="{cy}" r="17"/><text x="{cx}" y="{cy+5}">{i}</text></a>')
+    return '<svg class="sr-skeleton" viewBox="0 0 400 630" xmlns="http://www.w3.org/2000/svg" aria-label="'+T(lang,'Скелет: вибір анатомічної ділянки','Skeleton: anatomical region selector')+'" role="group"><defs><linearGradient id="sr-bone" x1="0" x2="1" y1="0" y2="0"><stop stop-color="#d4dee2"/><stop offset=".48" stop-color="#fffdf5"/><stop offset="1" stop-color="#c4d0d6"/></linearGradient></defs>'+bones+''.join(spots)+'</svg>'
 
 def home_html(page,lang):
     def group(rows,offset,label):
         return '<div class="sr-limb"><h2>'+E(label)+'</h2>'+''.join('<a class="sr-region" href="'+E(rel(page,region_page(r,lang)))+'"><b>'+str(i)+'</b><span>'+E(name(r,lang))+'</span><span aria-hidden="true">›</span></a>' for i,(r,_,_) in enumerate(rows,offset))+'</div>'
     search='<form class="sr-search" action="'+rel(page,search_page(lang))+'" method="get"><label class="sr-only" for="sr-q">'+T(lang,'Пошук','Search')+'</label><input id="sr-q" type="search" name="q" placeholder="'+T(lang,'Перелом, код AO/OTA, методика…','Fracture, AO/OTA code, technique…')+'" required maxlength="300"><input type="hidden" name="lang" value="'+lang+'"><button>'+T(lang,'Знайти','Search')+'</button></form>'
-    body=crumb(page,lang,[(None,T(lang,'Дитяча травматологія','Pediatric trauma'))])+steps(page,lang)+heading(T(lang,'Дитяча травматологія','Pediatric trauma'),T(lang,'Оберіть анатомічну ділянку','Select an anatomical region'))+search+'<div class="sr-anatomy">'+group(REGIONS[:6],1,T(lang,'Верхня кінцівка','Upper limb'))+'<div class="sr-figure">'+schematic(page,lang)+'</div>'+group(REGIONS[6:],7,T(lang,'Нижня кінцівка','Lower limb'))+'</div><div class="sr-secondary">'+a(page,f'navigation/{lang}/topics.html',T(lang,'Загальні принципи та базові методики','Principles and basic techniques'),'sr-button')+a(page,'ua/glossary.html',T(lang,'Термінологія','Terminology'),'sr-button')+a(page,'ua/bibliography-v81.html',T(lang,'Література','References'),'sr-button')+'</div>'
+    body=crumb(page,lang,[(None,T(lang,'Дитяча травматологія','Pediatric trauma'))])+steps(page,lang)+heading(T(lang,'Дитяча травматологія','Pediatric trauma'),T(lang,'Оберіть анатомічну ділянку','Select an anatomical region'))+search+'<div class="sr-anatomy">'+group(REGIONS[:6],1,T(lang,'Верхня кінцівка','Upper limb'))+'<div class="sr-figure">'+schematic(page,lang)+'<p class="sr-figure-note">'+T(lang,'Оберіть номер на скелеті або назву ділянки.','Select a number on the skeleton or a region name.')+'</p></div>'+group(REGIONS[6:],7,T(lang,'Нижня кінцівка','Lower limb'))+'</div><div class="sr-secondary">'+a(page,f'navigation/{lang}/topics.html',T(lang,'Загальні принципи та базові методики','Principles and basic techniques'),'sr-button')+a(page,'ua/glossary.html',T(lang,'Термінологія','Terminology'),'sr-button')+a(page,'ua/bibliography-v81.html',T(lang,'Література','References'),'sr-button')+'</div>'
     return shell(page,lang,T(lang,'Дитяча травматологія','Pediatric trauma'),body,home('en' if lang=='uk' else 'uk'))
 
 def main():
     source=Path(sys.argv[1]).resolve();out=Path(sys.argv[2]).resolve();css=Path(sys.argv[3]);assert source.is_dir() and not out.exists() and source!=out
     shutil.copytree(source,out)
     write(out,'navigation/reader.css',css.read_text(encoding='utf-8'))
+    write(out,'navigation/theme.js',(css.parent/'theme.js').read_text(encoding='utf-8'))
     # Source paired index: authoritative titles and exact path pairs.
     raw=(source/'ua/fulltext-data.js').read_text(encoding='utf-8');rows=json.loads(raw.split('=',1)[1].strip().removesuffix(';'));assert len(rows)==963
     meta={}; original={}; stagepaths={}; regional=defaultdict(list); topics=[]
