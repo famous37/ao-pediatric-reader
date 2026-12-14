@@ -1,0 +1,21 @@
+(function(){'use strict';
+const norm=s=>String(s).normalize('NFKC').toLowerCase().replace(/[’‘ʼ`´]/g,"'").replace(/[‐‑‒–—−]/g,'-').replace(/\s+/g,' ').trim();
+function terms(q){return [...new Set(norm(q).split(' ').filter(Boolean))]}
+function prepare(rows){return rows.map((r,i)=>({r,i,uk:[norm(r[2]+' '+r[3]),norm(r[5])],en:[norm(r[4]),norm(r[6])]}))}
+function score(p,t){let n=0;for(const w of t){const a=p[0].includes(w),b=p[1].includes(w);if(!a&&!b)return -1;n+=a?8:1;}return n}
+function search(index,q,lang='both',section=''){const t=terms(q);if(!t.length)return [];const out=[];for(const x of index){if(section&&x.r[2]!==section)continue;const u=lang==='en'?-1:score(x.uk,t),e=lang==='uk'?-1:score(x.en,t);if(u>=0||e>=0)out.push({i:x.i,r:x.r,score:Math.max(u,e),lang:u>=e?'uk':'en'});}return out.sort((a,b)=>b.score-a.score||a.i-b.i)}
+function snippet(text,q){const t=terms(q),n=norm(text);let first=Infinity;for(const w of t){const pos=n.indexOf(w);if(pos>=0)first=Math.min(first,pos)}const start=Number.isFinite(first)?Math.max(0,first-65):0;const end=Math.min(text.length,start+230);return (start?'…':'')+text.slice(start,end)+(end<text.length?'…':'')}
+function readState(params,sections){const q=(params.get('q')||'').slice(0,300),l=params.get('lang'),s=params.get('section');return {q,lang:['uk','en'].includes(l)?l:'both',section:sections.includes(s)?s:''}}
+function stateParams(q,lang,section){const p=new URLSearchParams();if(q.trim())p.set('q',q);if(lang!=='both')p.set('lang',lang);if(section)p.set('section',section);return p}
+const api={norm,terms,prepare,search,snippet,readState,stateParams};if(typeof module!=='undefined'&&module.exports)module.exports=api;
+if(typeof document==='undefined')return;
+const $=id=>document.getElementById(id),q=$('query'),l=$('language'),s=$('section-filter'),status=$('status'),results=$('results'),more=$('more');let found=[],shown=0,submittedQuery='';
+if(!Array.isArray(window.AO_FULLTEXT)){status.textContent='Не вдалося завантажити локальний індекс.';return;}
+const index=prepare(window.AO_FULLTEXT),sections=[...new Set(window.AO_FULLTEXT.map(r=>r[2]))];for(const name of sections){const o=document.createElement('option');o.value=name;o.textContent=name;s.append(o)}
+const initial=readState(new URLSearchParams(location.search),sections);q.value=initial.q;l.value=initial.lang;s.value=initial.section;
+function remember(){try{const p=stateParams(q.value,l.value,s.value);const url=new URL(location.href);url.search=p.toString();history.replaceState(null,'',url)}catch{/* Search remains usable if local URL updates are blocked. */}}
+function link(text,path,lang){const a=document.createElement('a');a.textContent=text;a.href='../'+path;a.lang=lang;return a}
+function renderNext(){const frag=document.createDocumentFragment();for(const x of found.slice(shown,shown+30)){const r=x.r,el=document.createElement('article'),h=document.createElement('h2'),g=document.createElement('small'),p=document.createElement('p'),nav=document.createElement('nav');el.className='search-result';g.textContent=r[2];h.append(link(x.lang==='uk'?r[3]:r[4],x.lang==='uk'?r[0]:r[1],x.lang));p.lang=x.lang;p.textContent=snippet(x.lang==='uk'?r[5]:r[6],submittedQuery);nav.setAttribute('aria-label','Мовні версії документа');nav.append(link('UA',r[0],'uk'),link('EN',r[1],'en'));el.append(g,h,p,nav);frag.append(el);}results.append(frag);shown=Math.min(found.length,shown+30);more.hidden=shown===found.length;status.textContent=`Знайдено ${found.length} пар сторінок. Показано ${shown}.`;}
+function run(save=true){results.replaceChildren();shown=0;submittedQuery=q.value;found=search(index,submittedQuery,l.value,s.value);if(save)remember();if(!terms(q.value).length){status.textContent='Введіть пошуковий запит.';more.hidden=true;return}renderNext()}
+$('search-form').addEventListener('submit',e=>{e.preventDefault();run()});more.addEventListener('click',renderNext);for(const control of [s,l])control.addEventListener('change',()=>{if(q.value.trim())run();else remember()});$('clear').addEventListener('click',()=>{q.value='';l.value='both';s.value='';found=[];shown=0;results.replaceChildren();more.hidden=true;remember();status.textContent=`Індекс готовий: ${index.length} пар сторінок.`;q.focus()});if(initial.q.trim())run(false);else status.textContent=`Індекс готовий: ${index.length} пар сторінок.`;
+})();
