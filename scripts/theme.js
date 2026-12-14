@@ -36,26 +36,71 @@ if(switcher){const target=new URL(switcher.href,location.href);document.querySel
 const main=document.querySelector('main.article');
 if(window.self!==window.top)document.documentElement.classList.add('sr-embedded');
 if(main){
- // Preserve every clinically relevant caution. Strip presentation-only editorial labels,
- // not the caution itself. Known provenance/translation labels are nonclinical.
+ // Keep clinical corrections, translated legends and cautions. Only suppress
+ // explicit presentation metadata; the immutable source HTML is untouched.
+ const text=n=>n.textContent.trim();
+ const invalid=/Некоректний вихідний альтернативний опис|не використовувати як клінічний підпис|incorrect (?:source |original )?(?:alt|alternative description)/i;
+ const correct=/^(?:Редакційний (?:візуальний )?опис(?: рисунка)?\s*(?:\(UA\))?|Графічна легенда\s*\(UA\))\s*:\s*/i;
  for(const note of main.querySelectorAll('.editorial-note,.ua-clinical-editorial')){
    const walker=document.createTreeWalker(note,NodeFilter.SHOW_TEXT);const first=walker.nextNode();
-   if(first)first.nodeValue=first.nodeValue.replace(/^\s*(Редакційна примітка|Editorial note)\s*:\s*/i,'');
- }
- for(const p of main.querySelectorAll('.ua-clinical-editorial')){
-   for(const a of p.querySelectorAll('a')){
-     if(/^Переглянути версію \d+\s*[×x]\s*\d+$/i.test(a.textContent.trim()))a.textContent=uk?'Переглянути ілюстрацію':'View illustration';
+   if(first)first.nodeValue=first.nodeValue.replace(/^\s*(Редакційна примітка|Editorial note)\s*:\s*/i,'').replace(/^\s*Графічна легенда\s*\(UA\)\s*:\s*/i,'Позначення: ');
+   if(note.matches('.ua-clinical-editorial'))for(const a of note.querySelectorAll('a')){
+     if(/^Переглянути версію \d+\s*[×x]\s*\d+$/i.test(text(a)))a.textContent='Переглянути ілюстрацію';
    }
-   for(const n of p.childNodes)if(n.nodeType===3)n.nodeValue=n.nodeValue.replace(/\s*\(той самий шлях джерела AO, інша ширина; оригінальну мініатюру збережено\)\.?/g,'');
+   for(const n of note.childNodes)if(n.nodeType===3)n.nodeValue=n.nodeValue.replace(/\s*\(той самий шлях джерела AO, інша ширина; оригінальну мініатюру збережено\)\.?/g,'').replace(/\s*Формулювання англомовного джерела збережено в EN\.\s*/g,' ');
  }
-}
-
-if(main){
-if(lang==='uk'){
-main.querySelectorAll('.ua-source-alt,.ao-v82-controls,[class^="ua-graphic-localization-"]').forEach(n=>n.dataset.srRedundant='true');
-main.querySelectorAll('.ua-caption,.ua-figcaption').forEach(n=>{const label=n.querySelector('.ua-caption-label');const value=n.textContent.replace(label?.textContent||'','').trim();if(label)label.textContent='Ілюстрація: ';if(/^\d{2}[a-z]?\s*[-/]?\s*[a-z]\s*[-/]?\s*\d+$/i.test(value))n.dataset.srRedundant='true';});
-}
-
+ if(uk){
+  for(const n of main.querySelectorAll('[class^="ua-graphic-localization-"]')){
+   const copy=text(n);
+   // A number or version is technical; inline bilingual terminology is clinical.
+   if(/^Двомовна графічна копія №\s*\d+\s*\(UA\/EN\)\s*·?\s*Оригінал вище збережено\.?$/i.test(copy)){n.dataset.srRedundant='true';continue;}
+   n.classList.add('sr-figure-legend');
+   for(const a of n.querySelectorAll('a'))if(/^Двомовна графічна копія №\s*\d+\s*\(UA\/EN\)$/i.test(text(a)))a.textContent='Ілюстрація UA/EN';
+   for(const t of n.childNodes)if(t.nodeType===3)t.nodeValue=t.nodeValue.replace(/^\s*·\s*Двомовні позначення\s*:/i,' · Позначення:').replace(/\s*·?\s*Оригінал вище збережено\.?\s*$/i,'');
+  }
+  for(const img of main.querySelectorAll('img')){
+   const parent=img.parentElement;if(!parent)continue;
+   const caps=[...parent.children].filter(n=>n.matches('.ua-caption,.ua-figcaption'));
+   const corrected=caps.find(n=>!invalid.test(text(n))&&correct.test(text(n)));
+   const bad=caps.filter(n=>invalid.test(text(n)));
+   if(bad.length){
+    for(const n of bad)n.dataset.srRedundant='true';
+    const description=corrected?text(corrected).replace(correct,'').trim(): 'Ілюстрація; опис джерела некоректний.';
+    img.alt=description;img.dataset.srCorrectedAlt='true';
+   }else if(correct.test(img.alt||'')){img.alt=img.alt.replace(correct,'').replace(/\s*Оригінальний alt джерела некоректний\.?\s*$/i,'');}
+   for(const n of caps){
+    if(n.dataset.srRedundant)continue;
+    const label=n.querySelector('.ua-caption-label'),strong=n.querySelector(':scope > strong');
+    if(label)label.textContent='Ілюстрація: ';
+    if(strong&&correct.test(text(strong)))strong.textContent='Ілюстрація: ';
+    const value=text(n).replace(/^Ілюстрація:\s*/i,'');
+    if(/^\d{2}[a-z]?\s*[-/]?\s*[a-z]\s*[-/]?\s*\d+$/i.test(value))n.dataset.srRedundant='true';
+   }
+   // Keep source description in HTML; do not repeat it in clinical reading flow.
+   for(const n of parent.querySelectorAll(':scope > .ua-source-alt'))n.dataset.srRedundant='true';
+  }
+  // Hide old controls only where the new gallery has a verified original/UA pair.
+  for(const n of main.querySelectorAll('.ao-v82-controls')){
+   const img=[...n.parentElement.children].find(x=>x.matches('img[data-ao-localized-svg][data-ao-original-png]'));
+   if(img&&window.HTMLDialogElement)n.dataset.srRedundant='true';
+  }
+ }
+ for(const n of main.querySelectorAll('.image-unavailable')){
+  for(const t of n.childNodes)if(t.nodeType===3)t.nodeValue=t.nodeValue.replace(/Ілюстрація недоступна у цій інсталяції\. Не замінено іншим рисунком\./g,'Ілюстрація недоступна.').replace(/Ілюстрація недоступна\. Не замінено іншим рисунком\./g,'Ілюстрація недоступна.');
+  for(const a of n.querySelectorAll('a'))if(/^Оригінал \(потрібен інтернет\)$/i.test(text(a)))a.textContent='Оригінал AO';
+ }
+ // Source editorial blocks may contain substantive warnings. Keep accessible and
+ // move only clearly repeated source-availability/alt-provenance paragraphs.
+ for(const aside of main.querySelectorAll(':scope > aside.ua-editorial')){
+  const h=aside.querySelector(':scope > h2');if(h)h.textContent=uk?'Клінічні застереження':'Clinical cautions';
+  for(const p of aside.querySelectorAll(':scope > p')){
+   const value=text(p);
+   if(document.body.dataset.srOptions==='true'&&main.querySelector('[data-source-lacuna="indications"]')&&/^У наданому MHTML заголовки «Main indications» є, але текст показань у цих блоках відсутній\. Не додано показань від редактора; див\. окремі статті методик та оригінальне джерело\.$/i.test(value))p.dataset.srRedundant='true';
+   if(/^Деякі вихідні alt-описи помилково стосуються щелепно-лицевої хірургії\. Позначено під відповідними рисунками; графічні файли не замінено\.$/i.test(value)&&main.querySelector('[data-sr-corrected-alt]'))p.dataset.srRedundant='true';
+  }
+  const content=[...aside.children].filter(n=>n!==h&&!n.dataset.srRedundant);
+  if(!content.length&&aside.children.length>1)aside.dataset.srRedundant='true';
+ }
 if(document.body.dataset.srOptions==='true'){
 main.classList.add('sr-options-main');const articles=[...main.querySelectorAll(':scope > article')];const urls=new Set();
 const missing=articles.filter(a=>a.querySelector('[data-source-lacuna="indications"]'));
@@ -66,7 +111,7 @@ if(missing.length){
  for(const a of missing){
   const n=a.querySelector('[data-source-lacuna="indications"]');
   if(missing.length===articles.length){n.dataset.srRedundant='true';const h=n.previousElementSibling;if(h?.matches('h3,h4'))h.dataset.srRedundant='true';}
-  else n.textContent=uk?'Показання не наведено.':'Indications not provided.';
+  else n.textContent=uk?'Показання в джерелі не наведено; це не означає їх відсутності.':'Indications are not provided in the source; this does not establish their absence.';
  }
 }
 
@@ -74,7 +119,7 @@ for(const item of articles){
 item.classList.add('sr-method-card');
 const links=[...item.querySelectorAll('a[data-original-href]')].filter(a=>/^(Відкрити опис методики|Read more|View technique|Treatment technique)/i.test(a.textContent.trim()));
 for(const a of links){urls.add(a.href);a.classList.add('sr-method-cta');a.textContent=uk?'Обрати методику':'Choose treatment';}
-const ratings=[...item.querySelectorAll('p')].filter(p=>/^(Рівень навичок:|Оснащення:|Skill level:|Equipment:)/i.test(p.textContent.trim()));
+const ratings=[...item.querySelectorAll('p')].filter(p=>/^(Рівень (?:навичок|хірургічної майстерності):|Оснащення:|Skill level:|Equipment:)/i.test(p.textContent.trim()));
 if(ratings.length){const d=document.createElement('details');d.className='sr-method-meta';const s=document.createElement('summary');s.textContent=lang==='uk'?'Навички та оснащення':'Skills and equipment';for(const p of ratings)p.textContent=p.textContent.replace(/\s*\(показник джерела\)/g,'');d.append(s,...ratings);item.append(d);}
 for(const n of item.querySelectorAll('[data-source-lacuna="indications"]')){n.classList.add('sr-indication-note');}
 }

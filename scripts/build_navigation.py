@@ -451,8 +451,13 @@ def main():
     enpage='en/about.html';enbody=crumb(enpage,'en',[(None,'About')])+heading('About this edition')+'<p>Ukrainian translation of AO Surgery Reference pediatric trauma. Independent clinical review is pending.</p><p>Some source passages are unavailable; missing text is not evidence that a clinical indication is absent. Consult the current original for clinical decisions.</p><p><a href="'+SRC+'">AO Surgery Reference</a></p>';write(out,enpage,shell(enpage,'en','About',enbody,page))
     # Validate new pages, navigation links on all paired articles, and all original image hashes.
     checks=0
+    presentation_inventory=defaultdict(int)
     for p in [out/'index.html',out/'start.html',out/'ua/index.html',out/'en/index.html',out/'ua/fulltext-v100.html',out/'en/search.html',out/'ua/bibliography-v81.html',out/'ua/glossary.html',out/'ua/release-v100.html',out/'en/about.html',out/'en/glossary.html',out/'en/references.html',*out.glob('navigation/*/*.html'),*(out/x for x in meta)]:
         path=p.relative_to(out).as_posix();h=soup(p)
+        if path in meta:
+            presentation_inventory['articles']+=1
+            for selector,key in [('.ua-editorial','source_caution_blocks'),('.ua-clinical-editorial','clinical_editorial_notes'),('[data-source-lacuna="indications"]','indication_gaps'),('[class^="ua-graphic-localization-"]','graphic_metadata_blocks'),('.ua-caption,.ua-figcaption','caption_blocks')]:
+                presentation_inventory[key]+=len(h.select(selector))
         nodes=h.select('.sr-top a,.sr-article-nav a,.sr-nav-page a,.sr-nav-page img,.sr-nav-page form')
         for x in nodes:
             href=x.get('href') or x.get('src') or x.get('action');target=local(path,href) if href else None
@@ -464,7 +469,7 @@ def main():
     assert sum(len(soup(out/region_page(r,'en')).select('.sr-card')) for r,_,_ in REGIONS)==121
     images=[p for p in source.rglob('*') if p.is_file() and p.suffix in {'.png','.svg'}];assert len(images)==5097
     assert all(sha(p)==sha(out/p.relative_to(source)) for p in images)
-    report={'paired_articles':n,'regions':len(REGIONS),'fracture_cards':count,'navigation_links_checked':checks,'unchanged_images':len(images),'clinical_main_preserved':True,'pediatric_artwork_cached':bool(SKELETON_LOCAL),'owner_artwork':USER_ART,'ui_version':UI_VERSION,'source_files':sum(p.is_file() for p in source.rglob('*')),'output_files':sum(p.is_file() for p in out.rglob('*')),'output_bytes':sum(p.stat().st_size for p in out.rglob('*') if p.is_file())}
+    report={'paired_articles':n,'regions':len(REGIONS),'fracture_cards':count,'navigation_links_checked':checks,'unchanged_images':len(images),'clinical_main_preserved':True,'presentation_inventory':dict(presentation_inventory),'pediatric_artwork_cached':bool(SKELETON_LOCAL),'owner_artwork':USER_ART,'ui_version':UI_VERSION,'source_files':sum(p.is_file() for p in source.rglob('*')),'output_files':sum(p.is_file() for p in out.rglob('*')),'output_bytes':sum(p.stat().st_size for p in out.rglob('*') if p.is_file())}
     assert report['output_bytes']<1_000_000_000
     print(json.dumps(report,ensure_ascii=False))
 if __name__=='__main__':main()

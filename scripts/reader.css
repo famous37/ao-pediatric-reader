@@ -317,3 +317,16 @@ body:has(#search-form) main{max-width:1000px;padding:14px}.search-result{border:
  .sr-gallery-caption{font-size:13px}
 }
 @media(max-width:350px){.sr-gallery-toolbar{gap:2px}.sr-gallery-count{min-width:40px;font-size:12px}.sr-procedure-count{grid-column:1/-1;text-align:center}}
+
+/* R12: distinguish clinical content from source and production metadata. */
+.sr-figure-legend{font-size:.88em;line-height:1.55;color:var(--sr-text);margin:8px 0;overflow-wrap:anywhere}
+.sr-figure-legend a{font-weight:650}
+.sr-article-nav ~ main .ua-editorial{background:var(--sr-soft);border:1px solid var(--sr-line);border-left:3px solid #b78642;border-radius:10px;padding:12px 14px}
+.sr-article-nav ~ main .ua-editorial h2{font-size:16px;margin:0 0 8px}
+.sr-article-nav ~ main .ua-editorial p{font-size:.9em;margin:6px 0}
+.sr-article-nav ~ main .ua-clinical-editorial{font-size:.9em;line-height:1.55;overflow-wrap:anywhere}
+.sr-article-nav ~ main .ua-caption{color:var(--sr-muted);font-size:.86em;line-height:1.5}
+.sr-method-meta summary{min-height:44px;display:flex;align-items:center;gap:8px}
+.sr-method-meta summary::after{content:"+";margin-inline-start:auto;font-size:18px}
+.sr-method-meta[open] summary::after{content:"−"}
+.sr-method-meta{padding:0 12px 2px}

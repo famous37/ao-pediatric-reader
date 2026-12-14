@@ -95,6 +95,10 @@ def run():
                 assert page.locator('#ao-treatment-options').count()==1
                 assert page.locator('body').get_attribute('data-sr-options')=='true'
                 assert page.locator('.sr-method-card').count()>0
+                assert page.locator('main .ua-caption:visible').filter(has_text='Некоректний вихідний альтернативний опис').count()==0
+                assert page.locator('main img[data-sr-corrected-alt]').count()>0
+                assert page.locator('main img[data-sr-corrected-alt]').first.get_attribute('alt').startswith('Дві схеми')
+                assert page.locator('.sr-method-meta').count()>0
                 assert page.locator('.sr-availability-note').count()<=1
                 if page.locator('.sr-availability-note').count():
                     assert not page.locator('.sr-availability-note').get_attribute('open')
@@ -109,6 +113,8 @@ def run():
                 assert page.locator('.sr-procedure-nav').count()==1
                 assert page.locator('.sr-procedure-section').count()>2
                 assert page.locator('.sr-step.sr-active').inner_text().endswith('Методика')
+                assert page.locator('.sr-figure-legend:visible').filter(has_text='Нейрологічне обстеження').count()>0
+                assert page.locator('.ua-clinical-editorial:visible').filter(has_text='компартмент-синдрому').count()>0
                 page.locator('#sr-procedure-select').select_option(index=1)
                 section_id=page.locator('#sr-procedure-select').input_value()
                 assert page.url.endswith('#'+section_id)
