@@ -69,6 +69,25 @@ def audit_r13(source,base,browser):
                 links.append(ts)
             assert [pairs[t] for t in links[0]]==links[1],(uk_path,anchor)
     assert cards==121 and len(destinations)==484,(cards,len(destinations))
+    # R33: verify direct regional clinical resources and meaningful return routes.
+    for uk_path in region_paths:
+        for path in [uk_path,uk_path.replace('/uk/','/en/',1)]:
+            doc=parse(path)
+            for item in doc.select('.sr-resource-shortcuts a[href*="#resource-"]'):
+                p,fragment=target(path,item['href'])
+                assert p==path and doc.find(id=fragment), (path,fragment)
+                for link in doc.find(id=fragment).select('li a'):
+                    dest,_=target(path,link['href'])
+                    assert dest in pairs,(path,fragment,dest)
+    for lang,suffix in [('uk','.uk.html'),('en','.html')]:
+        path=f'navigation/{lang}/proximal-humerus.html'
+        doc=parse(path)
+        for fragment,slug in [('resource-assessment','clinical-evaluation'),('resource-complications','complications-and-technical-failures')]:
+            block=doc.find(id=fragment)
+            assert block and any(slug in a['href'] for a in block.select('li a')), (path,fragment)
+            dest='pages/pediatric-trauma/proximal-humerus/further-reading/'+slug+suffix
+            article=parse(dest)
+            assert target(dest,article.select_one('.sr-back')['href'])==(path,fragment),(dest,fragment)
     audit=browser.new_page(viewport={'width':390,'height':844})
     # Verify real numbered figure provenance is hidden, not deleted from the source.
     samples=sorted(original_examples,key=lambda x: ('288' not in x[1],x[0]))[:5]

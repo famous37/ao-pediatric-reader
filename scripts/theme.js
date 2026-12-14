@@ -511,6 +511,13 @@ function show(id,restore=false){
 }
 show(location.hash.slice(1),true);links.forEach(a=>a.addEventListener('click',e=>{if(e.ctrlKey||e.metaKey||e.shiftKey||e.altKey)return;e.preventDefault();if(location.hash!==a.hash)history.pushState(null,'',a.hash);show(a.hash.slice(1));}));addEventListener('hashchange',()=>show(location.hash.slice(1),true));addEventListener('popstate',()=>show(location.hash.slice(1),true));
 }
+// R33: keep the selected reference directory section across UA/EN.
+const directory=document.querySelector('.sr-directory');
+if(directory){
+ const language=document.querySelector('.sr-language');
+ const syncDirectory=()=>{if(!language)return;const id=location.hash.slice(1);const section=document.getElementById(id);const url=new URL(language.href);url.hash=section&&directory.contains(section)?id:'';language.href=url.href;};
+ syncDirectory();window.addEventListener('hashchange',syncDirectory);window.addEventListener('popstate',syncDirectory);
+}
 // Use one SVG chevron for the entire disclosure system. Existing native
 // details behavior and accessible names are preserved.
 for(const summary of document.querySelectorAll('.sr-resource>summary,.sr-credits>summary,.sr-toolbar-details>summary,.sr-method-meta>summary,.sr-availability-note>summary,.ao-l16-toc>summary')){

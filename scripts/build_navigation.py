@@ -48,6 +48,12 @@ def fracture_anchor(card):
     return 'fracture-'+card['links']['en'][0].rsplit('/',1)[-1].removesuffix('.html')
 def diagnosis_page(r,lang,card=None):
     return region_page(r,lang)+('#'+fracture_anchor(card) if card else '')
+def resource_subgroup(parts):
+    if len(parts)<3 or parts[1]!='further-reading':return None
+    slug=parts[-1]
+    if slug in {'clinical-evaluation','radiological-evaluation','clinical-assessment','radiological-assessment','patient-assessment'}:return 'assessment'
+    if slug=='complications-and-technical-failures':return 'complications'
+    return None
 def write(root,p,s):
     dest=root/p;dest.parent.mkdir(parents=True,exist_ok=True);dest.write_text(s,encoding='utf-8')
 def title(node):return node.get_text(' ',strip=True) if node else ''
@@ -462,6 +468,8 @@ def main():
             assert set(c['group'] for c in cards[r]) <= {g[0] for g in groups}, (r,[c['group'] for c in cards[r]])
             body+='<nav class="sr-local-nav sr-module-tabs" aria-label="'+T(lang,'Розділи модуля','Module sections')+'">'+''.join(f'<a href="#{g}">{E(T(lang,u,e))}</a>' for g,u,e in groups if any(c['group']==g for c in cards[r]))+'<a href="#clinical-resources">'+T(lang,'Клінічні матеріали','Clinical resources')+'</a></nav>'
             resource_links=[(seg,u,e) for seg,u,e in [('further-reading','Анатомія та діагностика','Anatomy and assessment'),('approach','Хірургічні доступи','Surgical approaches'),('preparation','Підготовка пацієнта','Patient preparation')] if any(len(x[4])>=3 and x[4][1]==seg for x in regional[r])]
+            clinical_groups=[('assessment','Обстеження пацієнта','Patient assessment'),('complications','Ускладнення та технічні помилки','Complications and technical failures')]
+            resource_links += [(key,u,e) for key,u,e in clinical_groups if any(resource_subgroup(x[4])==key for x in regional[r])]
             body+='<nav class="sr-resource-shortcuts" aria-label="'+T(lang,'Клінічні матеріали','Clinical resources')+'">'+''.join(a(page,page+'#resource-'+seg,T(lang,u,e),'sr-button') for seg,u,e in resource_links)+a(page,f'navigation/{lang}/topics.html#essential',T(lang,'Основні принципи','Essential concepts'),'sr-button')+a(page,f'navigation/{lang}/topics.html#techniques',T(lang,'Базові техніки','Basic techniques'),'sr-button')+'</nav>'
             for key,u,e in groups:
                 cs=[c for c in cards[r] if c['group']==key]
@@ -475,6 +483,9 @@ def main():
             for seg,u,e in [('further-reading','Анатомія, діагностика та додаткові матеріали','Anatomy, assessment and further reading'),('approach','Хірургічні доступи','Approaches'),('preparation','Підготовка та укладання','Patient preparation')]:
                 rr=[x for x in regional[r] if len(x[4])>=3 and x[4][1]==seg];
                 if rr:body+='<details class="sr-resource" id="resource-'+seg+'"><summary>'+T(lang,u,e)+'</summary><ul>'+''.join('<li>'+a(page,x[0 if lang=='uk' else 1],x[2 if lang=='uk' else 3])+'</li>' for x in rr)+'</ul></details>'
+            for key,u,e in clinical_groups:
+                rr=[x for x in regional[r] if resource_subgroup(x[4])==key]
+                if rr:body+='<details class="sr-resource" id="resource-'+key+'"><summary>'+T(lang,u,e)+'</summary><ul>'+''.join('<li>'+a(page,x[0 if lang=='uk' else 1],x[2 if lang=='uk' else 3])+'</li>' for x in rr)+'</ul></details>'
             body+='</div>'+a(page,'pages/pediatric-trauma/'+r+('.uk.html' if lang=='uk' else '.html'),T(lang,'Про розділ','About this section'),'sr-button sr-region-about')+'</section>'
             write(out,page,shell(page,lang,name(r,lang),body,other))
         page=f'navigation/{lang}/topics.html';body=back_link(page,lang,home(lang))+crumb(page,lang,[(None,T(lang,'Загальні принципи','Principles'))])+heading(T(lang,'Загальні принципи','Principles'),T(lang,'Клінічні матеріали та базові техніки','Clinical resources and basic techniques'))
@@ -510,6 +521,10 @@ def main():
         if card and stage==4:items.append((card['links'][lang][1],card['titles'][lang]))
         items.append((None,T(lang,'Визначення','Definition') if card_stage and stage==2 else T(lang,'Вибір лікування','Treatment options') if card_stage and stage==3 else m['title']))
         parent=(card['links'][lang][1] if card and stage==4 else card['links'][lang][0] if card and stage==3 else diagnosis_page(r,lang,card) if r else f'navigation/{lang}/topics.html')
+        if not card and r and len(m['parts'])>=3 and m['parts'][1] in {'approach','preparation','further-reading'}:
+            parent=region_page(r,lang)+'#resource-'+(resource_subgroup(m['parts']) or m['parts'][1])
+        elif not card and not r and m['parts'] and m['parts'][0] in {'basic-technique','further-reading'}:
+            parent=f'navigation/{lang}/topics.html#'+('techniques' if m['parts'][0]=='basic-technique' else 'essential')
         extra=top(path,lang,m['other'])+'<div class="sr-article-nav">'+back_link(path,lang,parent)+crumb(path,lang,items)+steps(path,lang,r,card,stage)
         if card:
             extra+='<nav class="sr-local-nav sr-article-tabs" aria-label="'+T(lang,'Перелом і лікування','Fracture and treatment')+'">'+a(path,card['links'][lang][0],T(lang,'Визначення перелому','Fracture definition'),current='page' if stage==2 else None)+a(path,card['links'][lang][1],T(lang,'Методи лікування','Treatment options'),current='page' if stage==3 else None)+'</nav>'
