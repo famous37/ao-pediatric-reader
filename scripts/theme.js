@@ -286,26 +286,114 @@ if(main){
    const altCounts=new Map();
    for(const img of imgs){const k=normalizeAlt(img.alt);if(k)altCounts.set(k,(altCounts.get(k)||0)+1);}
    const large=document.createElement('img'),caption=document.createElement('p'),notice=document.createElement('p');caption.className='sr-gallery-caption';notice.className='sr-gallery-status';notice.setAttribute('role','status');notice.hidden=true;
+   // R27: one coordinate system for wheel, mouse, pen, touch and keyboard.
    const zoomIcon=svg('<circle cx="10.5" cy="10.5" r="5.5"/><path d="m15 15 5 5M10.5 8v5m-2.5-2.5h5"/>');
-   const fitIcon=svg('<rect x="3" y="3" width="18" height="18" rx="2"/><path d="m8 13 3-3 5 5"/>');
+   const minusIcon=svg('<circle cx="10.5" cy="10.5" r="5.5"/><path d="m15 15 5 5M8 10.5h5"/>');
+   const fitIcon=svg('<path d="M8 3H3v5m13-5h5v5M3 16v5h5m13-5v5h-5"/><rect x="8" y="8" width="8" height="8" rx="1"/>');
    const control=(icon,label,fn)=>{const b=document.createElement('button');b.type='button';b.className='sr-icon-button';b.innerHTML=icon;b.title=label;b.setAttribute('aria-label',label);b.onclick=fn;return b;};
-   let index=0,zoom=false,original=false,active=null;
-   const close=control(glyphs.close,uk?'Закрити':'Close',()=>dlg.close());
+   let index=0,original=false,active=null,scale=1,dx=0,dy=0,bw=0,bh=0,gesture=null,lastTap=null,locked=false;
+   const pointers=new Map(),clamp=(n,lo,hi)=>Math.max(lo,Math.min(hi,n));
+   const close=control(glyphs.close,uk?'Закрити':'Close',()=>dlg.close());close.classList.add('sr-gallery-close');
    const prev=control(glyphs.left,uk?'Попередня ілюстрація':'Previous image',()=>show(index-1));
    const next=control(glyphs.right,uk?'Наступна ілюстрація':'Next image',()=>show(index+1));
-   const magnify=control(zoomIcon,uk?'Збільшити':'Zoom',()=>{zoom=!zoom;canvas.classList.toggle('sr-gallery-zoom',zoom);magnify.innerHTML=zoom?fitIcon:zoomIcon;const label=zoom?(uk?'Вмістити':'Fit'):(uk?'Збільшити':'Zoom');magnify.title=label;magnify.setAttribute('aria-label',label);magnify.setAttribute('aria-pressed',String(zoom));if(!zoom){canvas.scrollTop=0;canvas.scrollLeft=0;}});
+   const magnify=control(zoomIcon,uk?'Збільшити':'Zoom',()=>zoomTo(scale*1.5));
+   const reduce=control(minusIcon,uk?'Зменшити':'Zoom out',()=>zoomTo(scale/1.5));
+   const fit=control(fitIcon,uk?'Вмістити':'Fit',()=>resetView());
+   const level=document.createElement('span');level.className='sr-gallery-level';level.setAttribute('aria-label',uk?'Масштаб':'Zoom level');
    const translation=control('EN',uk?'Показати оригінальну ілюстрацію':'Show original image',()=>{original=!original;render();});translation.classList.add('sr-gallery-language');
-   function render(){const img=imgs[index],ua=localImage(img.dataset.aoLocalizedSvg),en=localImage(img.dataset.aoOriginalPng);const paired=Boolean(ua&&en);translation.hidden=!paired;translation.textContent=original?'UA':'EN';translation.setAttribute('aria-pressed',String(original));translation.setAttribute('aria-label',original?'Показати українську ілюстрацію':'Показати оригінальну ілюстрацію');translation.title=translation.getAttribute('aria-label');
-    // Retain corrected descriptions; never revive known misleading source alt text.
-    const description=img.alt||'';large.alt=description;caption.textContent=description;caption.hidden=!description||((altCounts.get(normalizeAlt(description))||0)>1&&description.trim().split(/\s+/).length<=5);large.src=paired?(original?en:ua):localImage(img.getAttribute('src'));notice.hidden=true;canvas.scrollTop=0;canvas.scrollLeft=0;}
-   function show(i){if(i<0||i>=imgs.length)return;index=i;original=false;zoom=false;canvas.classList.remove('sr-gallery-zoom');magnify.innerHTML=zoomIcon;magnify.setAttribute('aria-pressed','false');magnify.setAttribute('aria-label',uk?'Збільшити':'Zoom');magnify.title=magnify.getAttribute('aria-label');count.textContent=(index+1)+' / '+imgs.length;prev.disabled=index===0;next.disabled=index===imgs.length-1;render();}
-   close.autofocus=true;toolbar.append(prev,count,next,magnify,translation,close);canvas.append(large);dlg.append(toolbar,canvas,caption,notice);document.body.append(dlg);
+   function paint(){
+    const mx=Math.max(0,(bw*scale-canvas.clientWidth)/2),my=Math.max(0,(bh*scale-canvas.clientHeight)/2);
+    dx=clamp(dx,-mx,mx);dy=clamp(dy,-my,my);
+    large.style.width=bw+'px';large.style.height=bh+'px';
+    large.style.transform='translate3d('+dx+'px,'+dy+'px,0) scale('+scale+')';
+    canvas.dataset.zoom=scale.toFixed(3);canvas.classList.toggle('sr-gallery-zoom',scale>1.001);
+    magnify.disabled=scale>=12;reduce.disabled=scale<=1.001;fit.disabled=scale<=1.001;
+    level.textContent=Math.round(scale*100)+'%';
+   }
+   function measure(){
+    if(!dlg.open||!large.naturalWidth||!large.naturalHeight||!canvas.clientWidth||!canvas.clientHeight)return;
+    const old=bw,ratio=Math.min((canvas.clientWidth-8)/large.naturalWidth,(canvas.clientHeight-8)/large.naturalHeight);
+    bw=large.naturalWidth*Math.max(.001,ratio);bh=large.naturalHeight*Math.max(.001,ratio);
+    if(old){dx*=bw/old;dy*=bw/old;}paint();
+   }
+   function resetView(){scale=1;dx=dy=0;paint();}
+   function zoomTo(value,x=0,y=0){
+    const nextScale=clamp(value,1,12),k=nextScale/scale;
+    dx=x-(x-dx)*k;dy=y-(y-dy)*k;scale=nextScale;paint();
+   }
+   const point=e=>{const r=canvas.getBoundingClientRect();return {x:e.clientX-r.left-r.width/2,y:e.clientY-r.top-r.height/2};};
+   const midpoint=(a,b)=>({x:(a.x+b.x)/2,y:(a.y+b.y)/2});
+   const distance=(a,b)=>Math.max(1,Math.hypot(a.x-b.x,a.y-b.y));
+   function beginGesture(){
+    const p=[...pointers.values()];
+    if(p.length>=2){const m=midpoint(p[0],p[1]);gesture={kind:'pinch',scale,dx,dy,mid:m,dist:distance(p[0],p[1])};lastTap=null;}
+    else if(p.length===1)gesture={kind:'drag',start:p[0],dx,dy,moved:false,time:performance.now(),swipe:scale<=1.001};
+    else gesture=null;
+   }
+   canvas.addEventListener('pointerdown',e=>{
+    if(e.pointerType==='mouse'&&e.button!==0)return;
+    e.preventDefault();canvas.focus({preventScroll:true});
+    pointers.set(e.pointerId,point(e));try{canvas.setPointerCapture(e.pointerId);}catch{}beginGesture();
+    canvas.classList.add('sr-gallery-dragging');
+   });
+   canvas.addEventListener('pointermove',e=>{
+    if(!pointers.has(e.pointerId)||!gesture)return;
+    const p=point(e);pointers.set(e.pointerId,p);
+    if(gesture.kind==='pinch'&&pointers.size>=2){
+     const a=[...pointers.values()],m=midpoint(a[0],a[1]);
+     scale=clamp(gesture.scale*distance(a[0],a[1])/gesture.dist,1,12);
+     const k=scale/gesture.scale;dx=m.x-(gesture.mid.x-gesture.dx)*k;dy=m.y-(gesture.mid.y-gesture.dy)*k;paint();
+    }else if(gesture.kind==='drag'){
+     const x=p.x-gesture.start.x,y=p.y-gesture.start.y;
+     if(Math.hypot(x,y)>7)gesture.moved=true;
+     if(scale>1.001){dx=gesture.dx+x;dy=gesture.dy+y;paint();}
+    }
+   });
+   function endPointer(e,cancel=false){
+    if(!pointers.has(e.pointerId))return;
+    const p=point(e),g=gesture;const wasSingle=pointers.size===1;
+    pointers.delete(e.pointerId);try{if(canvas.hasPointerCapture(e.pointerId))canvas.releasePointerCapture(e.pointerId);}catch{}
+    if(!cancel&&wasSingle&&g?.kind==='drag'){
+     const x=p.x-g.start.x,y=p.y-g.start.y,elapsed=performance.now()-g.time;
+     if(g.swipe&&scale<=1.001&&elapsed<650&&Math.abs(x)>65&&Math.abs(x)>Math.abs(y)*1.5){show(index+(x<0?1:-1));lastTap=null;}
+     else if(!g.moved&&elapsed<350&&e.pointerType!=='mouse'){
+      if(lastTap&&performance.now()-lastTap.time<320&&Math.hypot(p.x-lastTap.x,p.y-lastTap.y)<32){zoomTo(scale>1.001?1:2.5,p.x,p.y);lastTap=null;}
+      else lastTap={...p,time:performance.now()};
+     }else lastTap=null;
+    }
+    beginGesture();if(!pointers.size)canvas.classList.remove('sr-gallery-dragging');
+   }
+   canvas.addEventListener('pointerup',e=>endPointer(e));canvas.addEventListener('pointercancel',e=>endPointer(e,true));canvas.addEventListener('lostpointercapture',e=>endPointer(e,true));
+   canvas.addEventListener('wheel',e=>{e.preventDefault();const p=point(e),delta=e.deltaY*(e.deltaMode===1?16:e.deltaMode===2?canvas.clientHeight:1);zoomTo(scale*Math.exp(-clamp(delta,-240,240)*.003),p.x,p.y);},{passive:false});
+   canvas.addEventListener('dblclick',e=>{e.preventDefault();const p=point(e);zoomTo(scale>1.001?1:2.5,p.x,p.y);});
+   large.draggable=false;
+   function render(){
+    const img=imgs[index],ua=localImage(img.dataset.aoLocalizedSvg),en=localImage(img.dataset.aoOriginalPng),paired=Boolean(ua&&en);
+    translation.hidden=!paired;translation.textContent=original?'UA':'EN';translation.setAttribute('aria-pressed',String(original));
+    const label=original?(uk?'Показати українську ілюстрацію':'Show localized image'):(uk?'Показати оригінальну ілюстрацію':'Show original image');translation.setAttribute('aria-label',label);translation.title=label;
+    const description=img.alt||'';large.alt=description;caption.textContent='';caption.hidden=true;notice.hidden=true;
+    // Preserve accessible alt but never repeat automatic article titles below images.
+    scale=1;dx=dy=0;bw=bh=0;paint();
+    const src=paired?(original?en:ua):localImage(img.getAttribute('src'));large.src=src;
+    if(large.complete&&large.naturalWidth)measure();
+   }
+   function show(i){if(i<0||i>=imgs.length)return;index=i;original=false;lastTap=null;count.textContent=(index+1)+' / '+imgs.length;prev.disabled=index===0;next.disabled=index===imgs.length-1;render();}
+   const group=(cls,...nodes)=>{const g=document.createElement('div');g.className=cls;g.append(...nodes);return g;};
+   close.autofocus=true;toolbar.append(group('sr-gallery-pagination',prev,count,next),group('sr-gallery-tools',reduce,level,magnify,fit,translation),close);canvas.append(large);dlg.append(toolbar,canvas,caption,notice);document.body.append(dlg);
+   large.addEventListener('load',()=>{notice.hidden=true;measure();});
    large.addEventListener('error',()=>{if(dlg.open){notice.textContent=uk?'Не вдалося завантажити ілюстрацію.':'Image could not be loaded.';notice.hidden=false;}});
-   dlg.addEventListener('close',()=>{large.removeAttribute('src');active?.focus({preventScroll:true});});
-   dlg.addEventListener('keydown',e=>{if(e.altKey||e.ctrlKey||e.metaKey||e.shiftKey||e.target===canvas&&zoom)return;if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();show(index+(e.key==='ArrowLeft'?-1:1));}});
+   if(window.ResizeObserver)new ResizeObserver(measure).observe(canvas);else addEventListener('resize',measure);
+   dlg.addEventListener('close',()=>{large.removeAttribute('src');pointers.clear();gesture=null;lastTap=null;canvas.classList.remove('sr-gallery-dragging');if(locked){document.documentElement.classList.remove('sr-gallery-open');locked=false;}active?.focus({preventScroll:true});});
+   dlg.addEventListener('keydown',e=>{
+    if(e.altKey||e.ctrlKey||e.metaKey)return;
+    if(['+','=','-','0','Home'].includes(e.key)){e.preventDefault();if(e.key==='-' )zoomTo(scale/1.5);else if(e.key==='0'||e.key==='Home')resetView();else zoomTo(scale*1.5);return;}
+    if(!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(e.key))return;
+    if(e.target===canvas&&scale>1.001){e.preventDefault();dx+=(e.key==='ArrowLeft'?60:e.key==='ArrowRight'?-60:0);dy+=(e.key==='ArrowUp'?60:e.key==='ArrowDown'?-60:0);paint();}
+    else if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();show(index+(e.key==='ArrowLeft'?-1:1));}
+   });
    for(const [i,img] of imgs.entries()){
     img.classList.add('sr-tappable-image');img.tabIndex=0;img.setAttribute('role','button');img.setAttribute('aria-haspopup','dialog');img.setAttribute('aria-label',(uk?'Збільшити ілюстрацію: ':'Enlarge image: ')+(img.alt||String(i+1)));
-    const open=()=>{active=img;dlg.showModal();show(i);close.focus();};img.addEventListener('click',open);img.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();open();}});
+    const open=()=>{active=img;dlg.showModal();document.documentElement.classList.add('sr-gallery-open');locked=true;show(i);close.focus({preventScroll:true});requestAnimationFrame(measure);};img.addEventListener('click',open);img.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();open();}});
    }
    // Remove only graphical label text actually repeated in the localized SVG.
    // Keep the source in the DOM as the accessible description; clinical notes

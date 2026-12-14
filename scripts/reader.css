@@ -675,3 +675,27 @@ html.sr-fullscreen-child,html.sr-fullscreen-child body{min-height:100%;margin:0;
 /* R26 — no auto-generated alt/provenance captions in clinical reading flow. */
 .sr-ui-ready main [data-sr-auto-alt],.sr-ui-ready main .ua-source-alt,.sr-ui-ready .ao-caption-toggle{display:none!important}
 .sr-gallery-caption[hidden]{display:none!important}
+
+
+/* R27 — gesture-aware, viewport-filling illustration workspace. */
+html.sr-gallery-open,html.sr-gallery-open body{overflow:hidden!important;overscroll-behavior:none}
+:root[data-ao-theme] body .sr-gallery[open]{box-sizing:border-box;display:flex;flex-direction:column;gap:8px;position:fixed;inset:0;width:min(96vw,1360px);height:94vh;height:94dvh;max-width:none;max-height:none;margin:auto;padding:10px;overflow:hidden;border-radius:16px}
+:root[data-ao-theme] body .sr-gallery-toolbar{position:relative;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px;flex:0 0 auto;padding:0;background:var(--sr-surface)}
+.sr-gallery-pagination,.sr-gallery-tools{display:flex;align-items:center;gap:4px;min-width:0}
+:root[data-ao-theme] body .sr-gallery-toolbar button{flex:0 0 44px;width:44px;height:44px;min-width:44px;min-height:44px;padding:0;margin:0}
+:root[data-ao-theme] body .sr-gallery-toolbar button.sr-gallery-close{margin-left:auto}
+.sr-gallery-level{min-width:42px;text-align:center;font-size:13px;font-variant-numeric:tabular-nums;white-space:nowrap}
+:root[data-ao-theme] body .sr-gallery-count{min-width:38px;font-size:13px}
+:root[data-ao-theme] body .sr-gallery .sr-gallery-canvas{position:relative;display:grid;place-items:center;flex:1 1 0;min-height:0;min-width:0;width:100%;max-height:none;overflow:hidden;touch-action:none;overscroll-behavior:none;user-select:none;-webkit-user-select:none;background:var(--sr-paper);border-radius:8px;cursor:zoom-in}
+:root[data-ao-theme] body .sr-gallery .sr-gallery-canvas.sr-gallery-zoom{cursor:grab}
+:root[data-ao-theme] body .sr-gallery .sr-gallery-canvas.sr-gallery-dragging.sr-gallery-zoom{cursor:grabbing}
+:root[data-ao-theme] body .sr-gallery .sr-gallery-canvas img{position:absolute;display:block;inset:auto;max-width:none;max-height:none;min-width:0;min-height:0;margin:0;padding:0;border:0;border-radius:0;object-fit:contain;transform-origin:center;pointer-events:none;user-select:none;-webkit-user-drag:none;background:var(--sr-paper)}
+:root[data-ao-theme] body .sr-gallery .sr-gallery-caption{display:none!important}
+.sr-gallery-status:not([hidden]){margin:0;padding:6px 8px;flex:0 0 auto}
+@media(max-width:760px){
+ :root[data-ao-theme] body .sr-gallery[open]{width:100%;height:100%;margin:0;border:0;border-radius:0;padding:max(8px,env(safe-area-inset-top,0px)) max(8px,env(safe-area-inset-right,0px)) max(8px,env(safe-area-inset-bottom,0px)) max(8px,env(safe-area-inset-left,0px));gap:6px}
+ :root[data-ao-theme] body .sr-gallery-toolbar{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"pagination close" "tools tools";gap:4px}
+ .sr-gallery-pagination{grid-area:pagination}.sr-gallery-tools{grid-area:tools;justify-content:center}.sr-gallery-close{grid-area:close;justify-self:end}
+}
+@media(max-width:760px) and (orientation:landscape){:root[data-ao-theme] body .sr-gallery-toolbar{display:flex;flex-wrap:wrap}}
+@media(prefers-reduced-motion:reduce){:root[data-ao-theme] body .sr-gallery[open]{animation:none!important}}

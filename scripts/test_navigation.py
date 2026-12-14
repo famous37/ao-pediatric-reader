@@ -87,6 +87,54 @@ def audit_r13(source,base,browser):
         assert audit.locator('main [data-sr-auto-alt]:visible').count()==0,(path,width)
         assert audit.evaluate('document.documentElement.scrollWidth<=innerWidth+2'),(path,width)
     audit.set_viewport_size({'width':390,'height':844})
+    # R27: real image fit, wheel zoom, mouse drag, keyboard and mobile pinch.
+    gallery_path='pages/pediatric-trauma/further-reading/healing-times.uk.html'
+    audit.goto(base+gallery_path,wait_until='load')
+    audit.locator('.sr-tappable-image').first.click()
+    canvas=audit.locator('.sr-gallery-canvas')
+    picture=canvas.locator('img')
+    audit.wait_for_function('e=>e.complete&&e.naturalWidth>0&&e.getBoundingClientRect().width>0',arg=picture.element_handle())
+    assert canvas.evaluate('e=>getComputedStyle(e).touchAction')=='none'
+    assert canvas.evaluate('e=>{const r=e.getBoundingClientRect(),p=e.querySelector("img").getBoundingClientRect();return p.width<=r.width+1&&p.height<=r.height+1}')
+    box=canvas.bounding_box()
+    audit.mouse.move(box['x']+box['width']/2,box['y']+box['height']/2)
+    audit.mouse.wheel(0,-220)
+    audit.wait_for_function('e=>Number(e.dataset.zoom)>1',arg=canvas.element_handle())
+    audit.locator('.sr-gallery button[aria-label="Збільшити"]').click()
+    old=picture.evaluate('e=>e.style.transform')
+    audit.mouse.move(box['x']+box['width']/2,box['y']+box['height']/2)
+    audit.mouse.down()
+    audit.mouse.move(box['x']+box['width']/2+45,box['y']+box['height']/2+45,steps=5)
+    audit.mouse.up()
+    assert picture.evaluate('e=>e.style.transform')!=old
+    canvas.press('0')
+    assert float(canvas.get_attribute('data-zoom'))==1
+    canvas.press('+')
+    assert float(canvas.get_attribute('data-zoom'))>1
+    audit.locator('.sr-gallery button[aria-label="Вмістити"]').click()
+    assert float(canvas.get_attribute('data-zoom'))==1
+    audit.keyboard.press('Escape')
+    assert not audit.locator('.sr-gallery').is_visible()
+    touch=browser.new_page(viewport={'width':390,'height':844},is_mobile=True,has_touch=True)
+    touch.goto(base+gallery_path,wait_until='load')
+    touch.locator('.sr-tappable-image').first.tap()
+    tc=touch.locator('.sr-gallery-canvas')
+    touch.wait_for_function('e=>e.querySelector("img").complete&&e.querySelector("img").naturalWidth>0',arg=tc.element_handle())
+    bounds=tc.bounding_box()
+    x=bounds['x']+bounds['width']/2;y=bounds['y']+bounds['height']/2
+    session=touch.context.new_cdp_session(touch)
+    def fingers(kind,spread):
+        points=[] if kind=='touchEnd' else [{'x':x-spread,'y':y,'id':1},{'x':x+spread,'y':y,'id':2}]
+        session.send('Input.dispatchTouchEvent',{'type':kind,'touchPoints':points})
+    fingers('touchStart',28)
+    fingers('touchMove',70)
+    fingers('touchEnd',0)
+    touch.wait_for_function('e=>Number(e.dataset.zoom)>1.5',arg=tc.element_handle())
+    touch.set_viewport_size({'width':320,'height':640})
+    assert touch.locator('.sr-gallery-toolbar button:visible').evaluate_all('els=>els.every(e=>{const r=e.getBoundingClientRect();return r.left>=-1&&r.right<=innerWidth+1&&r.height>=44})')
+    touch.locator('.sr-gallery button[aria-label="Закрити"]').tap()
+    assert not touch.locator('.sr-gallery').is_visible()
+    touch.close()
     def layout(page,context):
         assert page.evaluate('document.documentElement.scrollWidth <= innerWidth + 2'),context
         assert page.locator('.sr-top nav a').evaluate_all('els=>els.every(e=>parseFloat(getComputedStyle(e).fontSize)>=16)'),context
