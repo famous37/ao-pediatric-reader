@@ -4,6 +4,8 @@ on:
     branches: [main]
     paths:
       - 'site/**'
+      - 'scripts/import_browser.py'
+      - 'scripts/site-sha256.json'
       - 'scripts/build_navigation.py'
       - 'scripts/reader.css'
       - 'scripts/theme.js'
