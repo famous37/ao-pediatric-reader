@@ -7,6 +7,10 @@ function readerPath(url){
  try{return decodeURIComponent(url.pathname.slice(root.pathname.length));}catch{return null;}
 }
 // Bounded background work; a failing asset never blocks the remaining queue.
+function matchingParent(raw,from){
+ if(!from||!Array.isArray(raw))return null;
+ return raw.find(p=>p&&p.option===from&&typeof p.definition==='string'&&typeof p.diagnosis==='string')||null;
+}
 function assetQueue(limit){
  let running=0;const waiting=[];
  function pump(){
@@ -231,7 +235,7 @@ if(themeBar){
 }
 document.querySelectorAll('.sr-quick-close').forEach(b=>{b.classList.add('sr-icon-button');b.innerHTML=glyphs.close;});
 // One Ukrainian vocabulary for controls imported from the source chrome.
-const chromeLabels=uk?{'Contents':'Зміст','Search':'Пошук','Back':'Назад','Close':'Закрити','Read more':'Докладніше','View technique':'Переглянути методику','Choose treatment':'Вибрати методику','Treatment options':'Вибір лікування','Fracture definition':'Визначення перелому','Source and authors':'Джерело та автори','Reading settings':'Налаштування читання','Reading tools':'Налаштування читання','Decrease font size':'Зменшити розмір шрифту','Increase font size':'Збільшити розмір шрифту','Previous section':'Попередній розділ','Next section':'Наступний розділ','Image viewer':'Перегляд ілюстрацій','Fullscreen':'Повноекранний режим','Exit fullscreen':'Вийти з повноекранного режиму'}:{'Зміст':'Contents','Пошук':'Search','Назад':'Back','Закрити':'Close','Налаштування читання':'Reading settings'};
+const chromeLabels=uk?{'Skeleton':'Анатомія','Скелет':'Анатомія','Select treatment':'Вибір лікування','Select fracture type':'Виберіть тип перелому','Back to diagnosis':'До діагнозу','All treatment options':'Усі методи цього перелому','Clinical resources':'Клінічні матеріали','Anatomical map':'Анатомічна карта','Contents':'Зміст','Search':'Пошук','Back':'Назад','Close':'Закрити','Read more':'Докладніше','View technique':'Переглянути методику','Choose treatment':'Вибрати методику','Treatment options':'Вибір лікування','Fracture definition':'Визначення перелому','Source and authors':'Джерело та автори','Reading settings':'Налаштування читання','Reading tools':'Налаштування читання','Decrease font size':'Зменшити розмір шрифту','Increase font size':'Збільшити розмір шрифту','Previous section':'Попередній розділ','Next section':'Наступний розділ','Image viewer':'Перегляд ілюстрацій','Fullscreen':'Повноекранний режим','Exit fullscreen':'Вийти з повноекранного режиму'}:{'Скелет':'Anatomy','Анатомія':'Anatomy','Клінічні матеріали':'Clinical resources','Зміст':'Contents','Пошук':'Search','Назад':'Back','Закрити':'Close','Налаштування читання':'Reading settings'};
 function localizeChrome(){
  const controls=document.querySelectorAll('.sr-top a,.sr-top button,.sr-article-nav a,.sr-procedure-nav button,.ao-l14-bar button,.ao-l14-bar a,.ao-l14-bar summary,body>header nav a,.sr-reader-tools summary,.sr-gallery-toolbar button,.sr-quick-close,.sr-model-switch button,.sr-credits>summary,.sr-method-meta>summary');
  for(const el of controls){
@@ -256,7 +260,7 @@ if(main){
  // Restore exact treatment parent for shared techniques, including after language switching.
  const from=new URL(location.href).searchParams.get('sr-from');
  let parents=[];try{parents=JSON.parse(document.body.dataset.srParents||'[]');}catch{}
- const parent=parents.find(p=>p.option===from);
+ const parent=matchingParent(parents,from);
  if(parent){
   const crumbLinks=[...document.querySelectorAll('.sr-article-nav .sr-crumb a')];
   if(crumbLinks.length>1)crumbLinks[1].href=new URL(parent.diagnosis,root).href;
@@ -423,15 +427,24 @@ if(missing.length){
  }
 }
 
+let declaredTargets=null;try{const raw=document.body.getAttribute('data-sr-method-targets');if(raw!==null){const parsed=JSON.parse(raw);if(Array.isArray(parsed))declaredTargets=new Set(parsed);}}catch{}
+const optionPath=readerPath(safeURL(location.href));
+function addParentLink(a,legacy=false){
+ const target=safeURL(a.href),dest=readerPath(target);
+ if(!optionPath||dest===null||dest===optionPath)return;
+ if(declaredTargets?declaredTargets.has(dest):(legacy&&routes[optionPath]&&routes[dest])){target.searchParams.set('sr-from',optionPath);a.href=target.href;}
+}
+function routeKey(a){const u=safeURL(a.href);if(!u)return a.href;u.searchParams.delete('sr-from');return u.href;}
 for(const item of articles){
 item.classList.add('sr-method-card');
-const links=[...item.querySelectorAll('a[data-original-href]')].filter(a=>/^(Відкрити опис методики|Обрати методику|Choose treatment|Read more|View technique|Treatment technique)/i.test(a.textContent.trim()));
-for(const a of links){urls.add(a.href);a.classList.add('sr-method-cta');a.textContent=uk?'Вибрати методику':'Choose treatment';const target=safeURL(a.href),current=readerPath(safeURL(location.href)),destination=readerPath(target);if(current!==null&&destination!==null&&routes[current]&&routes[destination]){target.searchParams.set('sr-from',current);a.href=target.href;}}
+const links=[...item.querySelectorAll('a[data-original-href]')].filter(a=>/^(Відкрити опис методики|Обрати методику|Вибрати методику|Переглянути методику|Choose treatment|Read more|View technique|Treatment technique)/i.test(a.textContent.trim()));
+for(const a of links){urls.add(routeKey(a));a.classList.add('sr-method-cta');a.textContent=uk?'Вибрати методику':'Choose treatment';addParentLink(a,true);}
+if(declaredTargets)for(const a of item.querySelectorAll('a[href]'))addParentLink(a);
 const ratings=[...item.querySelectorAll('p')].filter(p=>/^(Рівень (?:навичок|хірургічної майстерності):|Оснащення:|Skill level:|Equipment:)/i.test(p.textContent.trim()));
 if(ratings.length){const d=document.createElement('details');d.className='sr-method-meta';const s=document.createElement('summary');s.textContent=lang==='uk'?'Навички та оснащення':'Skills and equipment';for(const p of ratings)p.textContent=p.textContent.replace(/\s*\((?:показник джерела|source indicator)\)/gi,'');d.append(s,...ratings);item.append(d);}
 for(const n of item.querySelectorAll('[data-source-lacuna="indications"]')){n.classList.add('sr-indication-note');}
 }
-for(const list of main.querySelectorAll(':scope > ul,:scope > ol')){const a=[...list.querySelectorAll('a[href]')];if(a.length>0&&a.every(x=>urls.has(x.href))&&list.querySelectorAll('li').length===a.length){list.dataset.srRedundant='true';const h=list.previousElementSibling;if(h?.matches('h2,h3')&&/^(Методики лікування|Treatment options|Treatment techniques)$/i.test(h.textContent.trim()))h.dataset.srRedundant='true';}}
+for(const list of main.querySelectorAll(':scope > ul,:scope > ol')){const a=[...list.querySelectorAll('a[href]')];if(a.length>0&&a.every(x=>urls.has(routeKey(x)))&&list.querySelectorAll('li').length===a.length){list.dataset.srRedundant='true';const h=list.previousElementSibling;if(h?.matches('h2,h3')&&/^(Методики лікування|Treatment options|Treatment techniques)$/i.test(h.textContent.trim()))h.dataset.srRedundant='true';}}
 }
 }
 if(main){
@@ -884,12 +897,12 @@ for(const summary of document.querySelectorAll('.sr-resource>summary,.sr-credits
 // R41: real return routes and source-specific editorial cleanup.
 if(main){
  const sourceArticle='https://www.drshlemko.com/2026/05/paediatric-fractures-dislocations-and.html';
- const diagnosis=document.querySelector('.sr-steps .sr-step:nth-child(2)[href]');
+ const diagnosis=document.querySelector('.sr-article-tabs a:first-child[href]')||document.querySelector('.sr-steps .sr-step:nth-child(2)[href]');
  const back=document.querySelector('.sr-article-nav .sr-back[href]');
  for(const node of main.querySelectorAll('[data-action="Back Navigation"]')){
   const label=(node.dataset.label||node.textContent).trim();
-  const isDiagnosis=/^(?:Go to diagnosis|(?:Перейти )?до діагнозу)$/iu.test(label);
-  const isReference=/^(?:Go to reference|Перейти до джерела)$/iu.test(label);
+  const isDiagnosis=/^(?:Go to diagnosis|Back to diagnosis|(?:Перейти |Повернутися )?до діагнозу)$/iu.test(label);
+  const isReference=/^(?:Go to reference|Back to reference|Перейти до джерела|До клінічних матеріалів)$/iu.test(label);
   if(!isDiagnosis&&!isReference)continue;
   const destination=isDiagnosis?(diagnosis||back):back;
   if(!destination){node.dataset.srRedundant='true';continue;}

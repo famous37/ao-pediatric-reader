@@ -68,7 +68,7 @@ def nav_row(page,lang,target,items):
 def crumb(page,lang,items):
     return '<nav class="sr-crumb" aria-label="'+T(lang,'Шлях до розділу','Breadcrumb')+'">'+a(page,home(lang),T(lang,'Головна','Home'))+''.join('<span aria-hidden="true">›</span>'+ (a(page,p,l) if p else '<span aria-current="page">'+E(l)+'</span>') for p,l in items)+'</nav>'
 def steps(page,lang,r=None,card=None,stage=1):
-    vals=[(home(lang),T(lang,'Скелет','Skeleton')),(diagnosis_page(r,lang,card) if r else None,T(lang,'Діагноз','Diagnosis')),(card['links'][lang][1] if card else None,T(lang,'Вибір лікування','Treatment options')),(page if card and stage==4 else None,T(lang,'Методика','Technique'))]
+    vals=[(home(lang),T(lang,'Анатомія','Anatomy')),(diagnosis_page(r,lang,card) if r else None,T(lang,'Діагноз','Diagnosis')),(card['links'][lang][1] if card else None,T(lang,'Вибір лікування','Treatment options')),(page if card and stage==4 else None,T(lang,'Методика','Technique'))]
     out=[]
     for i,(p,l) in enumerate(vals,1):
         cl='sr-step'+(' sr-active' if i==stage else ' sr-completed' if i<stage else '')
@@ -616,6 +616,11 @@ def main():
         body+='<details class="sr-resource sr-directory-group" id="author-clinical-resource"><summary><span>'+T(lang,'Практичний клінічний посібник','Practical clinical guide')+'</span></summary><ul class="sr-directory-items"><li><a href="https://www.drshlemko.com/2026/05/paediatric-fractures-dislocations-and.html" rel="noopener noreferrer">'+T(lang,'Дитячі переломи, вивихи та ушкодження: вікова таблиця лікування — В. Шлемко','Paediatric fractures, dislocations and injuries: age-stratified management — V. Shlemko')+'</a></li></ul></details>'
         body+='</div>'
         write(out,page,shell(page,lang,T(lang,'Загальні принципи','Principles'),body,f'navigation/{"en" if lang=="uk" else "uk"}/topics.html'))
+    # Reverse map for exact shared-technique navigation, independent of link label.
+    option_targets=defaultdict(set)
+    for target,parents in treatment_parents.items():
+        for c in parents:
+            option_targets[c['links'][meta[target]['lang']][1]].add(target)
     # Landing and old start links remain valid; language route is explicit.
     write(out,'index.html',home_html('index.html','uk'));write(out,'start.html',home_html('start.html','uk'))
     # Preserve source clinical main exactly except an anchor/optional link inserted before it.
@@ -651,7 +656,7 @@ def main():
         # Strip only technical header metadata; preserve authors, navigation to source and clinical cautions.
         match=re.search(r'<body\b[^>]*>',old,re.I);assert match,path
         parents=[{'option':c['links'][lang][1],'definition':c['links'][lang][0],'diagnosis':diagnosis_page(c['r'],lang,c),'title':c['titles'][lang]} for c in candidates]
-        old=old[:match.start()]+match.group(0)[:-1]+' data-sr-parents="'+E(json.dumps(parents,ensure_ascii=False,separators=(',',':')))+'" data-sr-stage="'+str(stage)+'" data-sr-options="'+('true' if card_stage and stage==3 else 'false')+'">'+extra+old[match.end():]
+        old=old[:match.start()]+match.group(0)[:-1]+' data-sr-parents="'+E(json.dumps(parents,ensure_ascii=False,separators=(',',':')))+'" data-sr-method-targets="'+E(json.dumps(sorted(option_targets.get(path,())) ,ensure_ascii=False,separators=(',',':')))+'" data-sr-stage="'+str(stage)+'" data-sr-options="'+('true' if card_stage and stage==3 else 'false')+'">'+extra+old[match.end():]
         # Normalize the presentation viewport without touching clinical main markup.
         old=re.sub(r'(<meta\b[^>]*\bname=["\']viewport["\'][^>]*>)',lambda m: re.sub(r'\bcontent=["\'][^"\']*["\']','content="width=device-width,initial-scale=1,viewport-fit=cover"',m.group(0),count=1),old,count=1,flags=re.I)
         # Language and theme belong to the reader shell, not the source article.

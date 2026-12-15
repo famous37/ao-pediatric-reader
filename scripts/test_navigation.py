@@ -50,6 +50,14 @@ def audit_r13(source,base,browser):
         switch=doc.select_one('.sr-language')
         assert switch and target(a,switch['href'])==(b,''), a
     assert preview_pages>0
+    # Verify every declared technique destination has an exact reciprocal parent.
+    parents_by_path={path:json.loads(parse(path).body.get('data-sr-parents','[]')) for path in pairs}
+    for path in pairs:
+        targets=json.loads(parse(path).body.get('data-sr-method-targets','[]'))
+        assert len(targets)==len(set(targets)),path
+        for dest in targets:
+            assert dest in pairs and any(p['option']==path for p in parents_by_path[dest]),(path,dest)
+            assert pairs[dest] in pairs
     for path in pairs:
         doc=parse(path)
         assert len(doc.select('head meta[charset]'))==1,path
