@@ -8,7 +8,33 @@ if(!form||!q||!section||!status||!results||!more||!configNode)return;
 const config=JSON.parse(configNode.textContent);
 const en=document.documentElement.lang==='en',L=config.labels,root=new URL(config.root,location.href);
 const PAGE=30;
-const norm=s=>String(s).normalize('NFKC').toLowerCase().replace(/[’‘ʼ`´]/g,"'").replace(/[‐‑‒–—−]/g,'-').replace(/\s+/g,' ').trim();
+const fold=s=>String(s).normalize('NFKC').toLowerCase().replace(/[’‘ʼ`´]/g,"'").replace(/[‐‑‒–—−]/g,'-');
+const norm=s=>fold(s).replace(/\s+/g,' ').trim();
+// Match normalized text while retaining offsets into the exact original display text.
+function mappedText(text){
+ let value='',starts=[],ends=[],pos=0;
+ for(const ch of String(text)){
+  const end=pos+ch.length;
+  for(const c of fold(ch)){
+   const space=/\s/u.test(c);
+   if(space&&(!value||value.endsWith(' '))){if(value)ends[ends.length-1]=end;continue;}
+   const piece=space?' ':c;
+   value+=piece;
+   for(let i=0;i<piece.length;i++){starts.push(pos);ends.push(end);}
+  }
+  pos=end;
+ }
+ return {value,starts,ends};
+}
+function matchRanges(text,t){
+ const map=mappedText(text),marks=[];
+ for(const word of t){
+  if(!word)continue;
+  let p=map.value.indexOf(word);
+  while(p>=0){marks.push([map.starts[p],map.ends[p+word.length-1]]);p=map.value.indexOf(word,p+word.length);}
+ }
+ return marks.sort((a,b)=>a[0]-b[0]||b[1]-a[1]);
+}
 const terms=v=>[...new Set(norm(v).split(' ').filter(Boolean))];
 const regionOf=path=>{for(const [slug] of config.regions){if(path.includes('/'+slug+'/')||path.endsWith('/'+slug+'.html')||path.endsWith('/'+slug+'.uk.html'))return slug;}return 'general';};
 const labelOf=Object.fromEntries([...config.regions,['general',config.general]]);
@@ -21,8 +47,12 @@ for(const [slug,label] of [...config.regions,['general',config.general]]){if(!us
 if(lang)lang.value=en?'en':'uk';
 function score(x,t){let n=0;for(const w of t){const a=x.hay[0].includes(w),b=x.hay[1].includes(w);if(!a&&!b)return -1;n+=a?8:1;}return n;}
 function search(value,region){const t=terms(value);if(!t.length)return [];const out=[];for(const x of index){if(region&&x.region!==region)continue;const s=score(x,t);if(s>=0)out.push({x,s});}const seen=new Set();return out.sort((a,b)=>b.s-a.s||a.x.i-b.x.i).map(r=>r.x).filter(x=>{const k=x.path.split('#')[0];const d=x.title+'\u0000'+x.text.slice(0,400);if(seen.has(k)||seen.has(d))return false;seen.add(k);seen.add(d);return true;});}
-function snippet(text,t){const low=text.toLowerCase();let first=Infinity;for(const w of t){const p=low.indexOf(w);if(p>=0)first=Math.min(first,p);}const start=Number.isFinite(first)?Math.max(0,first-70):0,end=Math.min(text.length,start+240);return (start?'…':'')+text.slice(start,end)+(end<text.length?'…':'');}
-function highlight(node,text,t){const low=text.toLowerCase(),marks=[];for(const w of t){if(w.length<2)continue;let p=low.indexOf(w);while(p>=0){marks.push([p,p+w.length]);p=low.indexOf(w,p+w.length);}}marks.sort((a,b)=>a[0]-b[0]);let pos=0;for(const [s,e] of marks){if(s<pos)continue;if(s>pos)node.append(text.slice(pos,s));const m=document.createElement('mark');m.textContent=text.slice(s,e);node.append(m);pos=e;}if(pos<text.length)node.append(text.slice(pos));}
+function snippet(text,t){const ranges=matchRanges(text,t),first=ranges.length?ranges[0][0]:0;const start=Math.max(0,first-70),end=Math.min(text.length,start+240);return (start?'…':'')+text.slice(start,end)+(end<text.length?'…':'');}
+function highlight(node,text,t){
+ const marks=matchRanges(text,t.filter(w=>w.length>=2));let pos=0;
+ for(const [s,e] of marks){if(s<pos)continue;if(s>pos)node.append(text.slice(pos,s));const m=document.createElement('mark');m.textContent=text.slice(s,e);node.append(m);pos=e;}
+ if(pos<text.length)node.append(text.slice(pos));
+}
 const params=()=>{const p=new URLSearchParams();if(q.value.trim())p.set('q',q.value);if(section.value)p.set('section',section.value);return p;};
 const switcher=document.querySelector('.sr-top .sr-language');
 function updateSwitch(){if(!switcher)return;const u=new URL(switcher.getAttribute('href'),location.href);u.search=params().toString();switcher.href=u.href;}

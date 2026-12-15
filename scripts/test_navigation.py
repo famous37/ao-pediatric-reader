@@ -473,6 +473,22 @@ def audit_r13(source,base,browser):
     child.locator('.sr-fullscreen').click()
     fallback.locator('.sr-fullscreen-host').wait_for(state='detached')
     fallback.close()
+    # R46: full-screen mode preserves the reader's location on the same clinical page.
+    reading=browser.new_page(viewport={'width':390,'height':844},is_mobile=True,has_touch=True,reduced_motion='reduce')
+    reading.add_init_script("Object.defineProperty(HTMLElement.prototype,'requestFullscreen',{value:undefined,configurable:true});Object.defineProperty(HTMLElement.prototype,'webkitRequestFullscreen',{value:undefined,configurable:true});")
+    reading.goto(base+'pages/pediatric-trauma/further-reading/the-physis.uk.html',wait_until='load')
+    reading.locator('html.sr-ui-ready').wait_for()
+    reading.evaluate("scrollTo(0,1200)")
+    reading.wait_for_function("document.querySelector('.sr-top').classList.contains('sr-nav-away')")
+    reading.evaluate("scrollTo(0,1000)")
+    reading.wait_for_function("!document.querySelector('.sr-top').classList.contains('sr-nav-away')")
+    reading.locator('.sr-fullscreen').click()
+    reading.wait_for_function("document.querySelector('iframe.sr-fullscreen-frame')?.contentWindow?.scrollY>700")
+    child=reading.frame_locator('iframe.sr-fullscreen-frame')
+    child.locator('.sr-fullscreen').click()
+    reading.locator('.sr-fullscreen-host').wait_for(state='detached')
+    reading.wait_for_function("scrollY>700")
+    reading.close()
     # Embedded reader: same-origin fixture reproduces a narrow host iframe.
     for lang in ['ua','en']:
         audit.set_content('<iframe title="Reader" allow="fullscreen" allowfullscreen width="390" height="700" src="'+base+lang+'/"></iframe>')

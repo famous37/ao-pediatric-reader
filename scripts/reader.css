@@ -899,3 +899,13 @@ html.sr-gallery-open,html.sr-gallery-open body{overflow:hidden!important;overscr
  :root[data-ao-theme] body>.sr-top .sr-scroll-context{padding-block:2px;}
  :root[data-ao-theme] body>.sr-top .sr-scroll-context :is(a,button){min-height:44px;}
 }
+
+/* R46 — legibility and consistency of clinical navigation and controls. */
+:root[data-ao-theme] body :is(.sr-top,.sr-procedure-nav,.sr-scroll-context){-webkit-tap-highlight-color:transparent;}
+:root[data-ao-theme] body :is(.sr-procedure-nav button,.sr-quick-close,.sr-gallery-toolbar button,.sr-fullscreen,.sr-theme button){min-width:44px;min-height:44px;}
+:root[data-ao-theme] body :is(.sr-procedure-nav button,.sr-gallery-toolbar button,.sr-quick-close){border-radius:var(--sr-control-radius,10px);}
+:root[data-ao-theme] body :is(.sr-procedure-nav button,.sr-gallery-toolbar button):disabled{cursor:default;opacity:.55;}
+:root[data-ao-theme] body .sr-search-status{font-variant-numeric:tabular-nums;}
+:root[data-ao-theme] body .sr-procedure-count,:root[data-ao-theme] body .sr-gallery-count{font-variant-numeric:tabular-nums;}
+:root[data-ao-theme] body .sr-search-results mark{font-weight:inherit;padding:0 .08em;border-radius:3px;}
+:root[data-ao-theme] body main.article :is(h2[id],h3[id]){scroll-margin-top:calc(var(--sr-sticky-clearance) + 20px);}
