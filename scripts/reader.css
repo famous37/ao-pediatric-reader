@@ -1006,5 +1006,5 @@ html.sr-art-unavailable[data-ao-theme] body [data-map-fallback]{display:block!im
 /* R58: compact primary navigation; preserve 44px touch targets and full labels. */
 @media(max-width:380px){
  :root[data-ao-theme] body>.sr-top nav{grid-template-columns:minmax(0,1.1fr) minmax(0,1.15fr) minmax(0,.9fr) 44px;}
- :root[data-ao-theme] body>.sr-top nav a{font-size:15px;line-height:1.25;padding:4px 2px;min-height:44px;overflow-wrap:normal;word-break:normal;}
+ :root[data-ao-theme] body>.sr-top nav a{font-size:16px;line-height:1.25;padding:4px 2px;min-height:44px;overflow-wrap:normal;word-break:normal;}
 }
