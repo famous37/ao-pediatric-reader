@@ -241,6 +241,7 @@ if(main){
  // R24: remove numbered figure provenance from the reading flow, never clinical captions.
  const figureProvenance=/^(?:(?:Англомовний|Англійський) оригінал|Оригінал англійською|English original|Original English(?: image)?|Original image|Оригінальне зображення|Оригінал (?:ілюстрації|PNG)|Двомовна графічна копія|Bilingual graphic copy)\s*(?:№|#|No\.?)\s*\d+(?:\s*\(UA\/EN\))?[\s.]*$/iu;
  const compactLabel=n=>n.textContent.replace(/\s+/g,' ').trim();
+ const protectedClinical=n=>Boolean(n.closest('[data-clinical-warning]')||n.querySelector('[data-clinical-warning]'));
  for(const a of main.querySelectorAll('a[href]')){
   if(!figureProvenance.test(compactLabel(a)))continue;
   a.dataset.srRedundant='true';
@@ -264,7 +265,7 @@ if(main){
  // disclosure, never as a full-width clinical warning. Preserve actual clinical notes.
  const technicalFigureNote=/^(?:Редакційна примітка\s*:\s*)?(?:Деякі вихідні alt-описи помилково стосуються щелепно-лицевої хірургії\. Позначено під відповідними рисунками; графічні файли не замінено\.|Окремі описи ілюстрацій у джерелі стосуються іншої анатомічної ділянки\. Перевіряйте їх відповідність клінічному контексту\.)$/iu;
  const archiveTechnical=(node)=>{
-  if(node.closest('[data-clinical-warning]')||node.querySelector('a,img,table'))return false;
+  if(protectedClinical(node)||node.querySelector('a,img,table'))return false;
   // Pure metadata stays in the immutable source HTML, not in any visible UI.
   node.dataset.srRedundant='true';node.dataset.srTechnical='true';return true;
  };
@@ -272,16 +273,18 @@ if(main){
  const correct=/^(?:Редакційний (?:візуальний )?опис(?: рисунка)?\s*(?:\(UA\))?|Графічна легенда\s*\(UA\))\s*:\s*/i;
  // R36: concise clinical cautions, never suppress a substantive discrepancy.
  for(const note of main.querySelectorAll('.editorial-note,.ua-clinical-editorial,.ua-editorial > p,:scope > p')){
+   if(protectedClinical(note))continue;
    const copy=compactLabel(note);
    if(technicalFigureNote.test(copy)&&archiveTechnical(note))continue;
    const bridgeMismatch=/^(?:Редакційна примітка\s*:\s*)?картка лікування в оригіналі називає мостоподібний остеосинтез,\s*але альтернативний опис останньої ілюстрації\s*[—–-]\s*компресійний остеосинтез\.\s*Обидва формулювання збережено окремо;\s*перевіряти відповідну методику\.?$/iu;
    if(bridgeMismatch.test(copy)&&!note.querySelector('a,img,table')){
      note.textContent='Ілюстрація: опис у джерелі не відповідає назві методики. Звірте її з описом мостоподібного остеосинтезу.';
-     note.classList.add('sr-compact-caution','sr-verified-mismatch');
+     note.classList.add('sr-compact-caution','sr-verified-mismatch');note.dataset.clinicalWarning='true';
    }
    else if(!note.querySelector('a,img,table')&&/^(?:Редакційна примітка\s*:\s*)?(?:Формулювання англомовного джерела збережено в EN|Оригінальну мініатюру збережено|Оригінальний опис збережено без змін|Оригінальний опис перекладено без підміни|Оригінальні зображення збережено без змін|Графічні файли не замінено|Original image preserved|Original wording retained)\.?$/iu.test(copy))note.dataset.srRedundant='true';
  }
  for(const note of main.querySelectorAll('.editorial-note,.ua-clinical-editorial')){
+   if(protectedClinical(note))continue;
    const walker=document.createTreeWalker(note,NodeFilter.SHOW_TEXT);let first=walker.nextNode();while(first&&!first.nodeValue.trim())first=walker.nextNode();
    if(first)first.nodeValue=first.nodeValue.replace(/^\s*(Редакційна примітка|Editorial note)\s*:\s*/i,'').replace(/^\s*Графічна легенда\s*\(UA\)\s*:\s*/i,'Позначення: ');
    if(note.matches('.ua-clinical-editorial'))for(const a of note.querySelectorAll('a')){
@@ -310,7 +313,7 @@ if(main){
     // A source alt known to be incorrect must never silently become a clinical caption.
     // Keep a compact visible warning if a verified replacement is not present.
     if(!corrected&&!parent.querySelector(':scope > .sr-image-caution')){
-     const warning=document.createElement('p');warning.className='sr-image-caution';
+     const warning=document.createElement('p');warning.className='sr-image-caution';warning.dataset.clinicalWarning='true';
      warning.textContent='Опис джерела не відповідає ілюстрації. Потрібна клінічна перевірка.';
      img.after(warning);
     }
@@ -574,7 +577,7 @@ if(main){
     else if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();show(index+(e.key==='ArrowLeft'?-1:1));}
    });
    for(const [i,img] of imgs.entries()){
-    img.classList.add('sr-tappable-image');img.tabIndex=0;if(img.hasAttribute('title')&&/^(?:[\w-]+_){2,}[\w.-]+$/u.test(img.title))img.removeAttribute('title');img.setAttribute('role','button');img.setAttribute('aria-haspopup','dialog');img.setAttribute('aria-label',(uk?'Збільшити ілюстрацію: ':'Enlarge image: ')+(img.alt||String(i+1)));
+    img.classList.add('sr-tappable-image');img.tabIndex=0;if(img.hasAttribute('title')&&/^(?:[\w-]+_){2,}[\w.-]+$/u.test(img.title)){img.dataset.srSourceTitle=img.title;img.removeAttribute('title');}img.setAttribute('role','button');img.setAttribute('aria-haspopup','dialog');img.setAttribute('aria-label',(uk?'Збільшити ілюстрацію: ':'Enlarge image: ')+(img.alt||String(i+1)));
     const open=()=>{active=img;dlg.showModal();document.documentElement.classList.add('sr-gallery-open');locked=true;show(i);close.focus({preventScroll:true});requestAnimationFrame(measure);};img.addEventListener('click',open);img.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();open();}});
    }
    // Remove only graphical label text actually repeated in the localized SVG.
@@ -620,15 +623,6 @@ if(main){
   }
  }
 
- // R31: preserve clinical tables and their semantics, isolate horizontal scrolling.
- for(const table of main.querySelectorAll('table')){
-  if(table.closest('.sr-table-scroll')||table.parentElement?.closest('table'))continue;
-  const wrap=document.createElement('div');wrap.className='sr-table-scroll';
-  table.before(wrap);wrap.append(table);
-  const label=table.caption?.textContent.trim()||table.getAttribute('aria-label')||(uk?'Клінічна таблиця':'Clinical table');
-  const update=()=>{const overflow=wrap.scrollWidth>wrap.clientWidth+2;if(overflow){wrap.tabIndex=0;wrap.setAttribute('role','region');wrap.setAttribute('aria-label',label);}else{wrap.removeAttribute('tabindex');wrap.removeAttribute('role');wrap.removeAttribute('aria-label');}};
-  if(window.ResizeObserver)new ResizeObserver(update).observe(wrap);else window.addEventListener('resize',update);update();
- }
  // R37: place a verified illustration discrepancy next to the actual method,
  // not above the entire treatment directory. Never remove the clinical warning.
  for(const note of main.querySelectorAll('.sr-verified-mismatch')){
@@ -877,7 +871,7 @@ if(main){
    ['Стопа','Foot','Плеснові кістки','Metatarsals',21,'Скоротити строк у дітей до 6 років','Shorten if age under 6','','35'],
    ['Стопа','Foot','Фаланги','Phalanges',14,'','','','21']
   ];
-  const figure=main.querySelector('img[data-image-id="ab501f1f42c58dc15597"],img[title="00_Essential_Concepts_Ped_Fracturecare_X080_i020"]');
+  const figure=main.querySelector('img[data-image-id="ab501f1f42c58dc15597"],img[title="00_Essential_Concepts_Ped_Fracturecare_X080_i020"],img[data-sr-source-title="00_Essential_Concepts_Ped_Fracturecare_X080_i020"]');
   if(figure){
    const block=document.createElement('div');block.className='sr-healing-reference';
    const title=document.createElement('h3');title.textContent=uk?'Орієнтовні строки (дні)':'Approximate intervals (days)';block.append(title);
@@ -904,6 +898,28 @@ for(const link of document.querySelectorAll('.sr-resource li > a[href],.sr-topic
 for(const summary of document.querySelectorAll('.sr-resource > summary')){
  if(summary.querySelector('.sr-disclosure-icon'))continue;
  const arrow=document.createElement('span');arrow.className='sr-disclosure-icon';arrow.setAttribute('aria-hidden','true');arrow.innerHTML=glyphs.right;summary.append(arrow);
+}
+// R48: use a single scroll wrapper and semantic naming across every table surface.
+for(const [index,table] of [...document.querySelectorAll('main table')].entries()){
+ if(table.parentElement?.closest('table'))continue;
+ let wrap=table.closest('.sr-table-scroll,.sr-table');
+ if(!wrap){wrap=document.createElement('div');table.before(wrap);wrap.append(table);}
+ wrap.classList.add('sr-table-scroll');
+ const label=table.caption?.textContent.trim()||table.getAttribute('aria-label')||(uk?'Таблиця ':'Table ')+(index+1);
+ const update=()=>{
+  const overflow=wrap.scrollWidth>wrap.clientWidth+2;
+  wrap.classList.toggle('sr-table-overflow',overflow);
+  if(overflow){wrap.tabIndex=0;wrap.setAttribute('role','region');wrap.setAttribute('aria-label',label);}
+  else if(document.activeElement!==wrap){wrap.removeAttribute('tabindex');wrap.removeAttribute('role');wrap.removeAttribute('aria-label');}
+ };
+ if(window.ResizeObserver){const ro=new ResizeObserver(update);ro.observe(wrap);ro.observe(table);}else addEventListener('resize',update);
+ wrap.addEventListener('blur',update);update();
+}
+// Protected clinical cautions take precedence over legacy presentation flags.
+for(const warning of document.querySelectorAll('main [data-clinical-warning]')){
+ for(let n=warning;n&&n!==mainLandmark;n=n.parentElement){
+  delete n.dataset.srRedundant;delete n.dataset.srTechnical;delete n.dataset.srEditorialPanel;delete n.dataset.srAutoAlt;
+ }
 }
 localizeChrome();document.dispatchEvent(new Event('sr-route-change'));consumeReadingPosition();
 document.documentElement.classList.add('sr-ui-ready');

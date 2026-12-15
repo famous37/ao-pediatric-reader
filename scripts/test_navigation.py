@@ -822,6 +822,8 @@ def run():
                 assert not legend.is_visible()
                 assert page.locator('.sr-figure-open:visible,.ao-l14-image-button:visible').count()==0
                 assert page.locator('.ua-clinical-editorial:visible').filter(has_text='компартмент-синдрому').count()>0
+                assert page.locator('main [data-clinical-warning]').evaluate_all("els=>els.every(e=>!e.closest('[data-sr-redundant],[data-sr-editorial-panel],[data-sr-technical]'))")
+                assert page.locator('main table').evaluate_all("els=>els.every(t=>t.closest('.sr-table-scroll')||t.parentElement.closest('table'))")
                 page.locator('#sr-procedure-select').select_option(index=1)
                 section_id=page.locator('#sr-procedure-select').input_value()
                 assert page.url.endswith('#'+section_id)
