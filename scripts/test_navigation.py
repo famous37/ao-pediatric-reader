@@ -725,7 +725,8 @@ def audit_r43(source,base,browser):
         tops=mobile.locator('.sr-top nav a').evaluate_all('els=>els.filter(e=>e.getClientRects().length).map(e=>Math.round(e.getBoundingClientRect().top))')
         assert len(set(tops))==1,(path,tops)
         heights=mobile.locator('.sr-top nav a').evaluate_all('els=>els.filter(e=>e.getClientRects().length).map(e=>e.getBoundingClientRect().height)')
-        assert max(heights)<60,(path,heights)
+        assert min(heights)>=44 and max(heights)<60,(path,heights)
+        assert mobile.locator('.sr-top nav a').evaluate_all('els=>els.every(e=>e.scrollWidth<=e.clientWidth+1)'),path
         assert mobile.evaluate('document.documentElement.scrollWidth <= innerWidth + 2'),path
     mobile.close();page.close()
     print('R43: shared shell on every page, catalogue redirects, unique breadcrumbs and region-filtered search verified.')
