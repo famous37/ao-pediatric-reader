@@ -1,0 +1,22 @@
+name: Static reader review (no build)
+on:
+  push:
+    branches: [ui-r44-review]
+    paths:
+      - 'scripts/**'
+      - '.github/workflows/static-reader-review.yml'
+permissions:
+  contents: read
+jobs:
+  syntax-and-integrity:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check Python and JavaScript syntax only
+        run: |
+          python3 -m py_compile scripts/import_browser.py scripts/build_navigation.py scripts/test_navigation.py
+          node --check scripts/theme.js
+          node --check scripts/search.js
+      - name: Check immutable clinical corpus
+        run: python3 scripts/import_browser.py --verify site

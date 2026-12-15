@@ -79,7 +79,10 @@ for(const a of document.querySelectorAll('main a[href],header a[href]')){
  if(catalog&&REGIONS.has(catalog[1])){const to=new URL('navigation/'+(uk?'uk':'en')+'/'+catalog[1]+'.html',root);to.hash=u.hash;a.href=to.href;continue;}
  if(routes[path]&&(uk?!path.endsWith('.uk.html'):path.endsWith('.uk.html'))){
   if(/^(EN\s*·|UA\s*·|English$|Українська$|Англійський каталог|← Англійський каталог)/i.test(a.textContent.trim())){a.dataset.srRedundant='true';continue;}
-  const to=new URL(routes[path],root);to.hash=u.hash;to.search=u.search;a.href=to.href;
+  const to=new URL(routes[path],root);to.hash=u.hash;to.search=u.search;
+  const parent=u.searchParams.get('sr-from');
+  if(parent){if(routes[parent])to.searchParams.set('sr-from',routes[parent]);else to.searchParams.delete('sr-from');}
+  a.href=to.href;
  }
 }
 
@@ -90,7 +93,7 @@ const topBar=document.querySelector('.sr-top');
 if(mainLandmark&&topBar){
  if(!mainLandmark.id)mainLandmark.id='sr-reading-content';
  const skip=document.createElement('a');skip.className='sr-skip-link';skip.href='#'+mainLandmark.id;skip.textContent=uk?'До основного вмісту':'Skip to content';
- skip.addEventListener('click',e=>{e.preventDefault();mainLandmark.tabIndex=-1;mainLandmark.focus({preventScroll:true});mainLandmark.scrollIntoView({block:'start',behavior:'auto'});});
+ skip.addEventListener('click',e=>{e.preventDefault();document.dispatchEvent(new Event('sr-keep-navigation'));mainLandmark.tabIndex=-1;mainLandmark.focus({preventScroll:true});mainLandmark.scrollIntoView({block:'start',behavior:'auto'});});
  document.querySelectorAll('.ao-l16-skip').forEach(a=>{a.hidden=true;a.tabIndex=-1;});topBar.before(skip);
  const current=new URL(location.href);
  for(const link of topBar.querySelectorAll('nav a:not(.sr-language)')){
@@ -115,6 +118,7 @@ if(topBar){
  const origins=()=>[...document.querySelectorAll('.sr-steps a[href],.sr-article-tabs a[href],.sr-module-tabs a[href],.sr-path-context a[href]')].filter(a=>!topBar.contains(a)&&!a.closest('[hidden],[data-sr-redundant]'));
  let signature='',previous=Math.max(0,scrollY),direction=0,distance=0,queued=false,visible=true,holdUntil=0,lastClearance='',lastProcedure='';
  const labelOf=a=>a.querySelector('.sr-step-label')?.textContent.trim()||a.textContent.trim();
+ function contextualKey(value){const u=safeURL(value);if(!u)return value;u.searchParams.delete('sr-from');return u.href;}
  function syncLinks(){
   const parent=backOrigin(),links=origins();
   back.hidden=!parent;if(parent)back.href=parent.href;else back.removeAttribute('href');
@@ -122,9 +126,9 @@ if(topBar){
   const unique=new Map();
   for(const source of links){
    const label=labelOf(source),current=source.getAttribute('aria-current');
-   if(!label||!source.href||source.href===parent?.href)continue;
-   const old=unique.get(source.href);
-   if(!old||current&&current!=='false'||source.closest('.sr-article-tabs')&&!old.current)unique.set(source.href,{source,label,current});
+   if(!label||!source.href||contextualKey(source.href)===contextualKey(parent?.href))continue;
+   const key=contextualKey(source.href),old=unique.get(key);
+   if(!old||current&&current!=='false'||source.closest('.sr-article-tabs')&&!old.current)unique.set(key,{source,label,current});
   }
   const entries=[...unique.values()];
   const next=JSON.stringify(entries.map(x=>[x.source.href,x.label,x.current]));
@@ -657,7 +661,7 @@ if(main){
    }
    // One delegated click and keyboard handler replaces two listeners per image.
    const openImage=img=>{
-    const i=Number(img.dataset.srGalleryIndex);if(dlg.open||!Number.isInteger(i)||imgs[i]!==img)return;
+    const i=Number(img.dataset.srGalleryIndex);if(dlg.open||!Number.isInteger(i)||imgs[i]!==img||!img.getClientRects().length)return;
     active=img;dlg.showModal();document.documentElement.classList.add('sr-gallery-open');locked=true;show(i);close.focus({preventScroll:true});requestAnimationFrame(measure);
    };
    main.addEventListener('click',e=>{const img=e.target.closest('img[data-sr-gallery-index]');if(img)openImage(img);});
