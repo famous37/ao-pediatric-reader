@@ -30,14 +30,17 @@ function remember(){const p=params();updateSwitch();try{const u=new URL(location
 let found=[],shown=0,submitted=[];
 function renderNext(){const frag=document.createDocumentFragment();for(const x of found.slice(shown,shown+PAGE)){const el=document.createElement('article'),meta=document.createElement('small'),h=document.createElement('h2'),a=document.createElement('a'),p=document.createElement('p');el.className='search-result';meta.textContent=labelOf[x.region]||'';a.href=new URL(x.path,root).href;a.lang=en?'en':'uk';highlight(a,x.title,submitted);h.append(a);p.lang=a.lang;highlight(p,snippet(x.text,submitted),submitted);el.append(meta,h,p);frag.append(el);}results.append(frag);shown=Math.min(found.length,shown+PAGE);more.hidden=shown>=found.length;status.textContent=found.length?L.found.replace('{n}',found.length).replace('{shown}',shown):L.none;}
 function run(save=true){results.replaceChildren();shown=0;submitted=terms(q.value);if(save)remember();if(!submitted.length){found=[];more.hidden=true;status.textContent=L.prompt;return;}found=search(q.value,section.value);renderNext();}
-const initial=new URLSearchParams(location.search);
-q.value=(initial.get('q')||'').slice(0,300);
-const wanted=initial.get('section');if(wanted&&[...section.options].some(o=>o.value===wanted))section.value=wanted;
+function restore(){
+ const initial=new URLSearchParams(location.search);
+ q.value=(initial.get('q')||'').slice(0,300);
+ const wanted=initial.get('section');section.value=wanted&&[...section.options].some(o=>o.value===wanted)?wanted:'';
+ updateSwitch();run(false);
+}
 form.addEventListener('submit',e=>{e.preventDefault();run();});
 more.addEventListener('click',renderNext);
 section.addEventListener('change',()=>{if(q.value.trim())run();else remember();});
 clear.addEventListener('click',()=>{q.value='';section.value='';found=[];shown=0;results.replaceChildren();more.hidden=true;remember();status.textContent=L.prompt;q.focus();});
 q.addEventListener('input',updateSwitch);
-updateSwitch();
-if(q.value.trim())run(false);else status.textContent=L.prompt;
+addEventListener('popstate',restore);
+restore();
 })();

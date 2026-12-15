@@ -40,52 +40,86 @@ if(mainLandmark&&topBar){
  }
  const language=topBar.querySelector('.sr-language');if(language){language.setAttribute('aria-label',uk?'Перейти до англійської версії':'Switch to Ukrainian');language.hreflang=uk?'en':'uk';language.lang=uk?'en':'uk';}
 }
-// R44: one direction-aware navigation bar, with contextual routes available
-// without scrolling back to the top. Keep the original clinical route intact.
+// R45: global navigation and an independently accessible clinical return.
 if(topBar){
  const h=document.documentElement;
  const context=document.createElement('div');context.className='sr-scroll-context';context.hidden=true;
  context.setAttribute('role','navigation');context.setAttribute('aria-label',uk?'Навігація розділом':'Section navigation');
+ const back=document.createElement('a');back.className='sr-scroll-back';back.hidden=true;
+ back.textContent=uk?'Назад':'Back';context.append(back);
  const contextLinks=document.createElement('div');contextLinks.className='sr-scroll-links';context.append(contextLinks);
- const up=document.createElement('button');up.type='button';up.className='sr-scroll-start';up.textContent=uk?'На початок':'To top';up.addEventListener('click',()=>{show(true);window.scrollTo({top:0,behavior:'auto'});});context.append(up);topBar.append(context);
- const origins=()=>[...document.querySelectorAll('.sr-article-nav .sr-back,main .sr-nav-row .sr-back,.sr-steps a,.sr-article-tabs a,.sr-module-tabs a')].filter(a=>!topBar.contains(a));
- let signature='',previous=Math.max(0,scrollY),direction=0,distance=0,queued=false,visible=true;
+ const up=document.createElement('button');up.type='button';up.className='sr-scroll-start';
+ up.setAttribute('aria-label',uk?'На початок сторінки':'Back to top');up.title=up.getAttribute('aria-label');
+ up.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 7-7 7 7M12 5v14"/></svg><span>'+(uk?'На початок':'To top')+'</span>';
+ up.addEventListener('click',()=>{show(true);topBar.querySelector('.sr-brand')?.focus({preventScroll:true});window.scrollTo({top:0,behavior:'instant'});});context.append(up);topBar.append(context);
+ const backOrigin=()=>document.querySelector('.sr-article-nav .sr-back[href],main .sr-nav-row .sr-back[href]');
+ const origins=()=>[...document.querySelectorAll('.sr-steps a[href],.sr-article-tabs a[href],.sr-module-tabs a[href],.sr-path-context a[href]')].filter(a=>!topBar.contains(a)&&!a.closest('[hidden],[data-sr-redundant]'));
+ let signature='',previous=Math.max(0,scrollY),direction=0,distance=0,queued=false,visible=true,holdUntil=0;
+ const labelOf=a=>a.querySelector('.sr-step-label')?.textContent.trim()||a.textContent.trim();
  function syncLinks(){
-  const links=origins(),next=links.map(a=>[a.href,a.textContent.trim(),a.getAttribute('aria-current')||''].join('|')).join('\n');
-  if(next===signature)return;signature=next;contextLinks.replaceChildren();
-  const seen=new Set();for(const source of links){const label=source.querySelector('.sr-step-label')?.textContent.trim()||source.textContent.trim();const key=source.href+'|'+label;if(!label||seen.has(key))continue;seen.add(key);const a=document.createElement('a');a.href=source.href;a.textContent=label;const current=source.getAttribute('aria-current');if(current)a.setAttribute('aria-current',current);a.addEventListener('click',e=>{if(e.ctrlKey||e.metaKey||e.shiftKey||e.altKey||e.button!==0)return;e.preventDefault();source.click();});contextLinks.append(a);}
+  const parent=backOrigin(),links=origins();
+  back.hidden=!parent;if(parent)back.href=parent.href;else back.removeAttribute('href');
+  // Deduplicate by actual target; preserve the most descriptive active route.
+  const unique=new Map();
+  for(const source of links){
+   const label=labelOf(source),current=source.getAttribute('aria-current');
+   if(!label||!source.href||source.href===parent?.href)continue;
+   const old=unique.get(source.href);
+   if(!old||current&&current!=='false'||source.closest('.sr-article-tabs')&&!old.current)unique.set(source.href,{source,label,current});
+  }
+  const entries=[...unique.values()];
+  const next=JSON.stringify(entries.map(x=>[x.source.href,x.label,x.current]));
+  if(next===signature)return;signature=next;
+  const focused=contextLinks.contains(document.activeElement)?document.activeElement.href:null,offset=contextLinks.scrollLeft;
+  contextLinks.replaceChildren();
+  for(const {source,label,current} of entries){
+   const a=document.createElement('a');a.href=source.href;a.textContent=label;
+   if(current&&current!=='false')a.setAttribute('aria-current',current);
+   a.addEventListener('click',e=>{
+    if(e.ctrlKey||e.metaKey||e.shiftKey||e.altKey||e.button!==0)return;
+    // Delegate in-page tabs to the actual control, not a parallel router.
+    if(source.closest('.sr-module-tabs')){e.preventDefault();holdUntil=performance.now()+700;source.click();syncLinks();measure();}
+   });contextLinks.append(a);
+  }
+  contextLinks.scrollLeft=offset;
+  if(focused){const replacement=[...contextLinks.children].find(a=>a.href===focused);(replacement||up).focus({preventScroll:true});}
+  const active=contextLinks.querySelector('[aria-current]');
+  if(active&&!focused){const l=active.offsetLeft,r=l+active.offsetWidth;if(l<contextLinks.scrollLeft)contextLinks.scrollLeft=l;else if(r>contextLinks.scrollLeft+contextLinks.clientWidth)contextLinks.scrollLeft=r-contextLinks.clientWidth;}
  }
  function measure(){
   const height=visible?topBar.offsetHeight+(context.hidden?0:context.offsetHeight):0;
   h.style.setProperty('--sr-sticky-clearance',height+'px');
  }
  function show(value){
+  // The fullscreen host owns inert state while its iframe is open.
+  if(h.classList.contains('sr-reader-expanded'))return;
   visible=value;topBar.classList.toggle('sr-nav-away',!value);
   topBar.inert=!value;updateContext();measure();
  }
  function updateContext(){
-  const threshold=topBar.offsetHeight+32;
-  // Context stays out of the original top-of-page layout.
-  const enable=visible&&Math.max(0,scrollY)>threshold;
-  if(enable)syncLinks();context.hidden=!enable;
+  const enable=visible&&Math.max(0,scrollY)>topBar.offsetHeight+32;
+  if(enable){context.hidden=false;syncLinks();}
+  else{if(context.contains(document.activeElement))topBar.querySelector('.sr-brand')?.focus({preventScroll:true});context.hidden=true;}
  }
  function tick(){
   queued=false;const y=Math.max(0,scrollY),delta=y-previous;previous=y;
+  if(h.classList.contains('sr-reader-expanded')||document.querySelector('.sr-gallery[open],.ao-l14-dialog[open]')||window.visualViewport?.scale>1.05){direction=distance=0;return;}
   if(y<=12){direction=distance=0;show(true);return;}
-  if(document.querySelector('.sr-gallery[open],.ao-l14-dialog[open]')||window.visualViewport?.scale>1.05)return;
+  if(performance.now()<holdUntil){show(true);return;}
   if(Math.abs(delta)<1)return;
   const sign=Math.sign(delta);if(sign!==direction){direction=sign;distance=0;}distance+=Math.abs(delta);
+  const keyboardFocus=topBar.contains(document.activeElement)&&document.activeElement.matches(':focus-visible');
   if(direction<0&&distance>=12)show(true);
-  else if(direction>0&&distance>=24&&y>topBar.offsetHeight&&!topBar.contains(document.activeElement))show(false);
+  else if(direction>0&&distance>=24&&y>topBar.offsetHeight&&!keyboardFocus)show(false);
   else{updateContext();measure();}
  }
  addEventListener('scroll',()=>{if(!queued){queued=true;requestAnimationFrame(tick);}},{passive:true});
  addEventListener('resize',()=>{updateContext();measure();},{passive:true});
  addEventListener('pageshow',()=>{previous=Math.max(0,scrollY);direction=distance=0;show(true);});
- addEventListener('hashchange',()=>{if(visible){syncLinks();updateContext();measure();}});
- // Escape / keyboard navigation must never strand the user with hidden controls.
- document.addEventListener('keydown',e=>{if(e.key==='Tab'||e.key==='Home')show(true);});
- if(typeof ResizeObserver==='function')new ResizeObserver(measure).observe(topBar);
+ const routeChanged=()=>{if(visible){updateContext();measure();}};
+ addEventListener('hashchange',routeChanged);addEventListener('popstate',routeChanged);document.addEventListener('sr-route-change',routeChanged);
+ document.addEventListener('keydown',e=>{if(!document.querySelector('dialog[open]')&&(e.key==='Tab'||e.key==='Home'||e.key==='Escape'))show(true);});
+ if(typeof ResizeObserver==='function'){const observer=new ResizeObserver(measure);observer.observe(topBar);observer.observe(context);}
  show(true);
 }
 const svg=(d)=>'<svg viewBox="0 0 24 24" aria-hidden="true">'+d+'</svg>';
@@ -133,6 +167,16 @@ if(themeBar){
  });sync();
 }
 document.querySelectorAll('.sr-quick-close').forEach(b=>{b.classList.add('sr-icon-button');b.innerHTML=glyphs.close;});
+// One Ukrainian vocabulary for controls imported from the source chrome.
+const chromeLabels=uk?{'Contents':'Зміст','Search':'Пошук','Back':'Назад','Close':'Закрити','Read more':'Докладніше','View technique':'Переглянути методику','Choose treatment':'Вибрати методику','Treatment options':'Вибір лікування','Fracture definition':'Визначення перелому','Source and authors':'Джерело та автори','Reading settings':'Налаштування читання','Reading tools':'Налаштування читання','Decrease font size':'Зменшити розмір шрифту','Increase font size':'Збільшити розмір шрифту','Previous section':'Попередній розділ','Next section':'Наступний розділ','Image viewer':'Перегляд ілюстрацій','Fullscreen':'Повноекранний режим','Exit fullscreen':'Вийти з повноекранного режиму'}:{'Зміст':'Contents','Пошук':'Search','Назад':'Back','Закрити':'Close','Налаштування читання':'Reading settings'};
+function localizeChrome(){
+ const controls=document.querySelectorAll('.sr-top a,.sr-top button,.sr-article-nav a,.sr-procedure-nav button,.ao-l14-bar button,.ao-l14-bar a,.ao-l14-bar summary,body>header nav a');
+ for(const el of controls){
+  for(const attr of ['aria-label','title']){const v=el.getAttribute(attr);if(v&&Object.hasOwn(chromeLabels,v.trim()))el.setAttribute(attr,chromeLabels[v.trim()]);}
+  if(el.childElementCount===0){const v=el.textContent.trim();if(Object.hasOwn(chromeLabels,v))el.textContent=chromeLabels[v];}
+ }
+ if(uk)for(const b of document.querySelectorAll('.ao-l14-actions button[aria-label="Зменшити шрифт"],.ao-l14-actions button[aria-label="Збільшити шрифт"]'))b.setAttribute('aria-label',b.getAttribute('aria-label').replace('шрифт','розмір шрифту'));
+}
 const switcher=document.querySelector('.sr-language');
 if(switcher){const target=new URL(switcher.href,location.href);document.querySelectorAll('header a,main a,.ao-l14-actions a').forEach(a=>{if(a===switcher)return;const u=new URL(a.href,location.href);const label=a.textContent.trim();if(u.origin===target.origin&&u.pathname===target.pathname||/^(EN\s*[·:—-]?\s*(оригінал|original)?|English|UA|Українська)$/i.test(label))a.dataset.srRedundant='true';});}
 // Clinical pages have two source layouts: main.article and main > div.article.
@@ -161,7 +205,7 @@ if(main){
   if(switcher&&routes[parent.option]){const to=new URL(switcher.href);to.searchParams.set('sr-from',routes[parent.option]);switcher.href=to.href;}
   const oldBack=document.querySelector('.sr-back-to-options');if(oldBack)oldBack.href=new URL(parent.option,root).href;
   let tabs=document.querySelector('.sr-article-tabs');
-  if(!tabs){tabs=document.createElement('nav');tabs.className='sr-local-nav sr-article-tabs';tabs.setAttribute('aria-label',lang==='uk'?'Перелом і лікування':'Fracture and treatment');for(const title of lang==='uk'?['Визначення перелому','Методи лікування']:['Fracture definition','Treatment options']){const a=document.createElement('a');a.textContent=title;tabs.append(a);}document.querySelector('.sr-article-nav')?.append(tabs);}
+  if(!tabs){tabs=document.createElement('nav');tabs.className='sr-local-nav sr-article-tabs';tabs.setAttribute('aria-label',lang==='uk'?'Перелом і лікування':'Fracture and treatment');for(const title of lang==='uk'?['Визначення перелому','Вибір лікування']:['Fracture definition','Treatment options']){const a=document.createElement('a');a.textContent=title;tabs.append(a);}document.querySelector('.sr-article-nav')?.append(tabs);}
   const links=tabs.querySelectorAll('a');if(links.length===2){links[0].href=new URL(parent.definition,root).href;links[1].href=new URL(parent.option,root).href;links.forEach(a=>a.removeAttribute('aria-current'));}
   if(crumbLinks.length===2&&parent.title){const crumb=document.querySelector('.sr-crumb'),current=crumb?.querySelector('[aria-current="page"]');if(current){const a=document.createElement('a');a.href=new URL(parent.option,root).href;a.textContent=parent.title;const separator=document.createElement('span');separator.setAttribute('aria-hidden','true');separator.textContent='›';current.before(a,separator);}}
 
@@ -316,7 +360,7 @@ if(missing.length){
 for(const item of articles){
 item.classList.add('sr-method-card');
 const links=[...item.querySelectorAll('a[data-original-href]')].filter(a=>/^(Відкрити опис методики|Обрати методику|Choose treatment|Read more|View technique|Treatment technique)/i.test(a.textContent.trim()));
-for(const a of links){urls.add(a.href);a.classList.add('sr-method-cta');a.textContent=uk?'Обрати методику':'Choose treatment';const target=new URL(a.href);const current=decodeURIComponent(location.pathname.slice(root.pathname.length));if(target.href.startsWith(root.href)&&routes[current]&&routes[decodeURIComponent(target.pathname.slice(root.pathname.length))]){target.searchParams.set('sr-from',current);a.href=target.href;}}
+for(const a of links){urls.add(a.href);a.classList.add('sr-method-cta');a.textContent=uk?'Вибрати методику':'Choose treatment';const target=new URL(a.href);const current=decodeURIComponent(location.pathname.slice(root.pathname.length));if(target.href.startsWith(root.href)&&routes[current]&&routes[decodeURIComponent(target.pathname.slice(root.pathname.length))]){target.searchParams.set('sr-from',current);a.href=target.href;}}
 const ratings=[...item.querySelectorAll('p')].filter(p=>/^(Рівень (?:навичок|хірургічної майстерності):|Оснащення:|Skill level:|Equipment:)/i.test(p.textContent.trim()));
 if(ratings.length){const d=document.createElement('details');d.className='sr-method-meta';const s=document.createElement('summary');s.textContent=lang==='uk'?'Навички та оснащення':'Skills and equipment';for(const p of ratings)p.textContent=p.textContent.replace(/\s*\((?:показник джерела|source indicator)\)/gi,'');d.append(s,...ratings);item.append(d);}
 for(const n of item.querySelectorAll('[data-source-lacuna="indications"]')){n.classList.add('sr-indication-note');}
@@ -586,7 +630,7 @@ if(main){
 }
 const bar=document.querySelector('.ao-l14-bar');
 if(bar&&!bar.querySelector('.sr-toolbar-details')){
-const details=document.createElement('details');details.className='sr-toolbar-details';const summary=document.createElement('summary');summary.textContent=lang==='uk'?'Налаштування читання':'Reading tools';details.append(summary);[...bar.children].forEach(n=>details.append(n));bar.append(details);
+const details=document.createElement('details');details.className='sr-toolbar-details';const summary=document.createElement('summary');summary.textContent=lang==='uk'?'Налаштування читання':'Reading settings';details.append(summary);[...bar.children].forEach(n=>details.append(n));bar.append(details);
 bar.querySelectorAll('.ao-l14-actions a').forEach(a=>{if(/^(Зміст|Пошук|Contents|Search|EN\s*·)/i.test(a.textContent.trim()))a.dataset.srRedundant='true';});
 }
 if(main&&!bar&&lang==='en'){
@@ -611,6 +655,7 @@ function show(id,restore=false){
  if(card)card.dataset.returnTarget='true';if(resource)resource.open=true;
  if(restore&&(card||resource))requestAnimationFrame(()=>target.scrollIntoView({block:card?'center':'start',behavior:'auto'}));
  if(langLink){const url=new URL(langLink.href);url.hash=card?.id||resource?.id||id||'';langLink.href=url.href;}
+ document.dispatchEvent(new Event('sr-route-change'));
 }
 show(location.hash.slice(1),true);links.forEach(a=>a.addEventListener('click',e=>{if(e.ctrlKey||e.metaKey||e.shiftKey||e.altKey)return;e.preventDefault();if(location.hash!==a.hash)history.pushState(null,'',a.hash);show(a.hash.slice(1));}));addEventListener('hashchange',()=>show(location.hash.slice(1),true));addEventListener('popstate',()=>show(location.hash.slice(1),true));
 }
@@ -832,6 +877,7 @@ for(const summary of document.querySelectorAll('.sr-resource > summary')){
  if(summary.querySelector('.sr-disclosure-icon'))continue;
  const arrow=document.createElement('span');arrow.className='sr-disclosure-icon';arrow.setAttribute('aria-hidden','true');arrow.innerHTML=glyphs.right;summary.append(arrow);
 }
+localizeChrome();document.dispatchEvent(new Event('sr-route-change'));
 document.documentElement.classList.add('sr-ui-ready');
 }
 function init(){

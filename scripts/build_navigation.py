@@ -66,7 +66,7 @@ def back_link(page,lang,target):
 def nav_row(page,lang,target,items):
     return '<div class="sr-nav-row">'+(back_link(page,lang,target) if target else '')+crumb(page,lang,items)+'</div>'
 def crumb(page,lang,items):
-    return '<nav class="sr-crumb" aria-label="'+T(lang,'Шлях навігації','Breadcrumb')+'">'+a(page,home(lang),T(lang,'Головна','Home'))+''.join('<span aria-hidden="true">›</span>'+ (a(page,p,l) if p else '<span aria-current="page">'+E(l)+'</span>') for p,l in items)+'</nav>'
+    return '<nav class="sr-crumb" aria-label="'+T(lang,'Шлях до розділу','Breadcrumb')+'">'+a(page,home(lang),T(lang,'Головна','Home'))+''.join('<span aria-hidden="true">›</span>'+ (a(page,p,l) if p else '<span aria-current="page">'+E(l)+'</span>') for p,l in items)+'</nav>'
 def steps(page,lang,r=None,card=None,stage=1):
     vals=[(home(lang),T(lang,'Скелет','Skeleton')),(diagnosis_page(r,lang,card) if r else None,T(lang,'Діагноз','Diagnosis')),(card['links'][lang][1] if card else None,T(lang,'Вибір лікування','Treatment options')),(page if card and stage==4 else None,T(lang,'Методика','Technique'))]
     out=[]
@@ -150,6 +150,7 @@ def unify_legacy_pages(out):
         old=old[:m.start()]+body_tag+top(page,'uk',home('en'))+'<div class="sr-article-nav">'+nav_row(page,'uk',None,[(None,title(BeautifulSoup(old,'html.parser').find('h1')) or 'AO Pediatric')])+'</div>'+old[m.end():]
         old=re.sub(r'(<meta\b[^>]*\bname=["\']viewport["\'][^>]*>)',lambda x:re.sub(r'\bcontent=["\'][^"\']*["\']','content="width=device-width,initial-scale=1,viewport-fit=cover"',x.group(0),count=1),old,count=1,flags=re.I)
         # Boot before the first stylesheet, including legacy resource pages.
+        old=re.sub(r'<html\b[^>]*>', '<html lang="uk" translate="no">',old,count=1,flags=re.I)
         old=re.sub(r'<head\b[^>]*>',lambda x:x.group(0)+theme_boot(page),old,count=1,flags=re.I)
         head_extra=('' if re.search(r'name=["\']viewport',old) else '<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">')+'<link rel="stylesheet" href="'+asset(page,'reader.css')+'">'
         if '</head>' in old:old=old.replace('</head>',head_extra+'</head>',1)
@@ -325,7 +326,7 @@ def home_html(page,lang):
     def group(rows,offset,label):
         return '<div class="sr-limb"><h2>'+E(label)+'</h2>'+''.join('<a class="sr-region" href="'+E(rel(page,region_page(r,lang)))+'"><b>'+str(i)+'</b><span>'+E(name(r,lang))+'</span><span aria-hidden="true">›</span></a>' for i,(r,_,_) in enumerate(rows,offset))+'</div>'
     search='<form class="sr-search" action="'+rel(page,search_page(lang))+'" method="get"><label class="sr-only" for="sr-q">'+T(lang,'Пошук','Search')+'</label><input id="sr-q" type="search" name="q" placeholder="'+T(lang,'Перелом, код AO/OTA, методика…','Fracture, AO/OTA code, technique…')+'" required maxlength="300"><input type="hidden" name="lang" value="'+lang+'"><button>'+T(lang,'Знайти','Search')+'</button></form>'
-    body=search+steps(page,lang)+heading(T(lang,'Дитяча травматологія','Pediatric trauma'),T(lang,'Оберіть анатомічну ділянку','Select an anatomical region'))+'<div class="sr-atlas-layout">'+anatomical_map(page,lang)+(('<details class="sr-region-panel" data-map-fallback><summary>'+T(lang,'Обрати ділянку зі списку','Choose a region from the list')+'</summary>'+region_groups(page,lang)+'</details>') if USER_ART else '<div class="sr-region-panel"><h2 class="sr-panel-title">'+T(lang,'Анатомічні ділянки','Anatomical regions')+'</h2>'+region_groups(page,lang)+'</div>')+'</div><div class="sr-secondary">'+a(page,f'navigation/{lang}/topics.html',T(lang,'Загальні принципи та базові методики','Principles and basic techniques'),'sr-button')+a(page,T(lang,'ua/glossary.html','en/glossary.html'),T(lang,'Термінологія','Terminology'),'sr-button')+a(page,T(lang,'ua/bibliography-v81.html','en/references.html'),T(lang,'Література','References'),'sr-button')+'</div>'
+    body=search+steps(page,lang)+heading(T(lang,'Дитяча травматологія','Pediatric trauma'),T(lang,'Виберіть анатомічну ділянку','Select an anatomical region'))+'<div class="sr-atlas-layout">'+anatomical_map(page,lang)+(('<details class="sr-region-panel" data-map-fallback><summary>'+T(lang,'Вибрати ділянку зі списку','Choose a region from the list')+'</summary>'+region_groups(page,lang)+'</details>') if USER_ART else '<div class="sr-region-panel"><h2 class="sr-panel-title">'+T(lang,'Анатомічні ділянки','Anatomical regions')+'</h2>'+region_groups(page,lang)+'</div>')+'</div><div class="sr-secondary">'+a(page,f'navigation/{lang}/topics.html',T(lang,'Загальні принципи та базові методики','Principles and basic techniques'),'sr-button')+a(page,T(lang,'ua/glossary.html','en/glossary.html'),T(lang,'Термінологія','Terminology'),'sr-button')+a(page,T(lang,'ua/bibliography-v81.html','en/references.html'),T(lang,'Література','References'),'sr-button')+'</div>'
     return shell(page,lang,T(lang,'Дитяча травматологія','Pediatric trauma'),body,home('en' if lang=='uk' else 'uk'))
 
 
@@ -556,7 +557,7 @@ def main():
     for lang in ('uk','en'):
         write(out,home(lang),home_html(home(lang),lang))
         for r,_,_ in REGIONS:
-            page=region_page(r,lang);other=region_page(r,'en' if lang=='uk' else 'uk');body=nav_row(page,lang,home(lang),[(None,name(r,lang))])+steps(page,lang,r,stage=2)+heading(name(r,lang),T(lang,'Оберіть тип перелому','Select fracture type'))
+            page=region_page(r,lang);other=region_page(r,'en' if lang=='uk' else 'uk');body=nav_row(page,lang,home(lang),[(None,name(r,lang))])+steps(page,lang,r,stage=2)+heading(name(r,lang),T(lang,'Виберіть тип перелому','Select fracture type'))
             groups=[('epi','Епіфізарні та епіметафізарні переломи','Epiphyseal and epimetaphyseal'),('meta','Метафізарні переломи','Metaphyseal'),('shaft','Діафізарні переломи','Diaphyseal'),('other','Інші ушкодження','Other injuries')]
             if r=='distal-forearm':groups=[('meta-both','Метафізарні переломи обох кісток','Metaphyseal both bones'),('meta-radius','Метафізарні переломи променевої кістки','Metaphyseal radius'),('meta-ulna','Метафізарні переломи ліктьової кістки','Metaphyseal ulna'),('epi-both','Епіфізарні переломи обох кісток','Epiphyseal both bones'),('epi-radius','Епіфізарні переломи променевої кістки','Epiphyseal radius'),('epi-ulna','Епіфізарні переломи ліктьової кістки','Epiphyseal ulna')]
             elif r=='proximal-forearm':groups=[('epi-radius','Променева кістка — епіфізарні переломи','Radius, epiphyseal'),('meta-radius','Променева кістка — метафізарні переломи','Radius, metaphyseal'),('meta-ulna','Ліктьова кістка — метафізарні переломи','Ulna, metaphyseal'),('both','Ушкодження обох кісток','Both bone injuries')]
@@ -629,7 +630,7 @@ def main():
             parent=f'navigation/{lang}/topics.html#'+('techniques' if m['parts'][0]=='basic-technique' else 'essential')
         extra=top(path,lang,m['other'])+'<div class="sr-article-nav">'+nav_row(path,lang,parent,items)+steps(path,lang,r,card,stage)
         if card:
-            extra+='<nav class="sr-local-nav sr-article-tabs" aria-label="'+T(lang,'Перелом і лікування','Fracture and treatment')+'">'+a(path,card['links'][lang][0],T(lang,'Визначення перелому','Fracture definition'),current='page' if stage==2 else None)+a(path,card['links'][lang][1],T(lang,'Методи лікування','Treatment options'),current='page' if stage==3 else None)+'</nav>'
+            extra+='<nav class="sr-local-nav sr-article-tabs" aria-label="'+T(lang,'Перелом і лікування','Fracture and treatment')+'">'+a(path,card['links'][lang][0],T(lang,'Визначення перелому','Fracture definition'),current='page' if stage==2 else None)+a(path,card['links'][lang][1],T(lang,'Вибір лікування','Treatment options'),current='page' if stage==3 else None)+'</nav>'
             if stage==4:extra+='<div class="sr-path-context">'+a(path,card['links'][lang][1],T(lang,'Усі методи цього перелому','All treatment options'),'sr-back-to-options')+'</div>'
         extra+='</div>'
         # Strip only technical header metadata; preserve authors, navigation to source and clinical cautions.
@@ -673,10 +674,10 @@ def main():
                     details=BeautifulSoup('<details class="sr-credits"><summary>'+T(lang,'Автори та редактори','Authors and editors')+'</summary></details>','html.parser').details
                     tag.replace_with(details);details.append(tag)
             # Source headers may have Ukrainian chrome even on the English originals.
-            if lang=='en':
-                labels={'Визначення':'Definition','Вибір лікування':'Treatment options','Оригінал AO':'AO source','Доповнення':'Additional resources','Зміст':'Contents','Пошук':'Search'}
-                for link in header.select('a'):
-                    if title(link) in labels:link.string=labels[title(link)]
+            labels={'Визначення':'Definition','Вибір лікування':'Treatment options','Оригінал AO':'AO source','Доповнення':'Additional resources','Зміст':'Contents','Пошук':'Search','Назад':'Back'}
+            if lang=='uk':labels={v:k for k,v in labels.items()}
+            for link in header.select('a'):
+                if title(link) in labels:link.string=labels[title(link)]
             # R43: English originals may carry a Ukrainian header title; use the paired English title.
             h1=header.find('h1')
             if lang=='en' and h1 and CYRILLIC.search(title(h1)) and m['title'].strip() and not CYRILLIC.search(m['title']):
@@ -695,7 +696,7 @@ def main():
             for nav in header.select('nav'):
                 if not nav.find('a'):nav.decompose()
             if r and len(m['parts'])==1:
-                l=BeautifulSoup(a(path,region_page(r,lang),T(lang,'Обрати тип перелому','Choose fracture type'),'sr-button sr-primary'),'html.parser').a;header.append(l)
+                l=BeautifulSoup(a(path,region_page(r,lang),T(lang,'Вибрати тип перелому','Choose fracture type'),'sr-button sr-primary'),'html.parser').a;header.append(l)
             old=old[:hmatch.start()]+str(header)+old[hmatch.end():]
         # One document-title pattern across the reader; card pages name the fracture.
         doc_title=(card_stage[0]['titles'][lang]+' — '+(T(lang,'визначення','definition') if stage==2 else T(lang,'вибір лікування','treatment options'))) if card_stage else m['title'].strip()

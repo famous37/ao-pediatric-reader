@@ -148,7 +148,12 @@ def audit_r13(source,base,browser):
         nav.evaluate("window.scrollTo(0,950)")
         nav.wait_for_function("!document.querySelector('.sr-top').classList.contains('sr-nav-away') && !document.querySelector('.sr-scroll-context').hidden")
         assert nav.locator('.sr-scroll-links a').count()>0
-        assert nav.locator('.sr-scroll-start').inner_text()=='На початок'
+        assert nav.locator('.sr-scroll-start').get_attribute('aria-label')=='На початок сторінки'
+        assert nav.locator('.sr-scroll-back').is_visible()
+        assert nav.locator('.sr-scroll-back').get_attribute('href')==nav.locator('.sr-article-nav .sr-back').evaluate('a=>a.href')
+        assert nav.locator('.sr-scroll-links a').evaluate_all('els=>new Set(els.map(a=>a.href)).size===els.length')
+        assert nav.locator('.sr-scroll-back').evaluate('a=>a.getBoundingClientRect().left>=0')
+        assert nav.locator('.sr-scroll-start').evaluate('a=>a.getBoundingClientRect().right<=innerWidth+1')
         nav.locator('.sr-scroll-start').click()
         nav.wait_for_function("scrollY<2 && document.querySelector('.sr-scroll-context').hidden")
         nav.close()
@@ -863,7 +868,7 @@ def run():
                         mobile.set_viewport_size({'width':width,'height':height})
                         mobile.goto(base+'ua/',wait_until='load')
                         assert mobile.evaluate('document.documentElement.scrollWidth <= innerWidth + 2')
-                        assert mobile.locator('.sr-top').evaluate('''e=>[...e.querySelectorAll("button,nav a")].every(a=>{const r=a.getBoundingClientRect();return r.left>=-1&&r.right<=innerWidth+1&&r.height>=44})'''),width
+                        assert mobile.locator('.sr-top').evaluate('''e=>[...e.querySelectorAll("button,nav a")].filter(a=>a.getClientRects().length).every(a=>{const r=a.getBoundingClientRect();return r.left>=-1&&r.right<=innerWidth+1&&r.height>=44})'''),width
                         assert mobile.locator('.sr-owner-map').evaluate('''e=>{const r=e.getBoundingClientRect(),a=[...e.querySelectorAll(".sr-owner-zone")].map(x=>x.getBoundingClientRect());const labels=[...e.querySelectorAll('.sr-zone-label')];return labels.every(l=>{const p=l.getBoundingClientRect(),b=l.closest('a').getBoundingClientRect();return p.left>=b.left-1&&p.right<=b.right+1&&p.top>=b.top&&p.bottom<=b.bottom})&&a.every(p=>p.left>=r.left-1&&p.right<=r.right+1&&p.top>=r.top&&p.bottom<=r.bottom&&p.height>=44)&&a.every((p,i)=>a.slice(i+1).every(q=>p.right<=q.left||q.right<=p.left||p.bottom<=q.top||q.bottom<=p.top))}'''),width
                         for zone in ['shoulder','elbow','wrist','hip','knee','ankle']:
                             mobile.locator('.sr-owner-zone[data-zone='+zone+']').click()
