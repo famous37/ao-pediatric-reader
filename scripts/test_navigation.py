@@ -144,6 +144,20 @@ def audit_r13(source,base,browser):
     assert not pref.locator('.sr-quick-panel').is_visible()
     assert '#zone-' not in pref.url and '#map-' not in pref.url
     pref.close()
+    # R52: compare actual CSS palette colors, not only the declared theme.
+    contrast=browser.new_page(viewport={'width':390,'height':844})
+    contrast.goto(base+'ua/index.html',wait_until='load')
+    contrast.locator('html.sr-ui-ready').wait_for()
+    for mode in ['light','dark']:
+        contrast.locator('.sr-theme button[data-theme='+mode+']').click()
+        assert contrast.evaluate("""()=>{
+          const s=getComputedStyle(document.documentElement);
+          const lum=k=>{let h=s.getPropertyValue('--sr-'+k).trim().replace('#','');if(h.length===3)h=h.split('').map(c=>c+c).join('');
+            return [0,2,4].map((i)=>parseInt(h.slice(i,i+2),16)/255).map(v=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4).reduce((n,v,i)=>n+v*[.2126,.7152,.0722][i],0);};
+          const r=(a,b)=>(Math.max(lum(a),lum(b))+.05)/(Math.min(lum(a),lum(b))+.05);
+          return r('text','surface')>=4.5&&r('muted','surface')>=4.5&&r('blue','surface')>=4.5&&r('on-primary','primary')>=4.5&&r('outline','control')>=3&&r('focus','surface')>=3;
+        }"""),mode
+    contrast.close()
     # R44: a truly fresh session on a dark OS, including stale legacy theme data.
     cold=browser.new_page(viewport={'width':390,'height':844},color_scheme='dark')
     cold.add_init_script("""try{const root=new URL('/ao-pediatric-reader/',location.href).href;localStorage.setItem('ao-pediatric-l14:'+root,JSON.stringify({theme:'dark'}));}catch{}window.srThemeChanges=[];new MutationObserver(()=>{const v=document.documentElement?.dataset.aoTheme;if(v)window.srThemeChanges.push(v)}).observe(document,{subtree:true,attributes:true,attributeFilter:['data-ao-theme']});""")

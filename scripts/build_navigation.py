@@ -725,6 +725,12 @@ def main():
         search_meta.append(item)
     write(out,f'navigation/search-meta.{UI_VERSION}.js','window.AO_SEARCH_META='+json.dumps(search_meta,ensure_ascii=False,separators=(',',':')).replace('<','\\u003c')+';')
     write(out,f'navigation/search.{UI_VERSION}.js',search_js)
+    # R52: cached search shells require both versioned assets, not just reader CSS.
+    for version in COMPAT_VERSIONS:
+        for stem in ('search','search-meta'):
+            shutil.copyfile(out/f'navigation/{stem}.{UI_VERSION}.js',out/f'navigation/{stem}.{version}.js')
+    for stem in ('search','search-meta'):
+        shutil.copyfile(out/f'navigation/{stem}.{UI_VERSION}.js',out/f'navigation/{stem}.js')
     for lang,page in [('uk','ua/fulltext-v100.html'),('en','en/search.html')]:
         write(out,page,search_html(page,lang))
     # Legacy search script remains available to previously cached pages.

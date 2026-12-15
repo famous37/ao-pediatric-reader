@@ -218,10 +218,10 @@ document.querySelectorAll('.sr-quick-close').forEach(b=>{b.classList.add('sr-ico
 // One Ukrainian vocabulary for controls imported from the source chrome.
 const chromeLabels=uk?{'Contents':'Зміст','Search':'Пошук','Back':'Назад','Close':'Закрити','Read more':'Докладніше','View technique':'Переглянути методику','Choose treatment':'Вибрати методику','Treatment options':'Вибір лікування','Fracture definition':'Визначення перелому','Source and authors':'Джерело та автори','Reading settings':'Налаштування читання','Reading tools':'Налаштування читання','Decrease font size':'Зменшити розмір шрифту','Increase font size':'Збільшити розмір шрифту','Previous section':'Попередній розділ','Next section':'Наступний розділ','Image viewer':'Перегляд ілюстрацій','Fullscreen':'Повноекранний режим','Exit fullscreen':'Вийти з повноекранного режиму'}:{'Зміст':'Contents','Пошук':'Search','Назад':'Back','Закрити':'Close','Налаштування читання':'Reading settings'};
 function localizeChrome(){
- const controls=document.querySelectorAll('.sr-top a,.sr-top button,.sr-article-nav a,.sr-procedure-nav button,.ao-l14-bar button,.ao-l14-bar a,.ao-l14-bar summary,body>header nav a');
+ const controls=document.querySelectorAll('.sr-top a,.sr-top button,.sr-article-nav a,.sr-procedure-nav button,.ao-l14-bar button,.ao-l14-bar a,.ao-l14-bar summary,body>header nav a,.sr-reader-tools summary,.sr-gallery-toolbar button,.sr-quick-close,.sr-model-switch button,.sr-credits>summary,.sr-method-meta>summary');
  for(const el of controls){
-  for(const attr of ['aria-label','title']){const v=el.getAttribute(attr);if(v&&Object.hasOwn(chromeLabels,v.trim()))el.setAttribute(attr,chromeLabels[v.trim()]);}
-  if(el.childElementCount===0){const v=el.textContent.trim();if(Object.hasOwn(chromeLabels,v))el.textContent=chromeLabels[v];}
+  for(const attr of ['aria-label','title']){const v=el.getAttribute(attr);if(v&&Object.prototype.hasOwnProperty.call(chromeLabels,v.trim()))el.setAttribute(attr,chromeLabels[v.trim()]);}
+  if(el.childElementCount===0){const v=el.textContent.trim();if(Object.prototype.hasOwnProperty.call(chromeLabels,v))el.textContent=chromeLabels[v];}
  }
  if(uk)for(const b of document.querySelectorAll('.ao-l14-actions button[aria-label="Зменшити шрифт"],.ao-l14-actions button[aria-label="Збільшити шрифт"]'))b.setAttribute('aria-label',b.getAttribute('aria-label').replace('шрифт','розмір шрифту'));
 }
@@ -891,7 +891,7 @@ if(main){
   if(/^(?:Редакційна примітка\s*:\s*)?(?:Таблиця строків зрощення у джерелі подана як ілюстрація|The healing times table is provided as an illustration)/iu.test(value)&&/ZIP V14|реєстрі|archive/i.test(value)){
    node.dataset.srRedundant='true';node.dataset.srTechnical='true';continue;
   }
-  if(node.matches('aside.editorial-note')&&/^(?:Редакційна примітка\s*:\s*)?(?:Файл ілюстрації відсутній|Ілюстрації потребують встановлення|Графічні файли не замінено|Original image preserved|Image file is missing|Working translation)[^.]*\.?$/iu.test(value)){
+  if(node.matches('aside.editorial-note')&&/^(?:Редакційна примітка\s*:\s*)?(?:Графічні файли не замінено|Original image preserved|Working translation)\.?$/iu.test(value)){
    node.dataset.srRedundant='true';node.dataset.srTechnical='true';
   }
  }
