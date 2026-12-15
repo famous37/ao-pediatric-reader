@@ -148,6 +148,8 @@ def audit_r13(source,base,browser):
         nav.evaluate("window.scrollTo(0,950)")
         nav.wait_for_function("!document.querySelector('.sr-top').classList.contains('sr-nav-away') && !document.querySelector('.sr-scroll-context').hidden")
         assert nav.locator('.sr-scroll-links a').count()>0
+        assert nav.locator('.sr-skip-link').count()==1
+        assert nav.locator('.ao-l16-skip:visible').count()==0
         assert nav.locator('.sr-scroll-start').get_attribute('aria-label')=='На початок сторінки'
         assert nav.locator('.sr-scroll-back').is_visible()
         assert nav.locator('.sr-scroll-back').get_attribute('href')==nav.locator('.sr-article-nav .sr-back').evaluate('a=>a.href')
@@ -157,6 +159,18 @@ def audit_r13(source,base,browser):
         nav.locator('.sr-scroll-start').click()
         nav.wait_for_function("scrollY<2 && document.querySelector('.sr-scroll-context').hidden")
         nav.close()
+    # R47: the contextual controls retain the same target, then move to the selected module.
+    region=browser.new_page(viewport={'width':390,'height':844},reduced_motion='reduce')
+    region.goto(base+'navigation/uk/proximal-humerus.html',wait_until='load')
+    region.locator('html.sr-ui-ready').wait_for()
+    region.evaluate("scrollTo(0,document.documentElement.scrollHeight)")
+    region.wait_for_function("document.querySelector('.sr-top').classList.contains('sr-nav-away')")
+    region.evaluate("scrollBy(0,-100)")
+    region.wait_for_function("!document.querySelector('.sr-scroll-context').hidden")
+    region.locator('.sr-scroll-links a[href$="#clinical-resources"]').click()
+    region.wait_for_function("location.hash==='#clinical-resources' && !document.getElementById('clinical-resources').hidden")
+    assert region.locator('.sr-scroll-links a[href$="#clinical-resources"]').get_attribute('aria-current')=='true'
+    region.close()
     # R37: touch navigation uses the existing tab routes and ignores vertical gestures.
     touch_page=browser.new_page(viewport={'width':390,'height':844},has_touch=True,is_mobile=True)
     touch_page.goto(base+'navigation/uk/proximal-humerus.html',wait_until='load')

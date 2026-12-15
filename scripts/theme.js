@@ -50,7 +50,7 @@ if(mainLandmark&&topBar){
  if(!mainLandmark.id)mainLandmark.id='sr-reading-content';
  const skip=document.createElement('a');skip.className='sr-skip-link';skip.href='#'+mainLandmark.id;skip.textContent=uk?'До основного вмісту':'Skip to content';
  skip.addEventListener('click',e=>{e.preventDefault();mainLandmark.tabIndex=-1;mainLandmark.focus({preventScroll:true});mainLandmark.scrollIntoView({block:'start',behavior:'auto'});});
- topBar.before(skip);
+ document.querySelectorAll('.ao-l16-skip').forEach(a=>{a.hidden=true;a.tabIndex=-1;});topBar.before(skip);
  const current=new URL(location.href);
  for(const link of topBar.querySelectorAll('nav a:not(.sr-language)')){
   const url=new URL(link.href);
@@ -96,7 +96,11 @@ if(topBar){
    a.addEventListener('click',e=>{
     if(e.ctrlKey||e.metaKey||e.shiftKey||e.altKey||e.button!==0)return;
     // Delegate in-page tabs to the actual control, not a parallel router.
-    if(source.closest('.sr-module-tabs')){e.preventDefault();holdUntil=performance.now()+700;source.click();syncLinks();measure();}
+    if(source.closest('.sr-module-tabs')){
+     e.preventDefault();holdUntil=performance.now()+1000;source.click();syncLinks();measure();
+     const section=document.getElementById(source.hash.slice(1));
+     if(section)requestAnimationFrame(()=>{section.scrollIntoView({block:'start',behavior:'instant'});});
+    }
    });contextLinks.append(a);
   }
   contextLinks.scrollLeft=offset;
@@ -106,7 +110,9 @@ if(topBar){
  }
  function measure(){
   const height=visible?topBar.offsetHeight+(context.hidden?0:context.offsetHeight):0;
+  const procedure=document.querySelector('.sr-procedure-nav');
   h.style.setProperty('--sr-sticky-clearance',height+'px');
+  h.style.setProperty('--sr-procedure-clearance',procedure?procedure.offsetHeight+12+'px':'0px');
  }
  function show(value){
   // The fullscreen host owns inert state while its iframe is open.
@@ -136,8 +142,9 @@ if(topBar){
  addEventListener('pageshow',()=>{previous=Math.max(0,scrollY);direction=distance=0;show(true);});
  const routeChanged=()=>{if(visible){updateContext();measure();}};
  addEventListener('hashchange',routeChanged);addEventListener('popstate',routeChanged);document.addEventListener('sr-route-change',routeChanged);document.addEventListener('sr-restore-position',()=>{previous=Math.max(0,scrollY);direction=distance=0;holdUntil=performance.now()+450;show(true);});
+ document.addEventListener('sr-keep-navigation',()=>{holdUntil=performance.now()+1000;show(true);});
  document.addEventListener('keydown',e=>{if(!document.querySelector('dialog[open]')&&(e.key==='Tab'||e.key==='Home'||e.key==='Escape'))show(true);});
- if(typeof ResizeObserver==='function'){const observer=new ResizeObserver(measure);observer.observe(topBar);observer.observe(context);}
+ if(typeof ResizeObserver==='function'){const observer=new ResizeObserver(measure);observer.observe(topBar);observer.observe(context);document.addEventListener('sr-route-change',()=>{const p=document.querySelector('.sr-procedure-nav');if(p)observer.observe(p);});}
  show(true);
 }
 const svg=(d)=>'<svg viewBox="0 0 24 24" aria-hidden="true">'+d+'</svg>';
@@ -422,7 +429,7 @@ if(main){
   const nav=document.createElement('nav');nav.className='sr-procedure-nav';nav.setAttribute('aria-label',uk?'Розділи методики':'Procedure sections');
   const label=document.createElement('label');label.textContent=uk?'Розділи методики':'Procedure sections';const select=document.createElement('select');select.setAttribute('aria-label',label.textContent);
   for(const sec of topSections){const o=document.createElement('option');o.value=sec.id;o.textContent=sec.querySelector(':scope > h2').textContent.trim();select.append(o);}
-  const jump=(n,remember=true)=>{const s=topSections[n];if(!s)return;select.selectedIndex=n;nav._srJumpUntil=performance.now()+(remember?650:0);if(remember&&location.hash!=='#'+s.id)history.pushState(null,'','#'+s.id);s.scrollIntoView({behavior:remember&&!matchMedia('(prefers-reduced-motion: reduce)').matches?'smooth':'instant',block:'start'});state();};
+  const jump=(n,remember=true)=>{const s=topSections[n];if(!s)return;select.selectedIndex=n;nav._srJumpUntil=performance.now()+(remember?1000:0);if(remember)document.dispatchEvent(new Event('sr-keep-navigation'));if(remember&&location.hash!=='#'+s.id)history.pushState(null,'','#'+s.id);s.scrollIntoView({behavior:remember&&!matchMedia('(prefers-reduced-motion: reduce)').matches?'smooth':'instant',block:'start'});state();};
   const prev=document.createElement('button'),next=document.createElement('button');prev.type=next.type='button';prev.innerHTML=glyphs.left;next.innerHTML=glyphs.right;prev.classList.add('sr-icon-button');next.classList.add('sr-icon-button');prev.setAttribute('aria-label',uk?'Попередній розділ':'Previous section');next.setAttribute('aria-label',uk?'Наступний розділ':'Next section');
   const counter=document.createElement('span');counter.className='sr-procedure-count';
   const state=()=>{prev.disabled=select.selectedIndex===0;next.disabled=select.selectedIndex===topSections.length-1;counter.textContent=(select.selectedIndex+1)+' / '+topSections.length;const link=document.querySelector('.sr-language');if(link){const target=new URL(link.href);target.hash=topSections[select.selectedIndex]?.id||'';link.href=target.href;}};
@@ -463,7 +470,7 @@ if(main){
    const minusIcon=svg('<circle cx="10.5" cy="10.5" r="5.5"/><path d="m15 15 5 5M8 10.5h5"/>');
    const fitIcon=svg('<path d="M8 3H3v5m13-5h5v5M3 16v5h5m13-5v5h-5"/><rect x="8" y="8" width="8" height="8" rx="1"/>');
    const control=(icon,label,fn)=>{const b=document.createElement('button');b.type='button';b.className='sr-icon-button';b.innerHTML=icon;b.title=label;b.setAttribute('aria-label',label);b.onclick=fn;return b;};
-   let index=0,original=false,active=null,scale=1,dx=0,dy=0,bw=0,bh=0,gesture=null,lastTap=null,locked=false;
+   let index=0,original=false,active=null,scale=1,dx=0,dy=0,bw=0,bh=0,gesture=null,lastTap=null,locked=false,multiTouch=false;
    const pointers=new Map(),clamp=(n,lo,hi)=>Math.max(lo,Math.min(hi,n));
    const close=control(glyphs.close,uk?'Закрити':'Close',()=>dlg.close());close.classList.add('sr-gallery-close');
    const prev=control(glyphs.left,uk?'Попередня ілюстрація':'Previous image',()=>show(index-1));
@@ -498,14 +505,14 @@ if(main){
    const distance=(a,b)=>Math.max(1,Math.hypot(a.x-b.x,a.y-b.y));
    function beginGesture(){
     const p=[...pointers.values()];
-    if(p.length>=2){const m=midpoint(p[0],p[1]);gesture={kind:'pinch',scale,dx,dy,mid:m,dist:distance(p[0],p[1])};lastTap=null;}
+    if(p.length>=2){multiTouch=true;const m=midpoint(p[0],p[1]);gesture={kind:'pinch',scale,dx,dy,mid:m,dist:distance(p[0],p[1])};lastTap=null;}
     else if(p.length===1)gesture={kind:'drag',start:p[0],dx,dy,moved:false,time:performance.now(),swipe:scale<=1.001};
     else gesture=null;
    }
    canvas.addEventListener('pointerdown',e=>{
     if(e.pointerType==='mouse'&&e.button!==0)return;
     e.preventDefault();canvas.focus({preventScroll:true});
-    pointers.set(e.pointerId,point(e));try{canvas.setPointerCapture(e.pointerId);}catch{}beginGesture();
+    if(!pointers.size)multiTouch=false;pointers.set(e.pointerId,point(e));try{canvas.setPointerCapture(e.pointerId);}catch{}beginGesture();
     canvas.classList.add('sr-gallery-dragging');
    });
    canvas.addEventListener('pointermove',e=>{
@@ -525,7 +532,7 @@ if(main){
     if(!pointers.has(e.pointerId))return;
     const p=point(e),g=gesture;const wasSingle=pointers.size===1;
     pointers.delete(e.pointerId);try{if(canvas.hasPointerCapture(e.pointerId))canvas.releasePointerCapture(e.pointerId);}catch{}
-    if(!cancel&&wasSingle&&g?.kind==='drag'){
+    if(!cancel&&!multiTouch&&wasSingle&&g?.kind==='drag'){
      const x=p.x-g.start.x,y=p.y-g.start.y,elapsed=performance.now()-g.time;
      if(g.swipe&&scale<=1.001&&elapsed<650&&Math.abs(x)>65&&Math.abs(x)>Math.abs(y)*1.5){show(index+(x<0?1:-1));lastTap=null;}
      else if(!g.moved&&elapsed<350&&e.pointerType!=='mouse'){
@@ -533,7 +540,7 @@ if(main){
       else lastTap={...p,time:performance.now()};
      }else lastTap=null;
     }
-    beginGesture();if(!pointers.size)canvas.classList.remove('sr-gallery-dragging');
+    beginGesture();if(!pointers.size){canvas.classList.remove('sr-gallery-dragging');multiTouch=false;}
    }
    canvas.addEventListener('pointerup',e=>endPointer(e));canvas.addEventListener('pointercancel',e=>endPointer(e,true));canvas.addEventListener('lostpointercapture',e=>endPointer(e,true));
    canvas.addEventListener('wheel',e=>{e.preventDefault();const p=point(e),delta=e.deltaY*(e.deltaMode===1?16:e.deltaMode===2?canvas.clientHeight:1);zoomTo(scale*Math.exp(-clamp(delta,-240,240)*.003),p.x,p.y);},{passive:false});
@@ -543,19 +550,22 @@ if(main){
     const img=imgs[index],ua=localImage(img.dataset.aoLocalizedSvg),en=localImage(img.dataset.aoOriginalPng),paired=Boolean(ua&&en);
     translation.hidden=!paired;translation.textContent=original?'UA':'EN';translation.setAttribute('aria-pressed',String(original));
     const label=original?(uk?'Показати українську ілюстрацію':'Show localized image'):(uk?'Показати оригінальну ілюстрацію':'Show original image');translation.setAttribute('aria-label',label);translation.title=label;
-    const description=img.alt||'';large.alt=description;caption.textContent='';caption.hidden=true;notice.hidden=true;
+    const description=img.alt||'';large.alt=description;caption.textContent='';caption.hidden=true;notice.hidden=true;notice.replaceChildren();
     // Preserve accessible alt but never repeat automatic article titles below images.
     scale=1;dx=dy=0;bw=bh=0;paint();
     const src=paired?(original?en:ua):localImage(img.getAttribute('src'));large.src=src;
     if(large.complete&&large.naturalWidth)measure();
    }
-   function show(i){if(i<0||i>=imgs.length)return;index=i;original=false;lastTap=null;count.textContent=(index+1)+' / '+imgs.length;prev.disabled=index===0;next.disabled=index===imgs.length-1;render();}
+   function show(i){if(i<0||i>=imgs.length)return;index=i;original=!uk;lastTap=null;count.textContent=(index+1)+' / '+imgs.length;prev.disabled=index===0;next.disabled=index===imgs.length-1;render();}
    const group=(cls,...nodes)=>{const g=document.createElement('div');g.className=cls;g.append(...nodes);return g;};
    close.autofocus=true;toolbar.append(group('sr-gallery-pagination',prev,count,next),group('sr-gallery-tools',reduce,level,magnify,fit,translation),close);canvas.append(large);dlg.append(toolbar,canvas,caption,notice);document.body.append(dlg);
    large.addEventListener('load',()=>{notice.hidden=true;measure();});
-   large.addEventListener('error',()=>{if(dlg.open){notice.textContent=uk?'Не вдалося завантажити ілюстрацію.':'Image could not be loaded.';notice.hidden=false;}});
+   large.addEventListener('error',()=>{if(dlg.open){
+    notice.replaceChildren();notice.append(uk?'Не вдалося завантажити ілюстрацію. ':'Image could not be loaded. ');
+    const retry=document.createElement('button');retry.type='button';retry.className='sr-button';retry.textContent=uk?'Повторити':'Retry';retry.onclick=()=>{const src=large.getAttribute('src');if(src){large.removeAttribute('src');large.src=src;notice.hidden=true;}};notice.append(retry);notice.hidden=false;
+   }});
    if(window.ResizeObserver)new ResizeObserver(measure).observe(canvas);else addEventListener('resize',measure);
-   dlg.addEventListener('close',()=>{large.removeAttribute('src');pointers.clear();gesture=null;lastTap=null;canvas.classList.remove('sr-gallery-dragging');if(locked){document.documentElement.classList.remove('sr-gallery-open');locked=false;}active?.focus({preventScroll:true});});
+   dlg.addEventListener('close',()=>{large.removeAttribute('src');pointers.clear();gesture=null;lastTap=null;multiTouch=false;canvas.classList.remove('sr-gallery-dragging');if(locked){document.documentElement.classList.remove('sr-gallery-open');locked=false;}active?.focus({preventScroll:true});});
    dlg.addEventListener('keydown',e=>{
     if(e.altKey||e.ctrlKey||e.metaKey)return;
     if(['+','=','-','0','Home'].includes(e.key)){e.preventDefault();if(e.key==='-' )zoomTo(scale/1.5);else if(e.key==='0'||e.key==='Home')resetView();else zoomTo(scale*1.5);return;}

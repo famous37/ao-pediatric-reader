@@ -151,9 +151,12 @@ def unify_legacy_pages(out):
         old=re.sub(r'(<meta\b[^>]*\bname=["\']viewport["\'][^>]*>)',lambda x:re.sub(r'\bcontent=["\'][^"\']*["\']','content="width=device-width,initial-scale=1,viewport-fit=cover"',x.group(0),count=1),old,count=1,flags=re.I)
         # Boot before the first stylesheet, including legacy resource pages.
         old=re.sub(r'<html\b[^>]*>', '<html lang="uk" translate="no">',old,count=1,flags=re.I)
-        old=re.sub(r'<head\b[^>]*>',lambda x:x.group(0)+theme_boot(page),old,count=1,flags=re.I)
+        if re.search(r'<head\b[^>]*>',old,re.I):
+            old=re.sub(r'<head\b[^>]*>',lambda x:x.group(0)+theme_boot(page),old,count=1,flags=re.I)
+        else:
+            old=re.sub(r'(<body\b[^>]*>)',lambda x:'<head>'+theme_boot(page)+'</head>'+x.group(0),old,count=1,flags=re.I)
         head_extra=('' if re.search(r'name=["\']viewport',old) else '<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">')+'<link rel="stylesheet" href="'+asset(page,'reader.css')+'">'
-        if '</head>' in old:old=old.replace('</head>',head_extra+'</head>',1)
+        if re.search(r'</head>',old,re.I):old=re.sub(r'</head>',lambda x:head_extra+x.group(0),old,count=1,flags=re.I)
         else:
             m=re.search(r'<body\b[^>]*>',old,re.I);old=old[:m.start()]+head_extra+old[m.start():]
         old=old.replace('</body>',footer('uk',page)+'</body>',1) if '</body>' in old else old+footer('uk',page)
