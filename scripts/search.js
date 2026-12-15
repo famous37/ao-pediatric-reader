@@ -41,13 +41,30 @@ const labelOf=Object.fromEntries([...config.regions,['general',config.general]])
 if(!Array.isArray(window.AO_FULLTEXT)){status.textContent=L.unavailable;return;}
 // Row: [ukPath, enPath, section, ukTitle, enTitle, ukText, enText]
 const meta=Array.isArray(window.AO_SEARCH_META)&&window.AO_SEARCH_META.length===window.AO_FULLTEXT.length?window.AO_SEARCH_META:null;
-const index=window.AO_FULLTEXT.map((r,i)=>{const path=en?r[1]:r[0],m=meta&&meta[i];return {i,path,region:m?m[0]:regionOf(r[0]),title:m?(en?m[2]:m[1]):(en?r[4]:r[3]),text:en?r[6]:r[5],hay:en?[norm((m?m[2]+' ':'')+r[4]),norm(r[6])]:[norm(r[2]+' '+(m?m[1]+' ':'')+r[3]),norm(r[5])]};});
+const index=window.AO_FULLTEXT.map((r,i)=>{
+ const path=en?r[1]:r[0],m=meta&&meta[i],title=m?(en?m[2]:m[1]):(en?r[4]:r[3]);
+ return {i,path,region:m?m[0]:regionOf(r[0]),title,text:en?r[6]:r[5],titleHay:en?norm((m?m[2]+' ':'')+r[4]):norm(r[2]+' '+(m?m[1]+' ':'')+r[3]),bodyHay:null};
+});
 const used=new Set(index.map(x=>x.region));
 for(const [slug,label] of [...config.regions,['general',config.general]]){if(!used.has(slug))continue;const o=document.createElement('option');o.value=slug;o.textContent=label;section.append(o);}
 if(lang)lang.value=en?'en':'uk';
-function score(x,t){let n=0;for(const w of t){const a=x.hay[0].includes(w),b=x.hay[1].includes(w);if(!a&&!b)return -1;n+=a?8:1;}return n;}
+function score(x,t){
+ let n=0;
+ for(const w of t){
+  if(x.titleHay.includes(w)){n+=8;continue;}
+  if(x.bodyHay===null)x.bodyHay=norm(x.text);
+  if(!x.bodyHay.includes(w))return -1;
+  n++;
+ }
+ return n;
+}
 function search(value,region){const t=terms(value);if(!t.length)return [];const out=[];for(const x of index){if(region&&x.region!==region)continue;const s=score(x,t);if(s>=0)out.push({x,s});}const seen=new Set();return out.sort((a,b)=>b.s-a.s||a.x.i-b.x.i).map(r=>r.x).filter(x=>{const k=x.path.split('#')[0];const d=x.title+'\u0000'+x.text.slice(0,400);if(seen.has(k)||seen.has(d))return false;seen.add(k);seen.add(d);return true;});}
-function snippet(text,t){const ranges=matchRanges(text,t),first=ranges.length?ranges[0][0]:0;const start=Math.max(0,first-70),end=Math.min(text.length,start+240);return (start?'…':'')+text.slice(start,end)+(end<text.length?'…':'');}
+function snippet(text,t){
+ const map=mappedText(text);let first=Infinity;
+ for(const word of t){const p=map.value.indexOf(word);if(p>=0)first=Math.min(first,map.starts[p]);}
+ const start=Math.max(0,(Number.isFinite(first)?first:0)-70),end=Math.min(text.length,start+240);
+ return (start?'…':'')+text.slice(start,end)+(end<text.length?'…':'');
+}
 function highlight(node,text,t){
  const marks=matchRanges(text,t.filter(w=>w.length>=2));let pos=0;
  for(const [s,e] of marks){if(s<pos)continue;if(s>pos)node.append(text.slice(pos,s));const m=document.createElement('mark');m.textContent=text.slice(s,e);node.append(m);pos=e;}

@@ -6,6 +6,17 @@ function readerPath(url){
  if(!url||url.origin!==root.origin||!url.pathname.startsWith(root.pathname))return null;
  try{return decodeURIComponent(url.pathname.slice(root.pathname.length));}catch{return null;}
 }
+// Bounded background work; a failing asset never blocks the remaining queue.
+function assetQueue(limit){
+ let running=0;const waiting=[];
+ function pump(){
+  while(running<limit&&waiting.length){
+   const {job,resolve,reject}=waiting.shift();running++;
+   Promise.resolve().then(job).then(resolve,reject).finally(()=>{running--;pump();});
+  }
+ }
+ return job=>new Promise((resolve,reject)=>{waiting.push({job,resolve,reject});pump();});
+}
 const REGIONS=new Set(['proximal-humerus','humeral-shaft','distal-humerus','proximal-forearm','forearm-shaft','distal-forearm','proximal-femur','femoral-shaft','distal-femur','proximal-tibia','tibial-shaft','distal-tibia-fibula']);
 const themeKey='ao-pediatric-theme:'+root.href,modelKey='ao-pediatric-model:'+root.href,positionKey='ao-pediatric-fullscreen-position:'+root.href;
 function readingPosition(w){
@@ -83,7 +94,7 @@ if(topBar){
  up.addEventListener('click',()=>{show(true);topBar.querySelector('.sr-brand')?.focus({preventScroll:true});window.scrollTo({top:0,behavior:'instant'});});context.append(up);topBar.append(context);
  const backOrigin=()=>document.querySelector('.sr-article-nav .sr-back[href],main .sr-nav-row .sr-back[href]');
  const origins=()=>[...document.querySelectorAll('.sr-steps a[href],.sr-article-tabs a[href],.sr-module-tabs a[href],.sr-path-context a[href]')].filter(a=>!topBar.contains(a)&&!a.closest('[hidden],[data-sr-redundant]'));
- let signature='',previous=Math.max(0,scrollY),direction=0,distance=0,queued=false,visible=true,holdUntil=0;
+ let signature='',previous=Math.max(0,scrollY),direction=0,distance=0,queued=false,visible=true,holdUntil=0,lastClearance='',lastProcedure='';
  const labelOf=a=>a.querySelector('.sr-step-label')?.textContent.trim()||a.textContent.trim();
  function syncLinks(){
   const parent=backOrigin(),links=origins();
@@ -122,8 +133,9 @@ if(topBar){
  function measure(){
   const height=visible?topBar.offsetHeight+(context.hidden?0:context.offsetHeight):0;
   const procedure=document.querySelector('.sr-procedure-nav');
-  h.style.setProperty('--sr-sticky-clearance',height+'px');
-  h.style.setProperty('--sr-procedure-clearance',procedure?procedure.offsetHeight+12+'px':'0px');
+  const clearance=height+'px',proc=procedure?procedure.offsetHeight+12+'px':'0px';
+  if(clearance!==lastClearance){lastClearance=clearance;h.style.setProperty('--sr-sticky-clearance',clearance);}
+  if(proc!==lastProcedure){lastProcedure=proc;h.style.setProperty('--sr-procedure-clearance',proc);}
  }
  function show(value){
   // The fullscreen host owns inert state while its iframe is open.
@@ -133,7 +145,7 @@ if(topBar){
  }
  function updateContext(){
   const enable=visible&&Math.max(0,scrollY)>topBar.offsetHeight+32;
-  if(enable){context.hidden=false;syncLinks();}
+  if(enable){const wasHidden=context.hidden;context.hidden=false;if(wasHidden)syncLinks();}
   else{if(context.contains(document.activeElement))topBar.querySelector('.sr-brand')?.focus({preventScroll:true});context.hidden=true;}
  }
  function tick(){
@@ -150,8 +162,8 @@ if(topBar){
  }
  addEventListener('scroll',()=>{if(!queued){queued=true;requestAnimationFrame(tick);}},{passive:true});
  addEventListener('resize',()=>{updateContext();measure();},{passive:true});
- addEventListener('pageshow',()=>{previous=Math.max(0,scrollY);direction=distance=0;show(true);});
- const routeChanged=()=>{if(visible){updateContext();measure();}};
+ addEventListener('pageshow',()=>{previous=Math.max(0,scrollY);direction=distance=0;show(true);if(!context.hidden)syncLinks();});
+ const routeChanged=()=>{if(visible){updateContext();if(!context.hidden)syncLinks();measure();}};
  addEventListener('hashchange',routeChanged);addEventListener('popstate',routeChanged);document.addEventListener('sr-route-change',routeChanged);document.addEventListener('sr-restore-position',()=>{previous=Math.max(0,scrollY);direction=distance=0;holdUntil=performance.now()+450;show(true);});
  document.addEventListener('sr-keep-navigation',()=>{holdUntil=performance.now()+1000;show(true);});
  document.addEventListener('keydown',e=>{if(!document.querySelector('dialog[open]')&&(e.key==='Tab'||e.key==='Home'||e.key==='Escape'))show(true);});
@@ -412,13 +424,37 @@ if(main){
  // Upgrade only unlocalized raster previews; retain the original on failure.
  const previewImages=[...main.querySelectorAll('img[src]')].filter(img=>!img.dataset.aoLocalizedSvg&&!img.closest('button,a'));
  if(previewImages.length){
+  const queue=assetQueue(3);
   const upgrade=index=>{
+   const candidates=new Map();
    for(const img of previewImages){
     const old=safeURL(img.src,root),path=readerPath(old);if(path===null)continue;
     const best=index[path];if(!best)continue;
-    const url=safeURL(best,root);if(readerPath(url)===null)continue;
-    const candidate=new Image();candidate.decoding='async';candidate.onload=()=>{if(!candidate.naturalWidth||img.src!==old.href)return;img.dataset.srPreviewOriginal=img.getAttribute('src');img.src=url.href;img.dataset.srPreviewQuality='verified';};candidate.src=url.href;
+    const url=safeURL(best,root);if(readerPath(url)===null||url.href===old.href)continue;
+    candidates.set(img,{old,url});
    }
+   const schedule=img=>{
+    const item=candidates.get(img);if(!item)return;
+    candidates.delete(img);
+    queue(()=>new Promise(resolve=>{
+     if(!img.isConnected||img.src!==item.old.href){resolve();return;}
+     const candidate=new Image();candidate.decoding='async';
+     const done=()=>resolve();
+     candidate.onload=()=>{
+      if(candidate.naturalWidth&&img.isConnected&&img.src===item.old.href){img.dataset.srPreviewOriginal=img.getAttribute('src');img.src=item.url.href;img.dataset.srPreviewQuality='verified';}
+      done();
+     };
+     candidate.onerror=done;candidate.src=item.url.href;
+    })).catch(()=>{});
+   };
+   // Upgrade images close to the viewport first. Keep the verified source
+   // available immediately, including on slow connections or asset failure.
+   if(typeof IntersectionObserver==='function'){
+    const observer=new IntersectionObserver(entries=>{for(const entry of entries)if(entry.isIntersecting){observer.unobserve(entry.target);schedule(entry.target);}},{rootMargin:'600px 0px'});
+    for(const img of candidates.keys())observer.observe(img);
+   }else for(const img of [...candidates.keys()])schedule(img);
+   // A keyboard user may open an image before the observer runs.
+   main.addEventListener('focusin',e=>{if(candidates.has(e.target))schedule(e.target);});
   };
   const pageIndex=document.getElementById('sr-page-previews');
   if(pageIndex){try{upgrade(JSON.parse(pageIndex.textContent));}catch{}}
@@ -589,20 +625,28 @@ if(main){
    });
    for(const [i,img] of imgs.entries()){
     img.classList.add('sr-tappable-image');img.tabIndex=0;if(img.hasAttribute('title')&&/^(?:[\w-]+_){2,}[\w.-]+$/u.test(img.title)){img.dataset.srSourceTitle=img.title;img.removeAttribute('title');}img.setAttribute('role','button');img.setAttribute('aria-haspopup','dialog');img.setAttribute('aria-label',(uk?'Збільшити ілюстрацію: ':'Enlarge image: ')+(img.alt||String(i+1)));
-    const open=()=>{active=img;dlg.showModal();document.documentElement.classList.add('sr-gallery-open');locked=true;show(i);close.focus({preventScroll:true});requestAnimationFrame(measure);};img.addEventListener('click',open);img.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();open();}});
+    img.dataset.srGalleryIndex=String(i);
    }
+   // One delegated click and keyboard handler replaces two listeners per image.
+   const openImage=img=>{
+    const i=Number(img.dataset.srGalleryIndex);if(dlg.open||!Number.isInteger(i)||imgs[i]!==img)return;
+    active=img;dlg.showModal();document.documentElement.classList.add('sr-gallery-open');locked=true;show(i);close.focus({preventScroll:true});requestAnimationFrame(measure);
+   };
+   main.addEventListener('click',e=>{const img=e.target.closest('img[data-sr-gallery-index]');if(img)openImage(img);});
+   main.addEventListener('keydown',e=>{if(e.key!=='Enter'&&e.key!==' ')return;const img=e.target.closest('img[data-sr-gallery-index]');if(img){e.preventDefault();openImage(img);}});
    // Remove only graphical label text actually repeated in the localized SVG.
    // Keep the source in the DOM as the accessible description; clinical notes
    // and incomplete/missing graphics remain visible without modification.
    if(uk){
     const normalize=s=>(s||'').normalize('NFKC').toLocaleLowerCase('uk').replace(/[\s\p{P}\p{S}]+/gu,'');
-    const cache=new Map();
-    function svgText(url){if(!cache.has(url))cache.set(url,fetch(url).then(r=>{if(!r.ok)throw Error();return r.text();}).then(raw=>{
+    const cache=new Map(),svgQueue=assetQueue(3);
+    function svgText(url){if(!cache.has(url))cache.set(url,svgQueue(()=>fetch(url).then(r=>{if(!r.ok)throw Error();return r.text();})).then(raw=>{
       const doc=new DOMParser().parseFromString(raw,'image/svg+xml');
       return normalize([...doc.querySelectorAll('text')].map(n=>n.textContent).join(' '));
     }).catch(()=>''));return cache.get(url);}
     let legendId=0;
     for(const legend of main.querySelectorAll('.sr-figure-legend,.ua-clinical-editorial')){
+     if(legend.closest('[data-clinical-warning]')||legend.querySelector('[data-clinical-warning]'))continue;
      const value=legend.textContent.split(/Позначення\s*:/i).slice(1).join(':').trim();
      if(!value||!/[А-ЯІЇЄҐа-яіїєґ]/.test(value))continue;
      if(legend.matches('.ua-clinical-editorial')&&!/^Позначення\s*:/i.test(legend.textContent.trim()))continue;
@@ -612,7 +656,7 @@ if(main){
      if(!fragments.length)continue;
      svgText(url).then(labels=>{
       if(!labels||!fragments.every(t=>labels.includes(t)))return;
-      const hide=()=>{if(!image.complete||!image.naturalWidth)return;
+      const hide=()=>{if(!image.complete||!image.naturalWidth||legend.closest('[data-clinical-warning]'))return;
        if(!legend.id){do{legend.id='sr-duplicate-legend-'+(++legendId);}while(document.querySelectorAll('#'+legend.id).length>1);}
        const ids=new Set((image.getAttribute('aria-describedby')||'').split(/\s+/).filter(Boolean));ids.add(legend.id);image.setAttribute('aria-describedby',[...ids].join(' '));legend.dataset.srDuplicateLabels='true';
       };
@@ -910,6 +954,10 @@ for(const summary of document.querySelectorAll('.sr-resource > summary')){
  if(summary.querySelector('.sr-disclosure-icon'))continue;
  const arrow=document.createElement('span');arrow.className='sr-disclosure-icon';arrow.setAttribute('aria-hidden','true');arrow.innerHTML=glyphs.right;summary.append(arrow);
 }
+// R51: one shared observer for the entire table surface.
+const tableUpdates=new Map();
+const tableObserver=window.ResizeObserver?new ResizeObserver(entries=>{const updates=new Set(entries.map(e=>tableUpdates.get(e.target)).filter(Boolean));for(const update of updates)update();}):null;
+if(!tableObserver)addEventListener('resize',()=>{for(const update of new Set(tableUpdates.values()))update();},{passive:true});
 // R48: use a single scroll wrapper and semantic naming across every table surface.
 for(const [index,table] of [...document.querySelectorAll('main table')].entries()){
  if(table.parentElement?.closest('table'))continue;
@@ -923,13 +971,13 @@ for(const [index,table] of [...document.querySelectorAll('main table')].entries(
   if(overflow){wrap.tabIndex=0;wrap.setAttribute('role','region');wrap.setAttribute('aria-label',label);}
   else if(document.activeElement!==wrap){wrap.removeAttribute('tabindex');wrap.removeAttribute('role');wrap.removeAttribute('aria-label');}
  };
- if(window.ResizeObserver){const ro=new ResizeObserver(update);ro.observe(wrap);ro.observe(table);}else addEventListener('resize',update);
+ tableUpdates.set(wrap,update);tableUpdates.set(table,update);if(tableObserver){tableObserver.observe(wrap);tableObserver.observe(table);}
  wrap.addEventListener('blur',update);update();
 }
 // Protected clinical cautions take precedence over legacy presentation flags.
 for(const warning of document.querySelectorAll('main [data-clinical-warning]')){
  for(let n=warning;n&&n!==mainLandmark;n=n.parentElement){
-  delete n.dataset.srRedundant;delete n.dataset.srTechnical;delete n.dataset.srEditorialPanel;delete n.dataset.srAutoAlt;
+  delete n.dataset.srRedundant;delete n.dataset.srTechnical;delete n.dataset.srEditorialPanel;delete n.dataset.srAutoAlt;delete n.dataset.srDuplicateLabels;
  }
 }
 localizeChrome();document.dispatchEvent(new Event('sr-route-change'));consumeReadingPosition();
