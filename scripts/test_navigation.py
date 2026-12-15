@@ -127,6 +127,21 @@ def audit_r13(source,base,browser):
     assert pref.evaluate("window.srThemeChanges.every(x=>x==='light')")
     pref.goto(base+'ua/index.html',wait_until='load')
     assert pref.locator('.sr-dual-atlas').get_attribute('data-selected-model')=='girl'
+    # R49: the selected anatomical region and model survive UA/EN switching.
+    pref.locator('.sr-owner-zone[data-zone=shoulder]').click()
+    assert pref.locator('.sr-quick-panel').is_visible()
+    pref.locator('.sr-model-switch button[data-model=boy]').click()
+    pref.wait_for_function("document.querySelector('.sr-dual-atlas').dataset.selectedModel==='boy'")
+    assert pref.locator('.sr-quick-panel').is_visible()
+    assert pref.locator('.sr-owner-zone[data-zone=shoulder]').get_attribute('aria-expanded')=='true'
+    pref.locator('.sr-language').click()
+    pref.wait_for_function("document.documentElement.lang==='en' && document.documentElement.classList.contains('sr-ui-ready')")
+    assert pref.locator('.sr-dual-atlas').get_attribute('data-selected-model')=='boy'
+    assert pref.locator('.sr-quick-panel').is_visible()
+    assert pref.locator('.sr-owner-zone[data-zone=shoulder]').get_attribute('aria-expanded')=='true'
+    pref.locator('.sr-quick-close').click()
+    assert not pref.locator('.sr-quick-panel').is_visible()
+    assert '#zone-' not in pref.url
     pref.close()
     # R44: a truly fresh session on a dark OS, including stale legacy theme data.
     cold=browser.new_page(viewport={'width':390,'height':844},color_scheme='dark')
