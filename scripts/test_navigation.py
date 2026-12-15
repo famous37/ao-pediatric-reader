@@ -179,8 +179,21 @@ def audit_r13(source,base,browser):
         cold.locator('html.sr-ui-ready').wait_for()
         assert cold.locator('html').get_attribute('data-ao-theme')=='light',path
         assert cold.evaluate("window.srThemeChanges.every(x=>x==='light')"),path
-        assert cold.evaluate("getComputedStyle(document.documentElement).colorScheme==='light'"),path
+        assert cold.evaluate("getComputedStyle(document.documentElement).colorScheme.split(' ').includes('light') && !getComputedStyle(document.documentElement).colorScheme.includes('dark')"),path
     cold.close()
+    # R60: loading state is non-blocking and cleared after an image fails.
+    load_page=browser.new_page(viewport={'width':390,'height':844})
+    held=[]
+    load_page.route('**/sr-test-pending.png',lambda route:held.append(route))
+    load_page.goto(base+'ua/index.html',wait_until='load')
+    load_page.locator('html.sr-ui-ready').wait_for()
+    load_page.evaluate("()=>{const img=document.createElement('img');img.id='sr-test-pending';img.src='sr-test-pending.png';document.querySelector('main').append(img)}")
+    load_page.wait_for_function("document.getElementById('sr-test-pending').hasAttribute('data-sr-image-loading')")
+    load_page.wait_for_function("document.getElementById('sr-test-pending').complete===false")
+    assert held
+    held[0].abort()
+    load_page.wait_for_function("!document.getElementById('sr-test-pending').hasAttribute('data-sr-image-loading')")
+    load_page.close()
     # R44: scrolling upwards restores the actual header and contextual links.
     for width,height in [(390,844),(1280,800),(844,390)]:
         nav=browser.new_page(viewport={'width':width,'height':height},reduced_motion='reduce')
@@ -543,6 +556,15 @@ def audit_r13(source,base,browser):
     reading.locator('.sr-fullscreen').click()
     reading.wait_for_function("document.querySelector('iframe.sr-fullscreen-frame')?.contentWindow?.scrollY>700")
     child=reading.frame_locator('iframe.sr-fullscreen-frame')
+    assert child.locator('html').evaluate('e=>e.classList.contains("sr-compact-reading")')
+    assert child.locator('.sr-reading-back').is_visible()
+    assert child.locator('.sr-top .sr-scroll-context').is_hidden()
+    assert child.locator('.sr-article-nav').is_hidden()
+    assert child.locator('.sr-reading-menu-panel').is_hidden()
+    child.locator('.sr-reading-menu>summary').click()
+    assert child.locator('.sr-reading-menu-panel').is_visible()
+    assert child.locator('.sr-reading-menu-panel .sr-theme button').count()==2
+    child.locator('.sr-reading-menu>summary').click()
     child.locator('.sr-fullscreen').click()
     reading.locator('.sr-fullscreen-host').wait_for(state='detached')
     reading.wait_for_function("scrollY>700")
@@ -971,7 +993,7 @@ def run():
                 mobile.route('**/navigation/theme.*.js',lambda route:route.abort())
                 mobile.goto(base+'ua/',wait_until='load')
                 assert mobile.locator('html').get_attribute('data-ao-theme')=='light'
-                assert mobile.evaluate('getComputedStyle(document.documentElement).colorScheme')=='light'
+                assert mobile.evaluate("getComputedStyle(document.documentElement).colorScheme.split(' ').includes('light') && !getComputedStyle(document.documentElement).colorScheme.includes('dark')")
                 mobile.unroute('**/navigation/theme.*.js')
                 # Explicit theme must persist independently of the operating system.
                 page.goto(base+'supplement/c49fa88b5cf345205cea.uk.html',wait_until='load')
