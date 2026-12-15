@@ -134,6 +134,7 @@ def audit_r13(source,base,browser):
     pref.wait_for_function("document.querySelector('.sr-dual-atlas').dataset.selectedModel==='boy'")
     assert pref.locator('.sr-quick-panel').is_visible()
     assert pref.locator('.sr-owner-zone[data-zone=shoulder]').get_attribute('aria-expanded')=='true'
+    assert pref.url.endswith('#map-shoulder')
     pref.locator('.sr-language').click()
     pref.wait_for_function("document.documentElement.lang==='en' && document.documentElement.classList.contains('sr-ui-ready')")
     assert pref.locator('.sr-dual-atlas').get_attribute('data-selected-model')=='boy'
@@ -141,7 +142,7 @@ def audit_r13(source,base,browser):
     assert pref.locator('.sr-owner-zone[data-zone=shoulder]').get_attribute('aria-expanded')=='true'
     pref.locator('.sr-quick-close').click()
     assert not pref.locator('.sr-quick-panel').is_visible()
-    assert '#zone-' not in pref.url
+    assert '#zone-' not in pref.url and '#map-' not in pref.url
     pref.close()
     # R44: a truly fresh session on a dark OS, including stale legacy theme data.
     cold=browser.new_page(viewport={'width':390,'height':844},color_scheme='dark')
@@ -857,8 +858,11 @@ def run():
                 if localized.count():
                     localized.click()
                     assert page.locator('.sr-gallery-language').is_visible()
+                    page.locator('.sr-gallery button[aria-label="Збільшити"]').click()
+                    zoom=page.locator('.sr-gallery-canvas').get_attribute('data-zoom')
                     page.locator('.sr-gallery-language').click()
                     assert page.locator('.sr-gallery-canvas img').get_attribute('src').endswith('.png')
+                    assert page.locator('.sr-gallery-canvas').get_attribute('data-zoom')==zoom
                     page.locator('.sr-gallery-language').click()
                     assert page.locator('.sr-gallery-canvas img').get_attribute('src').endswith('.svg')
                     page.locator('.sr-gallery button[aria-label="Закрити"]').click()

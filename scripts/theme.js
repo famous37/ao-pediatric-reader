@@ -1,5 +1,11 @@
 (()=>{'use strict';
 const script=document.currentScript,root=new URL('../',script.src),key='ao-pediatric-l14:'+root.href,allowed=['light','dark'];
+// A malformed legacy link must not interrupt initialization of the reader.
+function safeURL(value,base=location.href){try{return new URL(value,base);}catch{return null;}}
+function readerPath(url){
+ if(!url||url.origin!==root.origin||!url.pathname.startsWith(root.pathname))return null;
+ try{return decodeURIComponent(url.pathname.slice(root.pathname.length));}catch{return null;}
+}
 const REGIONS=new Set(['proximal-humerus','humeral-shaft','distal-humerus','proximal-forearm','forearm-shaft','distal-forearm','proximal-femur','femoral-shaft','distal-femur','proximal-tibia','tibial-shaft','distal-tibia-fibula']);
 const themeKey='ao-pediatric-theme:'+root.href,modelKey='ao-pediatric-model:'+root.href,positionKey='ao-pediatric-fullscreen-position:'+root.href;
 function readingPosition(w){
@@ -36,9 +42,8 @@ function enhance(){
 const routes=window.AO_READER_ROUTES||{};
 const uk=document.documentElement.lang!=='en';
 for(const a of document.querySelectorAll('main a[href],header a[href]')){
- const u=new URL(a.href,location.href);
- if(!u.href.startsWith(root.href))continue;
- const path=decodeURIComponent(u.pathname.slice(root.pathname.length));
+ const u=safeURL(a.href),path=readerPath(u);
+ if(path===null)continue;
  // R43: the archived card catalogues are superseded by the regional fracture pages.
  const catalog=path.match(/^catalog\/([a-z-]+?)(?:\.uk)?\.html$/);
  if(catalog&&REGIONS.has(catalog[1])){const to=new URL('navigation/'+(uk?'uk':'en')+'/'+catalog[1]+'.html',root);to.hash=u.hash;a.href=to.href;continue;}
@@ -209,7 +214,7 @@ function localizeChrome(){
  if(uk)for(const b of document.querySelectorAll('.ao-l14-actions button[aria-label="Зменшити шрифт"],.ao-l14-actions button[aria-label="Збільшити шрифт"]'))b.setAttribute('aria-label',b.getAttribute('aria-label').replace('шрифт','розмір шрифту'));
 }
 const switcher=document.querySelector('.sr-language');
-if(switcher){const target=new URL(switcher.href,location.href);document.querySelectorAll('header a,main a,.ao-l14-actions a').forEach(a=>{if(a===switcher)return;const u=new URL(a.href,location.href);const label=a.textContent.trim();if(u.origin===target.origin&&u.pathname===target.pathname||/^(EN\s*[·:—-]?\s*(оригінал|original)?|English|UA|Українська)$/i.test(label))a.dataset.srRedundant='true';});}
+if(switcher){const target=safeURL(switcher.href);document.querySelectorAll('header a[href],main a[href],.ao-l14-actions a[href]').forEach(a=>{if(a===switcher)return;const u=safeURL(a.href);if(!u||!target)return;const label=a.textContent.trim();if(u.origin===target.origin&&u.pathname===target.pathname||/^(EN\s*[·:—-]?\s*(оригінал|original)?|English|UA|Українська)$/i.test(label))a.dataset.srRedundant='true';});}
 // Clinical pages have two source layouts: main.article and main > div.article.
  // Normalize the rendered container only; immutable source bytes are preserved.
  const main=document.body.hasAttribute('data-sr-stage')?document.querySelector('main'):document.querySelector('main.article');
@@ -394,7 +399,7 @@ if(missing.length){
 for(const item of articles){
 item.classList.add('sr-method-card');
 const links=[...item.querySelectorAll('a[data-original-href]')].filter(a=>/^(Відкрити опис методики|Обрати методику|Choose treatment|Read more|View technique|Treatment technique)/i.test(a.textContent.trim()));
-for(const a of links){urls.add(a.href);a.classList.add('sr-method-cta');a.textContent=uk?'Вибрати методику':'Choose treatment';const target=new URL(a.href);const current=decodeURIComponent(location.pathname.slice(root.pathname.length));if(target.href.startsWith(root.href)&&routes[current]&&routes[decodeURIComponent(target.pathname.slice(root.pathname.length))]){target.searchParams.set('sr-from',current);a.href=target.href;}}
+for(const a of links){urls.add(a.href);a.classList.add('sr-method-cta');a.textContent=uk?'Вибрати методику':'Choose treatment';const target=safeURL(a.href),current=readerPath(safeURL(location.href)),destination=readerPath(target);if(current!==null&&destination!==null&&routes[current]&&routes[destination]){target.searchParams.set('sr-from',current);a.href=target.href;}}
 const ratings=[...item.querySelectorAll('p')].filter(p=>/^(Рівень (?:навичок|хірургічної майстерності):|Оснащення:|Skill level:|Equipment:)/i.test(p.textContent.trim()));
 if(ratings.length){const d=document.createElement('details');d.className='sr-method-meta';const s=document.createElement('summary');s.textContent=lang==='uk'?'Навички та оснащення':'Skills and equipment';for(const p of ratings)p.textContent=p.textContent.replace(/\s*\((?:показник джерела|source indicator)\)/gi,'');d.append(s,...ratings);item.append(d);}
 for(const n of item.querySelectorAll('[data-source-lacuna="indications"]')){n.classList.add('sr-indication-note');}
@@ -409,9 +414,9 @@ if(main){
  if(previewImages.length){
   const upgrade=index=>{
    for(const img of previewImages){
-    const old=new URL(img.src,root);if(!old.href.startsWith(root.href))continue;
-    const path=decodeURIComponent(old.pathname.slice(root.pathname.length));const best=index[path];if(!best)continue;
-    const url=new URL(best,root);if(!url.href.startsWith(root.href))continue;
+    const old=safeURL(img.src,root),path=readerPath(old);if(path===null)continue;
+    const best=index[path];if(!best)continue;
+    const url=safeURL(best,root);if(readerPath(url)===null)continue;
     const candidate=new Image();candidate.decoding='async';candidate.onload=()=>{if(!candidate.naturalWidth||img.src!==old.href)return;img.dataset.srPreviewOriginal=img.getAttribute('src');img.src=url.href;img.dataset.srPreviewQuality='verified';};candidate.src=url.href;
    }
   };
@@ -451,7 +456,7 @@ if(main){
   addEventListener('hashchange',restore);addEventListener('popstate',restore);if(location.hash)requestAnimationFrame(restore);
  }
  if(window.HTMLDialogElement){
-  const localImage=(value)=>{try{const u=new URL(value,document.baseURI);return u.href.startsWith(root.href)&&/\.(png|svg|jpe?g|webp)$/i.test(u.pathname)?u.href:null;}catch{return null;}};
+  const localImage=(value)=>{if(typeof value!=='string'||!value.trim())return null;const u=safeURL(value,document.baseURI);return readerPath(u)!==null&&/\.(png|svg|jpe?g|webp)$/i.test(u.pathname)?u.href:null;};
   const imgs=[...main.querySelectorAll('img[src]')].filter(img=>!img.closest('a,button')&&localImage(img.getAttribute('src')));
   // An image linked to its own raster/SVG is also a gallery item. A link to
   // an article or any other destination retains its original navigation.
@@ -488,7 +493,7 @@ if(main){
    const reduce=control(minusIcon,uk?'Зменшити':'Zoom out',()=>zoomTo(scale/1.5));
    const fit=control(fitIcon,uk?'Вмістити':'Fit',()=>resetView());
    const level=document.createElement('span');level.className='sr-gallery-level';level.setAttribute('aria-label',uk?'Масштаб':'Zoom level');
-   const translation=control('EN',uk?'Показати оригінальну ілюстрацію':'Show original image',()=>{original=!original;render();});translation.classList.add('sr-gallery-language');
+   const translation=control('EN',uk?'Показати оригінальну ілюстрацію':'Show original image',()=>{original=!original;render(true);});translation.classList.add('sr-gallery-language');
    function paint(){
     const mx=Math.max(0,(bw*scale-canvas.clientWidth)/2),my=Math.max(0,(bh*scale-canvas.clientHeight)/2);
     dx=clamp(dx,-mx,mx);dy=clamp(dy,-my,my);
@@ -555,13 +560,13 @@ if(main){
    canvas.addEventListener('wheel',e=>{e.preventDefault();const p=point(e),delta=e.deltaY*(e.deltaMode===1?16:e.deltaMode===2?canvas.clientHeight:1);zoomTo(scale*Math.exp(-clamp(delta,-240,240)*.003),p.x,p.y);},{passive:false});
    canvas.addEventListener('dblclick',e=>{e.preventDefault();const p=point(e);zoomTo(scale>1.001?1:2.5,p.x,p.y);});
    large.draggable=false;
-   function render(){
+   function render(preserveView=false){
     const img=imgs[index],ua=localImage(img.dataset.aoLocalizedSvg),en=localImage(img.dataset.aoOriginalPng),paired=Boolean(ua&&en);
     translation.hidden=!paired;translation.textContent=original?'UA':'EN';translation.setAttribute('aria-pressed',String(original));
     const label=original?(uk?'Показати українську ілюстрацію':'Show localized image'):(uk?'Показати оригінальну ілюстрацію':'Show original image');translation.setAttribute('aria-label',label);translation.title=label;
     const description=img.alt||'';large.alt=description;caption.textContent='';caption.hidden=true;notice.hidden=true;notice.replaceChildren();
     // Preserve accessible alt but never repeat automatic article titles below images.
-    scale=1;dx=dy=0;bw=bh=0;paint();
+    if(!preserveView){scale=1;dx=dy=0;bw=bh=0;paint();}
     const src=paired?(original?en:ua):localImage(img.getAttribute('src'));large.src=src;
     if(large.complete&&large.naturalWidth)measure();
    }
@@ -985,14 +990,14 @@ if(dual&&artwork){
  addEventListener('pageshow',()=>{if(stored()!==dual.dataset.selectedModel)selectModel(stored(),false);});
 }
 function zoneHash(){
- const m=location.hash.match(/^#zone-([a-z-]+)$/);return m?m[1]:null;
+ const m=location.hash.match(/^#(?:map|zone)-([a-z-]+)$/);return m?m[1]:null;
 }
 function rememberZone(zone){
  if(!atlas)return;
  const url=new URL(location.href);
- if(zone)url.hash='zone-'+zone;else if(zoneHash())url.hash='';else return;
+ if(zone)url.hash='map-'+zone;else if(zoneHash())url.hash='';else return;
  try{if(url.href!==location.href)history.replaceState(history.state,'',url.href);}catch{}
- if(language){const to=new URL(language.href);to.hash=zone?'zone-'+zone:'';language.href=to.href;}
+ if(language){const to=new URL(language.href);to.hash=zone?'map-'+zone:'';language.href=to.href;}
 }
 function reset(){
  document.querySelectorAll('.sr-zone').forEach(n=>{n.removeAttribute('aria-current');if(n.hasAttribute('aria-expanded'))n.setAttribute('aria-expanded','false');});
@@ -1043,7 +1048,8 @@ function restoreZone(){
  if(!atlas)return;
  const zone=zoneHash(),a=zone&&[...atlas.querySelectorAll('.sr-zone')].find(n=>n.dataset.zone===zone);
  if(a&&current!==a)openZone(a,{focus:false,remember:false});else if(!a&&current)closeZone(false,false);
- if(language){const to=new URL(language.href);to.hash=a?'zone-'+zone:'';language.href=to.href;}
+ if(a&&location.hash.startsWith('#zone-'))rememberZone(zone);
+ if(language){const to=new URL(language.href);to.hash=a?'map-'+zone:'';language.href=to.href;}
 }
 addEventListener('pageshow',restoreZone);addEventListener('hashchange',restoreZone);addEventListener('popstate',restoreZone);restoreZone();
 enhance();const initial=read().theme==='dark'?'dark':'light';const legacy=document.querySelector('.ao-l15-theme-label select');if(legacy){if(legacy.value!==initial)set(initial);legacy.addEventListener('change',()=>apply(legacy.value));legacy.closest('label').hidden=true;}apply(initial);document.querySelectorAll('.sr-theme button').forEach(b=>b.addEventListener('click',()=>set(b.dataset.theme)));addEventListener('storage',e=>{if(e.key===key||e.key===themeKey){const mode=read().theme;apply(mode);const control=document.querySelector('.ao-l15-theme-label select');if(control&&control.value!==mode){control.value=mode;control.dispatchEvent(new Event('change',{bubbles:true}));}}});addEventListener('pageshow',()=>apply(read().theme||'light'));}
