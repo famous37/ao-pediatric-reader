@@ -118,7 +118,7 @@ if(topBar){
  const origins=()=>[...document.querySelectorAll('.sr-steps a[href],.sr-article-tabs a[href],.sr-module-tabs a[href],.sr-path-context a[href]')].filter(a=>!topBar.contains(a)&&!a.closest('[hidden],[data-sr-redundant]'));
  let signature='',previous=Math.max(0,scrollY),direction=0,distance=0,queued=false,visible=true,holdUntil=0,lastClearance='',lastProcedure='';
  const labelOf=a=>a.querySelector('.sr-step-label')?.textContent.trim()||a.textContent.trim();
- function contextualKey(value){const u=safeURL(value);if(!u)return value;u.searchParams.delete('sr-from');return u.href;}
+ function contextualKey(value){if(!value)return '';const u=safeURL(value);if(!u)return value;u.searchParams.delete('sr-from');return u.href;}
  function syncLinks(){
   const parent=backOrigin(),links=origins();
   back.hidden=!parent;if(parent)back.href=parent.href;else back.removeAttribute('href');

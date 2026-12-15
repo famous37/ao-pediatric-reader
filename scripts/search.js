@@ -13,7 +13,8 @@ const norm=s=>fold(s).replace(/\s+/g,' ').trim();
 // Match normalized text while retaining offsets into the exact original display text.
 function mappedText(text){
  let value='',starts=[],ends=[],pos=0;
- for(const ch of String(text)){
+ // Normalize a base letter together with its combining marks, e.g. І + ◌̈ → Ї.
+ for(const ch of String(text).match(/\P{M}\p{M}*|\p{M}+/gu)||[]){
   const end=pos+ch.length;
   for(const c of fold(ch)){
    const space=/\s/u.test(c);
@@ -24,6 +25,7 @@ function mappedText(text){
   }
   pos=end;
  }
+ if(value.endsWith(' ')){value=value.slice(0,-1);starts.pop();ends.pop();}
  return {value,starts,ends};
 }
 function matchRanges(text,t){

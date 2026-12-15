@@ -18,5 +18,6 @@ jobs:
           python3 -m py_compile scripts/import_browser.py scripts/build_navigation.py scripts/test_navigation.py
           node --check scripts/theme.js
           node --check scripts/search.js
+          node scripts/test_reader_logic.cjs
       - name: Check immutable clinical corpus
         run: python3 scripts/import_browser.py --verify site
