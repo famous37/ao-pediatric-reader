@@ -33,8 +33,13 @@ function restoreReadingPosition(w,p){
  w.document.dispatchEvent(new w.Event('sr-restore-position'));
 }
 function consumeReadingPosition(){
- let value;try{value=JSON.parse(sessionStorage.getItem(positionKey)||'null');if(value&&value.url===location.href){sessionStorage.removeItem(positionKey);}else{return;}}catch{return;}
- if(!value.position||!Number.isFinite(value.at)||Date.now()-value.at>30000)return;
+ let value;try{
+  value=JSON.parse(sessionStorage.getItem(positionKey)||'null');
+  if(!value)return;
+  if(!value.position||!Number.isFinite(value.position.y)||!Number.isFinite(value.at)||Date.now()-value.at>30000||value.at>Date.now()+1000){sessionStorage.removeItem(positionKey);return;}
+  if(value.url!==location.href)return;
+  sessionStorage.removeItem(positionKey);
+ }catch{return;}
  requestAnimationFrame(()=>requestAnimationFrame(()=>restoreReadingPosition(window,value.position)));
 }
 function preference(k){
@@ -46,7 +51,17 @@ function preference(k){
 }
 function rememberPreference(k,v){try{localStorage.setItem(k,v);}catch{}try{sessionStorage.setItem(k,v);}catch{}}
 let memoryTheme=null;const read=()=>{let data={};try{data=JSON.parse(localStorage.getItem(key)||'{}')||{};}catch{}const pref=preference(themeKey)||memoryTheme||document.documentElement.dataset.aoTheme;return {...data,theme:pref==='dark'?'dark':'light'};};
-function apply(mode){if(!allowed.includes(mode))mode='light';const h=document.documentElement;h.dataset.aoTheme=mode;h.style.colorScheme=mode;h.style.backgroundColor=mode==='dark'?'#111f29':'#f4f8f7';document.querySelector('meta[name="color-scheme"]')?.setAttribute('content',mode);document.querySelector('meta[name="theme-color"]')?.setAttribute('content',h.style.backgroundColor);document.querySelectorAll('.sr-theme button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.theme===mode)));}
+function apply(mode){
+ if(!allowed.includes(mode))mode='light';
+ const h=document.documentElement,bg=mode==='dark'?'#111f29':'#f4f8f7';
+ if(h.dataset.aoTheme!==mode)h.dataset.aoTheme=mode;
+ if(h.style.colorScheme!==mode)h.style.colorScheme=mode;
+ h.style.backgroundColor=bg;
+ for(const [name,value] of [['color-scheme',mode],['theme-color',bg]]){
+  const meta=document.querySelector('meta[name="'+name+'"]');if(meta&&meta.content!==value)meta.content=value;
+ }
+ document.querySelectorAll('.sr-theme button').forEach(b=>{const value=String(b.dataset.theme===mode);if(b.getAttribute('aria-pressed')!==value)b.setAttribute('aria-pressed',value);});
+}
 function set(mode){if(!allowed.includes(mode))return;memoryTheme=mode;rememberPreference(themeKey,mode);const legacy=document.querySelector('.ao-l15-theme-label select');if(legacy&&legacy.value!==mode){legacy.value=mode;legacy.dispatchEvent(new Event('change',{bubbles:true}));}try{localStorage.setItem(key,JSON.stringify({...read(),theme:mode}));}catch{}apply(mode);}
 apply(read().theme);
 function enhance(){
@@ -180,7 +195,7 @@ if(themeBar){
  const b=document.createElement('button');b.type='button';b.className='sr-fullscreen sr-icon-button';themeBar.after(b);
  const isChild=()=>{try{return window.parent!==window&&window.parent.document.querySelector('iframe.sr-fullscreen-frame')?.contentWindow===window;}catch{return false;}};
  if(isChild())document.documentElement.classList.add('sr-fullscreen-child');
- let host=null,frame=null,entered=false,closing=false,previousPosition=null;
+ let host=null,frame=null,entered=false,closing=false,previousPosition=null,readyFrame=null;
  const vv=window.visualViewport;
  function fitReader(){
   if(!host)return;
@@ -198,8 +213,8 @@ if(themeBar){
  function sync(){const full=active(),label=full?(uk?'Вийти з повноекранного режиму':'Exit fullscreen'):(uk?'Повноекранний режим':'Fullscreen');b.innerHTML=full?glyphs.shrink:glyphs.expand;b.setAttribute('aria-label',label);b.title=label;b.setAttribute('aria-pressed',String(full));}
  const status=document.createElement('span');status.className='sr-fullscreen-status';status.hidden=true;status.setAttribute('role','status');themeBar.parentElement.append(status);
  const native=()=>document.fullscreenElement||document.webkitFullscreenElement;
- function closeReader(){if(!host||closing)return;closing=true;let url=location.href,position=previousPosition;try{const child=frame.contentWindow,next=new URL(child.location.href);if(next.href.startsWith(root.href)){url=next.href;position=readingPosition(child);}}catch{}
-  const old=host;host=null;frame=null;old.remove();document.documentElement.classList.remove('sr-reader-expanded');for(const n of document.querySelectorAll('[data-sr-fullscreen-inert]')){n.inert=false;n.removeAttribute('data-sr-fullscreen-inert');}
+ function closeReader(){if(!host||closing)return;closing=true;let url=location.href,position=previousPosition;try{const child=frame.contentWindow,next=safeURL(child.location.href);if(readerPath(next)!==null&&child.document.documentElement.classList.contains('sr-ui-ready')){url=next.href;if(readyFrame===frame||url!==location.href)position=readingPosition(child);}}catch{}
+  const old=host;host=null;frame=null;readyFrame=null;old.remove();document.documentElement.classList.remove('sr-reader-expanded');for(const n of document.querySelectorAll('[data-sr-fullscreen-inert]')){n.inert=false;n.removeAttribute('data-sr-fullscreen-inert');}
   const exit=document.exitFullscreen||document.webkitExitFullscreen;if(native()&&exit)Promise.resolve(exit.call(document)).catch(()=>{});
   entered=false;closing=false;sync();if(url!==location.href){try{sessionStorage.setItem(positionKey,JSON.stringify({url,position,at:Date.now()}));}catch{}location.assign(url);}else{restoreReadingPosition(window,position);b.focus({preventScroll:true});}
  }
@@ -207,7 +222,7 @@ if(themeBar){
  addEventListener('message',e=>{if(host&&e.origin===location.origin&&e.source===frame?.contentWindow&&e.data==='sr-exit-fullscreen')closeReader();});
  document.addEventListener('fullscreenchange',nativeChange);document.addEventListener('webkitfullscreenchange',nativeChange);
  b.addEventListener('click',async()=>{status.hidden=true;if(isChild()){window.parent.postMessage('sr-exit-fullscreen',location.origin);return;}if(host){closeReader();return;}
-  previousPosition=readingPosition(window);host=document.createElement('div');host.className='sr-fullscreen-host';frame=document.createElement('iframe');frame.className='sr-fullscreen-frame';frame.title=uk?'Повноекранний читач':'Fullscreen reader';frame.allow='fullscreen';frame.allowFullscreen=true;const initialUrl=location.href;frame.addEventListener('load',()=>{try{const child=frame?.contentWindow;if(child&&child.location.href===initialUrl)child.requestAnimationFrame(()=>child.requestAnimationFrame(()=>restoreReadingPosition(child,previousPosition)));}catch{}},{once:true});frame.src=initialUrl;host.append(frame);document.body.append(host);
+  previousPosition=readingPosition(window);host=document.createElement('div');host.className='sr-fullscreen-host';frame=document.createElement('iframe');frame.className='sr-fullscreen-frame';frame.title=uk?'Повноекранний читач':'Fullscreen reader';frame.allow='fullscreen';frame.allowFullscreen=true;const initialUrl=location.href,openingFrame=frame,openingPosition=previousPosition;function onInitialLoad(){try{const child=openingFrame.contentWindow;if(frame!==openingFrame||!child||child.location.href!==initialUrl)return;openingFrame.removeEventListener('load',onInitialLoad);child.requestAnimationFrame(()=>child.requestAnimationFrame(()=>{if(frame!==openingFrame||child.location.href!==initialUrl)return;restoreReadingPosition(child,openingPosition);readyFrame=openingFrame;}));}catch{}}frame.addEventListener('load',onInitialLoad);frame.src=initialUrl;host.append(frame);document.body.append(host);
   for(const n of [...document.body.children])if(n!==host&&!n.inert&&!n.matches('script,style,link')){n.inert=true;n.dataset.srFullscreenInert='true';}
   document.documentElement.classList.add('sr-reader-expanded');fitReader();sync();
   const enter=host.requestFullscreen||host.webkitRequestFullscreen;try{if(enter&&(document.fullscreenEnabled??document.webkitFullscreenEnabled)!==false){await enter.call(host,{navigationUI:'hide'});entered=Boolean(native());fitReader();}}catch{/* Expanded iframe remains usable if native fullscreen is denied. */}

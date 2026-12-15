@@ -83,6 +83,21 @@ def footer(lang,page=None):
 def theme_boot(page):
     root=rel(page,'.')+'/'
     return '<meta name="color-scheme" content="light"><meta name="theme-color" content="#f4f8f7"><style>html{color-scheme:light;background:#f4f8f7}html[data-ao-theme=dark]{color-scheme:dark;background:#111f29}</style><script>(function(){var r=new URL('+json.dumps(root)+',location.href).href;function pref(k,a){var v;try{v=localStorage.getItem(k);if(a.indexOf(v)>=0)return v}catch(e){}try{v=sessionStorage.getItem(k);if(a.indexOf(v)>=0)return v}catch(e){}return null}var t=pref("ao-pediatric-theme:"+r,["light","dark"])==="dark"?"dark":"light",m=pref("ao-pediatric-model:"+r,["boy","girl"]),h=document.documentElement;h.dataset.aoTheme=t;h.dataset.srPreferredModel=m==="girl"?"girl":"boy";h.style.colorScheme=t;h.style.backgroundColor=t==="dark"?"#111f29":"#f4f8f7";document.querySelector("meta[name=color-scheme]").content=t;document.querySelector("meta[name=theme-color]").content=h.style.backgroundColor;})();</script>'
+def boot_legacy_head(html,page):
+    """Place UTF-8 declaration and explicit theme before styles on archived HTML."""
+    boot=theme_boot(page)
+    head=re.search(r'<head\b[^>]*>',html,re.I)
+    if not head:
+        body=re.search(r'<body\b[^>]*>',html,re.I)
+        if not body:return html
+        return html[:body.start()]+'<head><meta charset="utf-8">'+boot+'</head>'+html[body.start():]
+    end=re.search(r'</head\s*>',html[head.end():],re.I)
+    if not end:return html[:head.end()]+'<meta charset="utf-8">'+boot+html[head.end():]
+    stop=head.end()+end.start()
+    inner=html[head.end():stop]
+    inner=re.sub(r'<meta\b[^>]*\bcharset\s*=[^>]*>', '',inner,flags=re.I)
+    inner=re.sub(r'<meta\b(?=[^>]*\bname\s*=\s*["\x27]?(?:theme-color|color-scheme)\b)[^>]*>', '',inner,flags=re.I)
+    return html[:head.end()]+'<meta charset="utf-8">'+boot+inner+html[stop:]
 def shell(page,lang,label,body,other,tail='',body_class=''):
     # Inline the full stylesheet on anatomy landing pages: they remain usable even
     # when a stale service/CDN cache or embedded browser fails to load CSS.
@@ -151,10 +166,7 @@ def unify_legacy_pages(out):
         old=re.sub(r'(<meta\b[^>]*\bname=["\']viewport["\'][^>]*>)',lambda x:re.sub(r'\bcontent=["\'][^"\']*["\']','content="width=device-width,initial-scale=1,viewport-fit=cover"',x.group(0),count=1),old,count=1,flags=re.I)
         # Boot before the first stylesheet, including legacy resource pages.
         old=re.sub(r'<html\b[^>]*>', '<html lang="uk" translate="no">',old,count=1,flags=re.I)
-        if re.search(r'<head\b[^>]*>',old,re.I):
-            old=re.sub(r'<head\b[^>]*>',lambda x:x.group(0)+theme_boot(page),old,count=1,flags=re.I)
-        else:
-            old=re.sub(r'(<body\b[^>]*>)',lambda x:'<head>'+theme_boot(page)+'</head>'+x.group(0),old,count=1,flags=re.I)
+        old=boot_legacy_head(old,page)
         head_extra=('' if re.search(r'name=["\']viewport',old) else '<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">')+'<link rel="stylesheet" href="'+asset(page,'reader.css')+'">'
         if re.search(r'</head>',old,re.I):old=re.sub(r'</head>',lambda x:head_extra+x.group(0),old,count=1,flags=re.I)
         else:
@@ -644,7 +656,7 @@ def main():
         old=re.sub(r'(<meta\b[^>]*\bname=["\']viewport["\'][^>]*>)',lambda m: re.sub(r'\bcontent=["\'][^"\']*["\']','content="width=device-width,initial-scale=1,viewport-fit=cover"',m.group(0),count=1),old,count=1,flags=re.I)
         # Language and theme belong to the reader shell, not the source article.
         old=re.sub(r'<html\b[^>]*>', '<html lang="'+lang+'" translate="no">',old,count=1,flags=re.I)
-        old=re.sub(r'<head\b[^>]*>',lambda x:x.group(0)+theme_boot(path),old,count=1,flags=re.I)
+        old=boot_legacy_head(old,path)
         # Per-article verified previews; older cached HTML retains the global index.
         preview_map={}
         if previews:

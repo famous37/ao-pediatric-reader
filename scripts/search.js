@@ -73,20 +73,20 @@ function highlight(node,text,t){
 const params=()=>{const p=new URLSearchParams();if(q.value.trim())p.set('q',q.value);if(section.value)p.set('section',section.value);return p;};
 const switcher=document.querySelector('.sr-top .sr-language');
 function updateSwitch(){if(!switcher)return;const u=new URL(switcher.getAttribute('href'),location.href);u.search=params().toString();switcher.href=u.href;}
-function remember(){const p=params();updateSwitch();try{const u=new URL(location.href);u.search=p.toString();history.replaceState(null,'',u);}catch{}}
+function remember(push=false){const p=params();updateSwitch();try{const u=new URL(location.href);u.search=p.toString();if(u.href!==location.href){if(push)history.pushState(null,'',u);else history.replaceState(history.state,'',u);}}catch{}}
 let found=[],shown=0,submitted=[];
 function renderNext(){const frag=document.createDocumentFragment();for(const x of found.slice(shown,shown+PAGE)){const el=document.createElement('article'),meta=document.createElement('small'),h=document.createElement('h2'),a=document.createElement('a'),p=document.createElement('p');el.className='search-result';meta.textContent=labelOf[x.region]||'';a.href=new URL(x.path,root).href;a.lang=en?'en':'uk';highlight(a,x.title,submitted);h.append(a);p.lang=a.lang;highlight(p,snippet(x.text,submitted),submitted);el.append(meta,h,p);frag.append(el);}results.append(frag);shown=Math.min(found.length,shown+PAGE);more.hidden=shown>=found.length;status.textContent=found.length?L.found.replace('{n}',found.length).replace('{shown}',shown):L.none;}
-function run(save=true){results.replaceChildren();shown=0;submitted=terms(q.value);if(save)remember();if(!submitted.length){found=[];more.hidden=true;status.textContent=L.prompt;return;}found=search(q.value,section.value);renderNext();}
+function run(save=true,push=false){results.replaceChildren();shown=0;submitted=terms(q.value);if(save)remember(push);if(!submitted.length){found=[];more.hidden=true;status.textContent=L.prompt;return;}found=search(q.value,section.value);renderNext();}
 function restore(){
  const initial=new URLSearchParams(location.search);
  q.value=(initial.get('q')||'').slice(0,300);
  const wanted=initial.get('section');section.value=wanted&&[...section.options].some(o=>o.value===wanted)?wanted:'';
  updateSwitch();run(false);
 }
-form.addEventListener('submit',e=>{e.preventDefault();run();});
+form.addEventListener('submit',e=>{e.preventDefault();run(true,true);});
 more.addEventListener('click',renderNext);
-section.addEventListener('change',()=>{if(q.value.trim())run();else remember();});
-clear.addEventListener('click',()=>{q.value='';section.value='';found=[];shown=0;results.replaceChildren();more.hidden=true;remember();status.textContent=L.prompt;q.focus();});
+section.addEventListener('change',()=>{if(q.value.trim())run(true,true);else remember(true);});
+clear.addEventListener('click',()=>{q.value='';section.value='';found=[];shown=0;results.replaceChildren();more.hidden=true;remember(true);status.textContent=L.prompt;q.focus();});
 q.addEventListener('input',updateSwitch);
 addEventListener('popstate',restore);
 restore();

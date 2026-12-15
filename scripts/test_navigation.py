@@ -50,6 +50,11 @@ def audit_r13(source,base,browser):
         switch=doc.select_one('.sr-language')
         assert switch and target(a,switch['href'])==(b,''), a
     assert preview_pages>0
+    for path in pairs:
+        doc=parse(path)
+        assert len(doc.select('head meta[charset]'))==1,path
+        assert len(doc.select('head meta[name=color-scheme]'))==1,path
+        assert len(doc.select('head meta[name=theme-color]'))==1,path
     region_paths=sorted(p.relative_to(source).as_posix() for p in (source/'navigation/uk').glob('*.html') if p.name!='topics.html')
     assert len(region_paths)==12
     cards=0;destinations=set()
@@ -173,11 +178,12 @@ def audit_r13(source,base,browser):
         nav=browser.new_page(viewport={'width':width,'height':height},reduced_motion='reduce')
         nav.goto(base+'pages/pediatric-trauma/further-reading/the-physis.uk.html',wait_until='load')
         nav.locator('html.sr-ui-ready').wait_for()
-        nav.evaluate("window.scrollTo(0,1200)")
+        nav.evaluate("window.scrollTo(0,Math.min(1200,document.documentElement.scrollHeight-innerHeight))")
         nav.wait_for_function("document.querySelector('.sr-top').classList.contains('sr-nav-away')")
-        nav.evaluate("window.scrollTo(0,950)")
+        nav.evaluate("window.scrollBy(0,-Math.min(250,scrollY/3))")
         nav.wait_for_function("!document.querySelector('.sr-top').classList.contains('sr-nav-away') && !document.querySelector('.sr-scroll-context').hidden")
-        assert nav.locator('.sr-scroll-links a').count()>0
+        # A general reference may have no sibling tabs; the fixed return is mandatory.
+        assert nav.locator('.sr-scroll-links a').evaluate_all('els=>els.every(a=>!!a.href)')
         assert nav.locator('.sr-skip-link').count()==1
         assert nav.locator('.ao-l16-skip:visible').count()==0
         assert nav.locator('.sr-scroll-start').get_attribute('aria-label')=='На початок сторінки'
@@ -199,7 +205,7 @@ def audit_r13(source,base,browser):
     region.wait_for_function("!document.querySelector('.sr-scroll-context').hidden")
     region.locator('.sr-scroll-links a[href$="#clinical-resources"]').click()
     region.wait_for_function("location.hash==='#clinical-resources' && !document.getElementById('clinical-resources').hidden")
-    assert region.locator('.sr-scroll-links a[href$="#clinical-resources"]').get_attribute('aria-current')=='true'
+    assert region.locator('.sr-module-tabs a[href="#clinical-resources"]').get_attribute('aria-current')=='true'
     region.close()
     # R37: touch navigation uses the existing tab routes and ignores vertical gestures.
     touch_page=browser.new_page(viewport={'width':390,'height':844},has_touch=True,is_mobile=True)
