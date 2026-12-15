@@ -4,7 +4,7 @@ const REGIONS=new Set(['proximal-humerus','humeral-shaft','distal-humerus','prox
 const themeKey='ao-pediatric-theme:'+root.href,modelKey='ao-pediatric-model:'+root.href;
 function preference(k){try{const v=localStorage.getItem(k);if(v)return v;}catch{}try{return sessionStorage.getItem(k);}catch{return null;}}
 function rememberPreference(k,v){try{localStorage.setItem(k,v);}catch{}try{sessionStorage.setItem(k,v);}catch{}}
-let memoryTheme=null;const read=()=>{let data={};try{data=JSON.parse(localStorage.getItem(key)||'{}')||{};}catch{}const pref=preference(themeKey)||memoryTheme||data.theme||document.documentElement.dataset.aoTheme;return {...data,theme:pref==='dark'?'dark':'light'};};
+let memoryTheme=null;const read=()=>{let data={};try{data=JSON.parse(localStorage.getItem(key)||'{}')||{};}catch{}const pref=preference(themeKey)||memoryTheme||document.documentElement.dataset.aoTheme;return {...data,theme:pref==='dark'?'dark':'light'};};
 function apply(mode){if(!allowed.includes(mode))mode='light';const h=document.documentElement;h.dataset.aoTheme=mode;h.style.colorScheme=mode;h.style.backgroundColor=mode==='dark'?'#111f29':'#f4f8f7';document.querySelector('meta[name="color-scheme"]')?.setAttribute('content',mode);document.querySelector('meta[name="theme-color"]')?.setAttribute('content',h.style.backgroundColor);document.querySelectorAll('.sr-theme button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.theme===mode)));}
 function set(mode){if(!allowed.includes(mode))return;memoryTheme=mode;rememberPreference(themeKey,mode);const legacy=document.querySelector('.ao-l15-theme-label select');if(legacy&&legacy.value!==mode){legacy.value=mode;legacy.dispatchEvent(new Event('change',{bubbles:true}));}try{localStorage.setItem(key,JSON.stringify({...read(),theme:mode}));}catch{}apply(mode);}
 apply(read().theme);
@@ -39,6 +39,54 @@ if(mainLandmark&&topBar){
   if(url.pathname===current.pathname||url.pathname.endsWith('/index.html')&&url.pathname.slice(0,-10)===current.pathname)link.setAttribute('aria-current','page');
  }
  const language=topBar.querySelector('.sr-language');if(language){language.setAttribute('aria-label',uk?'Перейти до англійської версії':'Switch to Ukrainian');language.hreflang=uk?'en':'uk';language.lang=uk?'en':'uk';}
+}
+// R44: one direction-aware navigation bar, with contextual routes available
+// without scrolling back to the top. Keep the original clinical route intact.
+if(topBar){
+ const h=document.documentElement;
+ const context=document.createElement('div');context.className='sr-scroll-context';context.hidden=true;
+ context.setAttribute('role','navigation');context.setAttribute('aria-label',uk?'Навігація розділом':'Section navigation');
+ const contextLinks=document.createElement('div');contextLinks.className='sr-scroll-links';context.append(contextLinks);
+ const up=document.createElement('button');up.type='button';up.className='sr-scroll-start';up.textContent=uk?'На початок':'To top';up.addEventListener('click',()=>{show(true);window.scrollTo({top:0,behavior:'auto'});});context.append(up);topBar.append(context);
+ const origins=()=>[...document.querySelectorAll('.sr-article-nav .sr-back,main .sr-nav-row .sr-back,.sr-steps a,.sr-article-tabs a,.sr-module-tabs a')].filter(a=>!topBar.contains(a));
+ let signature='',previous=Math.max(0,scrollY),direction=0,distance=0,queued=false,visible=true;
+ function syncLinks(){
+  const links=origins(),next=links.map(a=>[a.href,a.textContent.trim(),a.getAttribute('aria-current')||''].join('|')).join('\n');
+  if(next===signature)return;signature=next;contextLinks.replaceChildren();
+  const seen=new Set();for(const source of links){const label=source.querySelector('.sr-step-label')?.textContent.trim()||source.textContent.trim();const key=source.href+'|'+label;if(!label||seen.has(key))continue;seen.add(key);const a=document.createElement('a');a.href=source.href;a.textContent=label;const current=source.getAttribute('aria-current');if(current)a.setAttribute('aria-current',current);a.addEventListener('click',e=>{if(e.ctrlKey||e.metaKey||e.shiftKey||e.altKey||e.button!==0)return;e.preventDefault();source.click();});contextLinks.append(a);}
+ }
+ function measure(){
+  const height=visible?topBar.offsetHeight+(context.hidden?0:context.offsetHeight):0;
+  h.style.setProperty('--sr-sticky-clearance',height+'px');
+ }
+ function show(value){
+  visible=value;topBar.classList.toggle('sr-nav-away',!value);
+  topBar.inert=!value;updateContext();measure();
+ }
+ function updateContext(){
+  const threshold=topBar.offsetHeight+32;
+  // Context stays out of the original top-of-page layout.
+  const enable=visible&&Math.max(0,scrollY)>threshold;
+  if(enable)syncLinks();context.hidden=!enable;
+ }
+ function tick(){
+  queued=false;const y=Math.max(0,scrollY),delta=y-previous;previous=y;
+  if(y<=12){direction=distance=0;show(true);return;}
+  if(document.querySelector('.sr-gallery[open],.ao-l14-dialog[open]')||window.visualViewport?.scale>1.05)return;
+  if(Math.abs(delta)<1)return;
+  const sign=Math.sign(delta);if(sign!==direction){direction=sign;distance=0;}distance+=Math.abs(delta);
+  if(direction<0&&distance>=12)show(true);
+  else if(direction>0&&distance>=24&&y>topBar.offsetHeight&&!topBar.contains(document.activeElement))show(false);
+  else{updateContext();measure();}
+ }
+ addEventListener('scroll',()=>{if(!queued){queued=true;requestAnimationFrame(tick);}},{passive:true});
+ addEventListener('resize',()=>{updateContext();measure();},{passive:true});
+ addEventListener('pageshow',()=>{previous=Math.max(0,scrollY);direction=distance=0;show(true);});
+ addEventListener('hashchange',()=>{if(visible){syncLinks();updateContext();measure();}});
+ // Escape / keyboard navigation must never strand the user with hidden controls.
+ document.addEventListener('keydown',e=>{if(e.key==='Tab'||e.key==='Home')show(true);});
+ if(typeof ResizeObserver==='function')new ResizeObserver(measure).observe(topBar);
+ show(true);
 }
 const svg=(d)=>'<svg viewBox="0 0 24 24" aria-hidden="true">'+d+'</svg>';
 const icons={light:svg('<circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4m11.2 11.2L19 19M5 19l1.4-1.4M17.6 6.4 19 5"/>'),dark:svg('<path d="M20 15.2A8.8 8.8 0 0 1 8.8 4 8.9 8.9 0 1 0 20 15.2Z"/>'),system:svg('<rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8m-4-4v4"/>')};

@@ -128,6 +128,30 @@ def audit_r13(source,base,browser):
     pref.goto(base+'ua/index.html',wait_until='load')
     assert pref.locator('.sr-dual-atlas').get_attribute('data-selected-model')=='girl'
     pref.close()
+    # R44: a truly fresh session on a dark OS, including stale legacy theme data.
+    cold=browser.new_page(viewport={'width':390,'height':844},color_scheme='dark')
+    cold.add_init_script("""try{const root=new URL('/ao-pediatric-reader/',location.href).href;localStorage.setItem('ao-pediatric-l14:'+root,JSON.stringify({theme:'dark'}));}catch{}window.srThemeChanges=[];new MutationObserver(()=>{const v=document.documentElement?.dataset.aoTheme;if(v)window.srThemeChanges.push(v)}).observe(document,{subtree:true,attributes:true,attributeFilter:['data-ao-theme']});""")
+    for path in ['ua/index.html','pages/pediatric-trauma/further-reading/the-physis.uk.html','ua/fulltext-v100.html','en/index.html']:
+        cold.goto(base+path,wait_until='load')
+        cold.locator('html.sr-ui-ready').wait_for()
+        assert cold.locator('html').get_attribute('data-ao-theme')=='light',path
+        assert cold.evaluate("window.srThemeChanges.every(x=>x==='light')"),path
+        assert cold.evaluate("getComputedStyle(document.documentElement).colorScheme==='light'"),path
+    cold.close()
+    # R44: scrolling upwards restores the actual header and contextual links.
+    for width,height in [(390,844),(1280,800),(844,390)]:
+        nav=browser.new_page(viewport={'width':width,'height':height},reduced_motion='reduce')
+        nav.goto(base+'pages/pediatric-trauma/further-reading/the-physis.uk.html',wait_until='load')
+        nav.locator('html.sr-ui-ready').wait_for()
+        nav.evaluate("window.scrollTo(0,1200)")
+        nav.wait_for_function("document.querySelector('.sr-top').classList.contains('sr-nav-away')")
+        nav.evaluate("window.scrollTo(0,950)")
+        nav.wait_for_function("!document.querySelector('.sr-top').classList.contains('sr-nav-away') && !document.querySelector('.sr-scroll-context').hidden")
+        assert nav.locator('.sr-scroll-links a').count()>0
+        assert nav.locator('.sr-scroll-start').inner_text()=='На початок'
+        nav.locator('.sr-scroll-start').click()
+        nav.wait_for_function("scrollY<2 && document.querySelector('.sr-scroll-context').hidden")
+        nav.close()
     # R37: touch navigation uses the existing tab routes and ignores vertical gestures.
     touch_page=browser.new_page(viewport={'width':390,'height':844},has_touch=True,is_mobile=True)
     touch_page.goto(base+'navigation/uk/proximal-humerus.html',wait_until='load')

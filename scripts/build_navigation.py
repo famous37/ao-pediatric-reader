@@ -82,12 +82,12 @@ def footer(lang,page=None):
     return '<footer class="sr-footer"><span>AO Pediatric</span> · <a href="'+SRC+'">AO Surgery Reference</a>'+(' · '+a(page,T(lang,'ua/release-v100.html','en/about.html'),T(lang,'Про редакцію','About the edition')) if page else '')+'</footer>'
 def theme_boot(page):
     root=rel(page,'.')+'/'
-    return '<meta name="color-scheme" content="light"><meta name="theme-color" content="#f4f8f7"><script>(function(){var t="light",m="boy",r=new URL('+json.dumps(root)+',location.href).href;try{var q=localStorage.getItem("ao-pediatric-theme:"+r);t=q==="dark"||q==="light"?q:(JSON.parse(localStorage.getItem("ao-pediatric-l14:"+r)||"{}").theme==="dark"?"dark":"light");m=localStorage.getItem("ao-pediatric-model:"+r)||sessionStorage.getItem("ao-pediatric-model:"+r)||"boy";}catch(e){try{t=sessionStorage.getItem("ao-pediatric-theme:"+r)==="dark"?"dark":"light";m=sessionStorage.getItem("ao-pediatric-model:"+r)||"boy";}catch(e2){}}var h=document.documentElement;h.dataset.aoTheme=t;h.dataset.srPreferredModel=m==="girl"?"girl":"boy";h.style.colorScheme=t;h.style.backgroundColor=t==="dark"?"#111f29":"#f4f8f7";document.querySelector("meta[name=color-scheme]").content=t;document.querySelector("meta[name=theme-color]").content=h.style.backgroundColor;})();</script>'
+    return '<meta name="color-scheme" content="light"><meta name="theme-color" content="#f4f8f7"><style>html{color-scheme:light;background:#f4f8f7}html[data-ao-theme=dark]{color-scheme:dark;background:#111f29}</style><script>(function(){var r=new URL('+json.dumps(root)+',location.href).href;function pref(k){var v;try{v=localStorage.getItem(k);if(v)return v}catch(e){}try{return sessionStorage.getItem(k)}catch(e){return null}}var t=pref("ao-pediatric-theme:"+r)==="dark"?"dark":"light",m=pref("ao-pediatric-model:"+r),h=document.documentElement;h.dataset.aoTheme=t;h.dataset.srPreferredModel=m==="girl"?"girl":"boy";h.style.colorScheme=t;h.style.backgroundColor=t==="dark"?"#111f29":"#f4f8f7";document.querySelector("meta[name=color-scheme]").content=t;document.querySelector("meta[name=theme-color]").content=h.style.backgroundColor;})();</script>'
 def shell(page,lang,label,body,other,tail='',body_class=''):
     # Inline the full stylesheet on anatomy landing pages: they remain usable even
     # when a stale service/CDN cache or embedded browser fails to load CSS.
     inline='<style data-sr-fallback>'+UI_CSS+'</style>'
-    return '<!doctype html><html lang="'+lang+'"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>'+E(label)+' | AO Pediatric</title>'+theme_boot(page)+'<link rel="stylesheet" href="'+asset(page,'reader.css')+'">'+inline+'</head><body class="sr-nav-page'+(' '+body_class if body_class else '')+'">'+top(page,lang,other)+'<main class="sr-container">'+body+'</main>'+footer(lang,page)+tail+'</body></html>'
+    return '<!doctype html><html lang="'+lang+'" translate="no"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>'+E(label)+' | AO Pediatric</title>'+theme_boot(page)+'<link rel="stylesheet" href="'+asset(page,'reader.css')+'">'+inline+'</head><body class="sr-nav-page'+(' '+body_class if body_class else '')+'">'+top(page,lang,other)+'<main class="sr-container">'+body+'</main>'+footer(lang,page)+tail+'</body></html>'
 def search_html(page,lang):
     L=lambda u,e:T(lang,u,e)
     config={'root':rel(page,'.')+'/','general':L('Загальні принципи та базові техніки','Principles and basic techniques'),'regions':[[r,name(r,lang)] for r,_,_ in REGIONS],
@@ -106,8 +106,8 @@ def search_html(page,lang):
     return shell(page,lang,L('Пошук','Search'),body,other,tail,'sr-search-page')
 def redirect_html(page,target,label,lang='uk',script=''):
     href=E(rel(page,target))
-    return ('<!doctype html><html lang="'+lang+'"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">'
-        '<title>'+E(label)+' | AO Pediatric</title><link rel="canonical" href="'+href+'"><meta http-equiv="refresh" content="0;url='+href+'">'
+    return ('<!doctype html><html lang="'+lang+'" translate="no"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">'
+        '<title>'+E(label)+' | AO Pediatric</title>'+theme_boot(page)+'<link rel="canonical" href="'+href+'"><meta http-equiv="refresh" content="0;url='+href+'">'
         '<script>'+(script or 'location.replace('+json.dumps(rel(page,target))+'+location.hash);')+'</script></head>'
         '<body><p><a href="'+href+'">'+E(label)+'</a></p></body></html>')
 LEGACY_REDIRECTS={'catalog/index.html':'ua/index.html','fulltext-search.html':'ua/fulltext-v100.html','supplement/index.html':'ua/index.html','missing-content.html':'ua/index.html','image-catalog-v14.html':'image-catalog.html'}
@@ -149,7 +149,9 @@ def unify_legacy_pages(out):
         body_tag=re.sub(r'class="([^"]*)"',r'class="\1 sr-legacy-page"',body_tag) if 'class="' in body_tag else body_tag[:-1]+' class="sr-legacy-page">'
         old=old[:m.start()]+body_tag+top(page,'uk',home('en'))+'<div class="sr-article-nav">'+nav_row(page,'uk',None,[(None,title(BeautifulSoup(old,'html.parser').find('h1')) or 'AO Pediatric')])+'</div>'+old[m.end():]
         old=re.sub(r'(<meta\b[^>]*\bname=["\']viewport["\'][^>]*>)',lambda x:re.sub(r'\bcontent=["\'][^"\']*["\']','content="width=device-width,initial-scale=1,viewport-fit=cover"',x.group(0),count=1),old,count=1,flags=re.I)
-        head_extra=('' if re.search(r'name=["\']viewport',old) else '<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">')+theme_boot(page)+'<link rel="stylesheet" href="'+asset(page,'reader.css')+'">'
+        # Boot before the first stylesheet, including legacy resource pages.
+        old=re.sub(r'<head\b[^>]*>',lambda x:x.group(0)+theme_boot(page),old,count=1,flags=re.I)
+        head_extra=('' if re.search(r'name=["\']viewport',old) else '<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">')+'<link rel="stylesheet" href="'+asset(page,'reader.css')+'">'
         if '</head>' in old:old=old.replace('</head>',head_extra+'</head>',1)
         else:
             m=re.search(r'<body\b[^>]*>',old,re.I);old=old[:m.start()]+head_extra+old[m.start():]
@@ -439,6 +441,19 @@ def main():
     assert 'function applyTheme(){document.documentElement.dataset.aoTheme=state.theme;themeSelect.value=state.theme;}' in legacy
     legacy=legacy.replace('function applyTheme(){document.documentElement.dataset.aoTheme=state.theme;themeSelect.value=state.theme;}','function applyTheme(){state.theme=state.theme==="dark"?"dark":"light";document.documentElement.dataset.aoTheme=state.theme;themeSelect.value=state.theme;}',1)
     write(out,'ua/reader-l14.js',legacy)
+    # Prevent inherited OS dark rules from overriding the explicit reader theme.
+    # Only generated presentation styles are changed; the archive is immutable.
+    for old_css in ('style.css','ua/reader-l14.css'):
+        archived=(source/old_css).read_text(encoding='utf-8')
+        def explicit_dark(match):
+            inner=match.group(1)
+            def prefix(rule):
+                selectors=rule.group(1).strip()
+                if selectors.startswith(':root[data-ao-theme=system]'):return ''
+                return ','.join(':root[data-ao-theme=dark] '+s.strip() for s in selectors.split(','))+'{'+rule.group(2)+'}'
+            return re.sub(r'([^{}]+)\{([^{}]*)\}',prefix,inner)
+        archived=re.sub(r'@media\(prefers-color-scheme:dark\)\{((?:[^{}]|\{[^{}]*\})*)\}',explicit_dark,archived)
+        write(out,old_css,archived)
     write(out,'navigation/reader.css',UI_CSS)
     write(out,'navigation/theme.js',ui_js)
     write(out,f'navigation/reader.{UI_VERSION}.css',UI_CSS)
@@ -623,7 +638,9 @@ def main():
         old=old[:match.start()]+match.group(0)[:-1]+' data-sr-parents="'+E(json.dumps(parents,ensure_ascii=False,separators=(',',':')))+'" data-sr-stage="'+str(stage)+'" data-sr-options="'+('true' if card_stage and stage==3 else 'false')+'">'+extra+old[match.end():]
         # Normalize the presentation viewport without touching clinical main markup.
         old=re.sub(r'(<meta\b[^>]*\bname=["\']viewport["\'][^>]*>)',lambda m: re.sub(r'\bcontent=["\'][^"\']*["\']','content="width=device-width,initial-scale=1,viewport-fit=cover"',m.group(0),count=1),old,count=1,flags=re.I)
-        old=old.replace('<head>','<head>'+theme_boot(path),1)
+        # Language and theme belong to the reader shell, not the source article.
+        old=re.sub(r'<html\b[^>]*>', '<html lang="'+lang+'" translate="no">',old,count=1,flags=re.I)
+        old=re.sub(r'<head\b[^>]*>',lambda x:x.group(0)+theme_boot(path),old,count=1,flags=re.I)
         # Per-article verified previews; older cached HTML retains the global index.
         preview_map={}
         if previews:
