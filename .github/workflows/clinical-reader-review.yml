@@ -23,7 +23,7 @@ jobs:
           persist-credentials: false
       - name: Syntax, unit tests, source verification
         run: |
-          python3 -m py_compile scripts/{import_browser,build_navigation,test_navigation,test_editorial_search,measure_reader_lab}.py
+          python3 -m py_compile scripts/{import_browser,build_navigation,test_navigation,test_editorial_search,test_method_cards,measure_reader_lab}.py
           node --check scripts/theme.js
           node --check scripts/search.js
           node scripts/test_reader_logic.cjs
@@ -49,18 +49,25 @@ jobs:
         run: |
           source "$RUNNER_TEMP/reader-venv/bin/activate"
           python scripts/test_editorial_search.py "$RUNNER_TEMP/ao-pediatric-reader" --axe "$RUNNER_TEMP/axe/node_modules/axe-core/axe.min.js" --screenshots "$RUNNER_TEMP/screenshots"
+      - name: Bilingual treatment and indication menus (Chromium, 242 pages)
+        if: "!cancelled() && steps.build.outcome == 'success'"
+        run: |
+          source "$RUNNER_TEMP/reader-venv/bin/activate"
+          python scripts/test_method_cards.py "$RUNNER_TEMP/ao-pediatric-reader" --screenshots "$RUNNER_TEMP/screenshots"
       - name: firefox engine (not a physical device)
         if: "!cancelled() && steps.build.outcome == 'success'"
         run: |
           source "$RUNNER_TEMP/reader-venv/bin/activate"
           python -m playwright install --with-deps firefox
           python scripts/test_editorial_search.py "$RUNNER_TEMP/ao-pediatric-reader" --browser firefox --screenshots "$RUNNER_TEMP/firefox" --axe "$RUNNER_TEMP/axe/node_modules/axe-core/axe.min.js"
+          python scripts/test_method_cards.py "$RUNNER_TEMP/ao-pediatric-reader" --sample --browser firefox
       - name: webkit engine (not a physical device)
         if: "!cancelled() && steps.build.outcome == 'success'"
         run: |
           source "$RUNNER_TEMP/reader-venv/bin/activate"
           python -m playwright install --with-deps webkit
           python scripts/test_editorial_search.py "$RUNNER_TEMP/ao-pediatric-reader" --browser webkit --screenshots "$RUNNER_TEMP/webkit" --axe "$RUNNER_TEMP/axe/node_modules/axe-core/axe.min.js"
+          python scripts/test_method_cards.py "$RUNNER_TEMP/ao-pediatric-reader" --sample --browser webkit
       - name: Existing reader regression suite
         if: "!cancelled() && steps.build.outcome == 'success'"
         run: |

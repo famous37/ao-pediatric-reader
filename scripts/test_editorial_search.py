@@ -137,6 +137,11 @@ def main():
                 for term in group[1:]:assert query(term)==start,term
             for term in ('13-M/3.1','Salter–Harris','ESIN','femur','os femoris','humerus','tibia','флюороскопія','КТ','МРТ'):
                 assert query(term)[1],term
+            # Rejected source alts from a different anatomical site must not
+            # generate a result. Actual image descriptions must remain searchable.
+            for bad in ('Le Fort','Le-Fort I','щелепно-лицевої'):
+                assert not query(bad)[1],bad
+            assert any('0402ab974dec908faa69.uk.html' in x for x in query('Дві схеми іммобілізації')[1])
             assert not query('13-M/3.16384')[1]
             assert not p.locator('.sr-correction').count()
             assert not query('діягнзо')[1]

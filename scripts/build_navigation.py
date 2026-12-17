@@ -24,11 +24,49 @@ def ui_spelling(text):
     return UA_WORD.sub(correct,text)
 
 
+def method_labels(doc):
+    """A per-page dictionary for uncomplicated UI labels, not clinical text."""
+    labels={}
+    for node in doc.select('main > article > h2, main > article img[alt]'):
+        if node.find_parent(lang='en') or node.get('lang')=='en':continue
+        if node.name=='img':
+            old=node.get('alt')
+            # A separately reviewed replacement supersedes a bad source alt.
+            if old and old.startswith('Редакційний візуальний опис (UA): '):continue
+        elif len(node.contents)==1 and node.string is not None:
+            old=str(node.string)
+        else:continue
+        if not old:continue
+        new=ui_spelling(old)
+        if new!=old:
+            assert re.findall(r'[0-9]+|[°%±≤≥]',new)==re.findall(r'[0-9]+|[°%±≤≥]',old)
+            labels[old]=new
+    return labels
+
 def searchable_uk(h):
     """Extract only the user-facing UA article. Do not include English alt
     inventories, translation-process labels or build metadata in snippets."""
     main=h.find('main')
     if not main:return ''
+    # The display script already rejects demonstrably incorrect source alts.
+    # Exclude those same technical records from *search*, not HTML or EN data.
+    if 'Некоректний вихідний альтернативний опис' in main.get_text():
+        for tag in main.select('p.ua-caption'):
+            content=tag.get_text(' ',strip=True)
+            if (tag.select_one('.ua-caption-label') and
+                    content.endswith('не використовувати як клінічний підпис.]') and
+                    '[Некоректний вихідний альтернативний опис:' in content and
+                    not tag.select_one('a,img,table,[data-clinical-warning]')):
+                tag.decompose()
+        for tag in main.select('aside.ua-editorial > p'):
+            if tag.string and re.fullmatch(r'Деякі вихідні alt-описи помилково стосуються [^.]+\. Позначено під відповідними рисунками; графічні файли не замінено\.',str(tag.string)):
+                tag.decompose()
+    # Remove only the provenance clause. Remaining safety guidance stays searchable.
+    for tag in main.select('aside.editorial-note'):
+        if not tag.string:continue
+        text=str(tag.string)
+        clinical=re.sub(r'^Редакційна примітка: Один альтернативний підпис джерела помилково стосується доступу [^.;]+; оригінальний атрибут збережено\.\s*','',text)
+        if clinical and clinical!=text:tag.string.replace_with(clinical)
     for item in main.select('script,style,.ua-source-alt,.ua-caption-label,.ua-figcaption-label,[class^="ua-graphic-localization-"],[hidden]'):
         item.decompose()
     return ' '.join(main.stripped_strings)
@@ -65,7 +103,7 @@ UI_CSS=''
 UI_VERSION='dev'
 search_js=''
 # Previously published asset URLs remain valid for cached HTML in embedded readers.
-COMPAT_VERSIONS=('1c3d026a67b2','79eb0bd1df9a','f48288c9ff56','9a27ca9aaf0d','ca58449e53c3','5ff9ba3c7f5d','7d221ecb945c','a57556b702f4','2ce5286af728','590313708837','b8db0fac7ef1','f6ec61abde3a','746fc4a74c5d','fa7730f1138d','8f8d6fb935a5')
+COMPAT_VERSIONS=('6aba86d49bc7','1c3d026a67b2','79eb0bd1df9a','f48288c9ff56','9a27ca9aaf0d','ca58449e53c3','5ff9ba3c7f5d','7d221ecb945c','a57556b702f4','2ce5286af728','590313708837','b8db0fac7ef1','f6ec61abde3a','746fc4a74c5d','fa7730f1138d','8f8d6fb935a5')
 def rel(page,target):return posixpath.relpath(target,posixpath.dirname(page) or '.')
 def asset(page,filename):
     stem,ext=filename.rsplit('.',1)
@@ -606,12 +644,17 @@ def main():
     cache_skeleton(out)
     # Source paired index: authoritative titles and exact path pairs.
     raw=(source/'ua/fulltext-data.js').read_text(encoding='utf-8');rows=json.loads(raw.split('=',1)[1].strip().removesuffix(';'));assert len(rows)==963
-    meta={}; original={}; stagepaths={}; regional=defaultdict(list); topics=[]
+    meta={}; original={}; stagepaths={}; regional=defaultdict(list); topics=[]; under_revision=set()
     for row in rows:
         uk,en,section,ut,et=row[:5];ut=ui_spelling(ut);assert (source/uk).is_file() and (source/en).is_file()
         h=soup(source/uk);head=h.find('header');hrefs=[a.get('href','') for a in head.find_all('a')] if head else []
         origin=next((v for v in hrefs if v.startswith(SRC)),None)
         row[3]=ut
+        # Only classify complete source-verified language pairs as unavailable.
+        unavailable=h.select_one('main [data-source-lacuna="procedure-under-revision"]') is not None
+        if unavailable or row[6].strip()=='This procedure is currently under revision.':
+            assert unavailable and row[6].strip()=='This procedure is currently under revision.',(uk,'check AO revision status')
+            under_revision.update((uk,en))
         clean=searchable_uk(h)
         if clean:row[5]=clean
         if origin:
@@ -787,6 +830,10 @@ def main():
         match=re.search(r'<body\b[^>]*>',old,re.I);assert match,path
         parents=[{'option':c['links'][lang][1],'definition':c['links'][lang][0],'diagnosis':diagnosis_page(c['r'],lang,c),'title':c['titles'][lang]} for c in candidates]
         old=old[:match.start()]+match.group(0)[:-1]+' data-sr-parents="'+E(json.dumps(parents,ensure_ascii=False,separators=(',',':')))+'" data-sr-method-targets="'+E(json.dumps(sorted(option_targets.get(path,())) ,ensure_ascii=False,separators=(',',':')))+'" data-sr-stage="'+str(stage)+'" data-sr-options="'+('true' if card_stage and stage==3 else 'false')+'">'+extra+old[match.end():]
+        revisions=under_revision.intersection(option_targets.get(path,()))
+        if revisions:
+            assert card_stage and stage==3,path
+            old=old.replace(' data-sr-options="true"',' data-sr-options="true" data-sr-under-revision="'+E(json.dumps(sorted(revisions)))+'"',1)
         # Normalize the presentation viewport without touching clinical main markup.
         old=re.sub(r'(<meta\b[^>]*\bname=["\']viewport["\'][^>]*>)',lambda m: re.sub(r'\bcontent=["\'][^"\']*["\']','content="width=device-width,initial-scale=1,viewport-fit=cover"',m.group(0),count=1),old,count=1,flags=re.I)
         # Language and theme belong to the reader shell, not the source article.
@@ -794,8 +841,16 @@ def main():
         old=boot_legacy_head(old,path)
         # Per-article verified previews; older cached HTML retains the global index.
         preview_map={}
+        label_eligible=lang=='uk' and card_stage and stage==3
+        presentation=BeautifulSoup(old,'html.parser') if previews or label_eligible else None
+        if label_eligible:
+            # Only literal labels on this route. The article and its links remain byte-identical.
+            labels=method_labels(presentation)
+            if labels:
+                data=E(json.dumps(labels,ensure_ascii=False,separators=(',',':')))
+                old=old.replace(' data-sr-options="true"',' data-sr-options="true" data-sr-method-labels="'+data+'"',1)
         if previews:
-            for img in BeautifulSoup(old,'html.parser').select('main img[src]'):
+            for img in presentation.select('main img[src]'):
                 if img.get('data-ao-localized-svg'):continue
                 key=local(path,img.get('src',''))
                 if key in previews:preview_map[key]=previews[key]

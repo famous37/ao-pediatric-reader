@@ -44,7 +44,7 @@ const compile=(en,compact)=>{
  return create({AO_SEARCH_TERMS:dictionary.search},{AO_SEARCH_META:meta,AO_FULLTEXT:rows},en,configs[en?1:0],compact,JSON.parse(json));
 };
 const terms=JSON.parse(fs.readFileSync(path.join(__dirname,'editorial-terms.json'),'utf8')).search.map(t=>t.queries[0]);
-const queries=[...new Set([...terms,'13-M/3.1','Salter–Harris','ESIN','рентген','X-ray','КТ','МРТ','флюороскопія','diaphysis','плечова кістка','13-M/3.16384'])];
+const queries=[...new Set([...terms,'Le Fort','Le-Fort I','de Quervain','Salter–Harris II','13-M/3.1','Salter–Harris','ESIN','рентген','X-ray','КТ','МРТ','флюороскопія','diaphysis','плечова кістка','13-M/3.16384'])];
 for(const en of [false,true]){
  const compact=compile(en,true),fallback=compile(en,false);
  for(const [n,row] of rows.entries()){

@@ -50,6 +50,15 @@ for(const text of ['маніпулюйте','маніпулюючи','рентг
  assert.equal(locate(norm(text),plan('Пулюй')[0]),-1,text);
 }
 for(const text of ['фіктивний','аспект','комп’ютерне планування'])assert.equal(locate(norm(text),plan('КТ')[0]),-1,text);
+for(const query of ['Le Fort','le-fort','le–fort']){
+ const [part]=plan(query);assert.equal(plan(query).length,1);assert(part.whole);
+ for(const text of ['leg in a comfortable position','ile fort','Le Fortes'])assert.equal(locate(norm(text),part),-1);
+ for(const text of ['Le Fort I','Le-Fort II'])assert.equal(locate(norm(text),part),0);
+}
+assert.equal(locate(norm('de Quervain'),plan('de Quervain')[0]),0);
+assert.equal(locate(norm('III'),plan('Salter-Harris II')[1]),-1);
+assert.equal(locate(norm('II'),plan('Salter-Harris II')[1]),0);
+assert.equal(locate(norm('implant'),plan('Le Fort I')[1]),-1);
 assert.equal(suggestion(plan('13-E/4.123')),'');
 assert(suggestion(plan('діягнзо')));
 console.log('PASS: bilingual search stems, modality boundaries, Ukrainian spelling, clinical aliases, typo and classification guards');

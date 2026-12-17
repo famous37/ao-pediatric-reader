@@ -70,25 +70,40 @@ for(const {queries,match} of dictionary){
 }
 const letter=c=>!!c&&/[\p{L}\p{N}]/u.test(c);
 const exact=new Set(['кт','ct','мрт','mri','рентген','пулюй','esin','есін']);
-function position(hay,word,start=0,boundary=true){
+function position(hay,word,start=0,boundary=true,whole=false){
  let i=hay.indexOf(word,start);
  if(!boundary)return i;
  while(i>=0){
-  if(!letter(hay[i-1])&&(!exact.has(word)||!letter(hay[i+word.length])))return i;
+  if(!letter(hay[i-1])&&((!whole&&!exact.has(word))||!letter(hay[i+word.length])))return i;
   i=hay.indexOf(word,i+1);
  }
  return -1;
 }
 function plan(raw){
  // Preserve classification codes and Latin names; no phonetic rewriting of identifiers.
- const parts=terms(raw.slice(0,300).replace(/(?:пулюївськ|рент[гґ]енівськ)(?:ий|ого|ому|і|их|ими)\s+знім(?:ок|ка|ку|ки|ків|ках|ками)(?!\p{L})/giu,'рентгенограма').replace(/\b[xX]\s+rays?\b/gi,'X-ray').replace(/\bSalter\s+Harris\b/gi,'Salter-Harris'));
+ const tokens=norm(raw.slice(0,300).replace(/(?:пулюївськ|рент[гґ]енівськ)(?:ий|ого|ому|і|их|ими)\s+знім(?:ок|ка|ку|ки|ків|ках|ками)(?!\p{L})/giu,'рентгенограма').replace(/\b[xX]\s+rays?\b/gi,'X-ray').replace(/\bSalter\s+Harris\b/gi,'Salter-Harris')).split(' ').filter(Boolean);
+ // Keep name particles with their headword. Short free substrings such as
+ // "le" + "fort" must not match unrelated words like "leg" + "comfort".
+ const parts=[];
+ for(let i=0;i<tokens.length;i++){
+  const word=tokens[i];
+  if(/^(le|de|von|van|del|du)$/.test(word)&&/^[a-z]{3,}$/.test(tokens[i+1]||'')){
+   parts.push(word+' '+tokens[++i]);continue;
+  }
+  if(!parts.includes(word))parts.push(word);
+ }
  return parts.filter((word,i)=>!(word==='os'&&['femoris','humeri','tibiae','fibulae','radii','ulnae'].includes(parts[i+1])))
- .map(word=>{const choices=aliases.get(word)||[word];return {word,boundary:aliases.has(word),choices,hasPhrase:choices.some(x=>x.includes(' '))};});
+ .map((word,i)=>{
+  const name=/^(le|de|von|van|del|du)[ -][a-z]{3,}$/.test(word);
+  const grade=i>0&&/^(i{1,3}|iv|v|vi{1,3}|ix|x)$/.test(word);
+  const choices=aliases.get(word)||(name?[word.replace('-',' '),word.replace(' ','-')]:[word]);
+  return {word,boundary:aliases.has(word)||name||grade,whole:name||grade,choices,hasPhrase:choices.some(x=>x.includes(' '))};
+ });
 }
 function locate(hay,part){
  let best=-1;
  for(const choice of part.choices){
-  const index=position(hay,choice,0,part.boundary);
+  const index=position(hay,choice,0,part.boundary,part.whole);
   if(index>=0&&(best<0||index<best))best=index;
  }
  return best;
@@ -197,7 +212,7 @@ const index=window.AO_FULLTEXT.map((r,i)=>{
 });
 fillFilters(index.map(x=>x.region));
 function contains(hay,part){
- for(const choice of part.choices)if(position(hay,choice,0,part.boundary)>=0)return true;
+ for(const choice of part.choices)if(position(hay,choice,0,part.boundary,part.whole)>=0)return true;
  return false;
 }
 function score(x,parts){
@@ -249,12 +264,12 @@ function highlight(node,text,parts){
  const map=exactOffsets?{value:normalized}:mappedText(text),marks=[];
  for(const part of parts)for(const word of part.choices){
   if(word.length<2)continue;
-  let i=position(map.value,word,0,part.boundary);
+  let i=position(map.value,word,0,part.boundary,part.whole);
   while(i>=0){
    // Highlight the whole inflected spelling for a dictionary stem.
    let end=i+word.length;
    if(part.boundary)while(letter(map.value[end]))end++;
-   marks.push(exactOffsets?[i,end]:[map.starts[i],map.ends[end-1]]);i=position(map.value,word,end,part.boundary);
+   marks.push(exactOffsets?[i,end]:[map.starts[i],map.ends[end-1]]);i=position(map.value,word,end,part.boundary,part.whole);
   }
  }
  marks.sort((a,b)=>a[0]-b[0]||b[1]-a[1]);

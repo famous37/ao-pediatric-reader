@@ -446,6 +446,24 @@ if(main){
  }
 if(document.body.dataset.srOptions==='true'){
 main.classList.add('sr-options-main');const articles=[...main.querySelectorAll(':scope > article')];const urls=new Set();
+// Apply only exact label pairs emitted by the generator's shared UK glossary.
+// Never rewrite a paragraph, warning, attribution, treatment link, code or quantity.
+if(uk&&document.body.dataset.srMethodLabels){
+ let forms;
+ try{forms=JSON.parse(document.body.dataset.srMethodLabels);}catch{}
+ const revised=old=>forms&&Object.prototype.hasOwnProperty.call(forms,old)&&typeof forms[old]==='string'?forms[old]:old;
+ for(const item of articles){
+  for(const h of item.querySelectorAll(':scope > h2')){
+   if(!h.childElementCount&&!h.closest('[lang="en"]')){
+    const next=revised(h.textContent);if(next!==h.textContent)h.textContent=next;
+   }
+  }
+  for(const img of item.querySelectorAll('img[alt]')){
+   if(img.closest('[lang="en"]'))continue;
+   const next=revised(img.alt);if(next!==img.alt)img.alt=next;
+  }
+ }
+}
 const emptyIndications=new Map();
 for(const item of articles){
  const h=[...item.querySelectorAll('h2,h3,h4')].find(n=>/^(Основні показання|Main indications)$/i.test(n.textContent.trim()));
@@ -455,8 +473,15 @@ for(const item of articles){
 }
 const missing=articles.filter(a=>a.querySelector('[data-source-lacuna="indications"]')||emptyIndications.has(a));
 if(missing.length){
- const note=document.createElement('details');note.className='sr-availability-note';const summary=document.createElement('summary');summary.innerHTML=glyphs.info+(uk?'Показання':'Indications');const message=document.createElement('p');
- message.textContent=missing.length===articles.length?(uk?'Показання до цих методик не наведено.':'Indications for these techniques are not specified.'):(uk?'Показання до окремих методик не наведено.':'Indications for some techniques are not specified.');
+ const note=document.createElement('details');note.className='sr-availability-note';
+ const summary=document.createElement('summary'),message=document.createElement('p');
+ const all=missing.length===articles.length;
+ summary.innerHTML=glyphs.info;
+ summary.append(document.createTextNode(all?(uk?'Показання не наведено':'Indications not listed'):(uk?'Показання подано не всюди':'Some indications not listed')));
+ message.textContent=(all?
+  (uk?'У цій версії немає тексту показань до цих методик.':'This edition lacks the indications for these procedures.'):
+  (uk?'У цій версії немає тексту показань до окремих методик.':'This edition lacks the indications for some procedures.'))+
+  (uk?' Це не означає, що клінічних показань немає. Звіртеся з описом методики та ориґіналом AO.':' This does not mean there are no clinical indications. Check the procedure description and the original AO reference.');
  note.append(summary,message);main.prepend(note);
  for(const a of missing){
   const n=a.querySelector('[data-source-lacuna="indications"]'),h=n?.previousElementSibling||emptyIndications.get(a);
@@ -473,11 +498,18 @@ function addParentLink(a,legacy=false){
  if(!optionPath||dest===null||dest===optionPath)return;
  if(declaredTargets?declaredTargets.has(dest):(legacy&&routes[optionPath]&&routes[dest])){target.searchParams.set('sr-from',optionPath);a.href=target.href;}
 }
+const revisions=new Set();
+try{const paths=JSON.parse(document.body.dataset.srUnderRevision||'[]');if(Array.isArray(paths))for(const path of paths)if(declaredTargets?.has(path))revisions.add(path);}catch{}
 function routeKey(a){const u=safeURL(a.href);if(!u)return a.href;u.searchParams.delete('sr-from');return u.href;}
 for(const item of articles){
 item.classList.add('sr-method-card');
-const links=[...item.querySelectorAll('a[data-original-href]')].filter(a=>/^(Відкрити опис методики|Обрати методику|Вибрати методику|Переглянути методику|Choose treatment|Read more|View technique|Treatment technique)/i.test(a.textContent.trim()));
-for(const a of links){urls.add(routeKey(a));a.classList.add('sr-method-cta');a.textContent=uk?'Вибрати методику':'Choose treatment';addParentLink(a,true);}
+const links=[...item.querySelectorAll('a[data-original-href]')].filter(a=>/^(Методика на редакції AO$|Відкрити опис методики|Обрати методику|Вибрати методику|Переглянути методику|Choose treatment|Read more|View technique|Treatment technique)/i.test(a.textContent.trim()));
+for(const a of links){
+ const notice=revisions.has(readerPath(safeURL(a.href)))||a.textContent.trim()==='Методика на редакції AO';
+ urls.add(routeKey(a));a.classList.add('sr-method-cta');
+ a.textContent=notice?(uk?'AO переглядає опис методики':'Under revision by AO'):(uk?'Вибрати методику':'Choose treatment');
+ addParentLink(a,true);
+}
 if(declaredTargets)for(const a of item.querySelectorAll('a[href]'))addParentLink(a);
 const ratings=[...item.querySelectorAll('p')].filter(p=>/^(Рівень (?:навичок|хірургічної майстерності):|Оснащення:|Skill level:|Equipment:)/i.test(p.textContent.trim()));
 if(ratings.length){const d=document.createElement('details');d.className='sr-method-meta';const s=document.createElement('summary');s.textContent=lang==='uk'?'Навички та оснащення':'Skills and equipment';for(const p of ratings)p.textContent=p.textContent.replace(/\s*\((?:показник джерела|source indicator)\)/gi,'');d.append(s,...ratings);item.append(d);}
