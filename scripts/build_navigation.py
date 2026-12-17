@@ -118,7 +118,7 @@ def steps(page,lang,r=None,card=None,stage=1):
             path,sep,frag=p.partition('#'); href=rel(page,path)+(sep+frag if sep else '')
             out.append(f'<a class="{cl}" href="{E(href)}"'+(' aria-current="step"' if i==stage else '')+f'><b>{i}</b><span class="sr-step-label">{E(l)}</span></a>')
         else:out.append(f'<span class="{cl}"'+(' aria-current="step"' if i==stage else ' aria-disabled="true"')+f'><b>{i}</b><span class="sr-step-label">{E(l)}</span></span>')
-    return '<nav class="sr-steps" aria-label="'+T(lang,'Клінічний маршрут','Clinical pathway')+'">'+''.join(out)+'</nav>'
+    return '<div class="sr-route-width"><nav class="sr-steps" aria-label="'+T(lang,'Клінічний маршрут','Clinical pathway')+'">'+''.join(out)+'</nav></div>'
 def footer(lang,page=None):
     return '<footer class="sr-footer"><span>AO Pediatric</span> · <a href="'+SRC+'">AO Surgery Reference</a>'+(' · '+a(page,T(lang,'ua/release-v100.html','en/about.html'),T(lang,'Про редакцію','About the edition')) if page else '')+'</footer>'
 def theme_boot(page):

@@ -29,3 +29,11 @@ Coverage: 14 browser search viewports from 320 to 3840 px, illustrated samples f
 ## Release gate
 
 No publication with this checkpoint. Preserve attribution and source links. Reconfirm the scope of applicable permissions for the translated content and illustrations before any public release; [AO Surgery Reference FAQ](https://surgeryreference.aofoundation.org/further-reading/faq). Use the last verified release as a rollback point, and verify both the regular and embedded publication post-deployment. Next: full navigation CI and cross-engine QA, review the first paired editorial batch and per-region samples, and separately track mapping/label checks of the illustrations.
+
+## QA checkpoint 2 · stable route geometry on WPE WebKit 18.4
+
+- Candidate prior to this change: `6e359bc8a8dd9c9c4bd1863d79e6dbe0eb885c27`.
+  [CI 50025096423](https://github.com/famous37/ao-pediatric-reader/actions/runs/50025096423) passed syntax, immutable source verification, generated local references, Chromium, Firefox and the existing reader regression tests. WPE WebKit 18.4 failed the 481-pixel layout assertion. This did not change the published reader.
+- Reproduced locally with the exact Playwright 1.51.0 WebKit 2140 headless build. After resizing 480 → 481 its media query already returned false, but the page retained two rows after multiple paints and 550 ms. The reverse transition also kept stale styling. The new isolated query container only covers the four-stage path, with a fallback for engines without container queries. Test both directions without relaxing label-fitting or row-count requirements.
+- The locally rebuilt UA and EN paths now pass in WPE WebKit 18.4: 29 queries, 14 viewport widths, 12 regions, five axe states, zero reported violations. This is engine-level QA, not Safari hardware. Geometry and cross-checks use synthetic viewport sizes, not physical devices. The generated local reference scan covers 2,021 HTML files, 96,386 references including 8,049 anchors, and 20,232 image elements. No missing file, fragment or duplicate ID was found. Counts are not evidence of clinical accuracy.
+- Next: verify the full branch run, reduce transfer and interaction costs on paired search, keep the backwards-compatible index, and measure before/after in the same local environment. No publication, clinical data changes or assignment of rights.

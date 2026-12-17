@@ -91,7 +91,7 @@ def main():
             for lang in ('ua','en'):
                 s=b.new_page(viewport={'width':320,'height':720},reduced_motion='reduce')
                 s.goto(base+lang+'/',wait_until='load')
-                for w in (320,360,390,430,480,481,540,768,1280):
+                for w in (320,360,390,430,480,481,480,481,540,768,1280):
                     viewport(s,w,720)
                     geometry=s.locator('.sr-steps').evaluate('''e=>({
                         actualWidth:innerWidth,innerHeight,grid:getComputedStyle(e).gridTemplateColumns,

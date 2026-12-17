@@ -481,6 +481,19 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 :root[data-ao-theme] body .sr-steps .sr-step:nth-child(2){border-right:1px solid var(--sr-line)}
 :root[data-ao-theme] body .sr-steps .sr-step:last-child{border-right:0}
 :root[data-ao-theme] body .sr-steps .sr-step .sr-step-label{font-size:15px;line-height:1.2;overflow-wrap:normal;word-break:normal;hyphens:none;text-wrap:balance}
+/* Scope intrinsic sizing to the four-step strip, not the panels,
+   overlays, or anatomy. The 456 px slot corresponds to 480 px minus the
+   12 px page gutters. WPE WebKit 18.4 kept prior media rules after resize. */
+.sr-route-width{container:sr-route / inline-size}
+@container sr-route (max-width:456px){
+ :root[data-ao-theme] body .sr-steps{grid-template-columns:repeat(2,minmax(0,1fr))}
+ :root[data-ao-theme] body .sr-steps .sr-step{flex-direction:row;min-height:58px;justify-content:flex-start;gap:6px;padding:7px 6px}
+ :root[data-ao-theme] body .sr-steps .sr-step:nth-child(even){border-right:0}
+ :root[data-ao-theme] body .sr-steps .sr-step:nth-child(-n+2){border-bottom:1px solid var(--sr-line)}
+ :root[data-ao-theme] body .sr-steps .sr-step .sr-step-label{flex:1 1 auto;min-width:0;text-align:left}
+ :root[data-ao-theme] body .sr-steps .sr-step b{width:28px;height:28px;font-size:16px}
+}
+@supports not (container-type:inline-size){
 @media(max-width:480px){
  :root[data-ao-theme] body .sr-steps{grid-template-columns:repeat(2,minmax(0,1fr))}
  :root[data-ao-theme] body .sr-steps .sr-step{flex-direction:row;min-height:58px;justify-content:flex-start;gap:6px;padding:7px 6px}
@@ -488,6 +501,7 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
  :root[data-ao-theme] body .sr-steps .sr-step:nth-child(-n+2){border-bottom:1px solid var(--sr-line)}
  :root[data-ao-theme] body .sr-steps .sr-step .sr-step-label{flex:1 1 auto;min-width:0;text-align:left}
  :root[data-ao-theme] body .sr-steps .sr-step b{width:28px;height:28px;font-size:16px}
+}
 }
 @media(max-width:360px){
  :root[data-ao-theme] body .sr-steps .sr-step .sr-step-label{font-size:14px}
