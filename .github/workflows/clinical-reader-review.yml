@@ -39,7 +39,11 @@ jobs:
           if ! command -v google-chrome >/dev/null && ! command -v google-chrome-stable >/dev/null && ! command -v chromium >/dev/null; then
             python -m playwright install chromium
           fi
+      - name: Validate every generated HTML route and fragment
+        if: "!cancelled() && steps.build.outcome == 'success'"
+        run: python3 scripts/check_reader_links.py "$RUNNER_TEMP/ao-pediatric-reader"
       - name: Search, compact navigation and accessibility (Chromium)
+        if: "!cancelled() && steps.build.outcome == 'success'"
         run: |
           source "$RUNNER_TEMP/reader-venv/bin/activate"
           python scripts/test_editorial_search.py "$RUNNER_TEMP/ao-pediatric-reader" --axe "$RUNNER_TEMP/axe/node_modules/axe-core/axe.min.js" --screenshots "$RUNNER_TEMP/screenshots"

@@ -169,8 +169,68 @@ def redirect_html(page,target,label,lang='uk',script=''):
 LEGACY_REDIRECTS={'catalog/index.html':'ua/index.html','fulltext-search.html':'ua/fulltext-v100.html','supplement/index.html':'ua/index.html','missing-content.html':'ua/index.html','image-catalog-v14.html':'image-catalog.html'}
 CATALOG_EN_REFERRER=r'(/\/(en|navigation\/en)\//.test(r)||(/\/(pages|supplement)\//.test(r)&&!/\.uk\.html/.test(r)))'
 LEGACY_HOME_LINKS={'index.html','start.html','ua/index.html','supplement/index.html','catalog/index.html'}
-def unify_legacy_pages(out):
+def catalog_ids(cards):
+    """Exact old diagnosis IDs to canonical card hashes; do not infer from titles."""
+    mappings={}
+    for region,group in cards.items():
+        keyed={card['id']:fracture_anchor(card) for card in group}
+        assert len(keyed)==len(group) and all(k and re.fullmatch('[a-zA-Z0-9_-]+',k) for k in keyed), region
+        mappings[region]=keyed
+    return mappings
+
+def retarget_verified_cards(raw,cards,source):
+    """Repair the legacy eight-section directory only on exact paired AO identities."""
+    start,end=raw.index('<main>'),raw.index('</main>')+len('</main>')
+    dom=BeautifulSoup(raw[start:end],'html.parser')
+    sections=dom.select('main > section')
+    assert len(sections)==8
+    seen=set()
+    def check_pair(route,origin):
+        assert re.fullmatch(r'(?:pages|supplement)/[a-z0-9_./-]+\.html',route) and '..' not in route
+        for lang in ('uk','en'):
+            page=source/alt(route,lang)
+            assert page.is_file() and page.resolve().is_relative_to(source.resolve()),route
+            primary=soup(page).find('a',href=lambda v:v and v.startswith(SRC+'/'))
+            assert primary and primary['href']==origin,(route,origin)
+    for section in sections:
+        source_link,diagnosis=section.select('p > a')
+        match=re.fullmatch(r'catalog/([a-z-]+)\.html#([A-Za-z0-9_-]+)',diagnosis['href'])
+        assert match,diagnosis['href']
+        region,slug=match.groups()
+        card,=[c for c in cards[region] if c['id']==slug]
+        base=SRC+'/'+region+'/'+slug
+        definition,option=card['links']['en']
+        assert source_link['data-original-href']==base and source_link['href']==option
+        check_pair(definition,base+'/definition')
+        check_pair(option,base)
+        diagnosis['href']=diagnosis_page(region,'uk',card)
+        diagnosis.string='Картка діягнозу'
+        source_link['href']=card['links']['uk'][1]
+        source_link.string='Вибір лікування'
+        section.h2.string=card['titles']['uk']
+        for item in section.select('ul > li'):
+            links=item.select('a')
+            entry=links[0];target=entry['href'];origin=entry['data-original-href']
+            assert origin.startswith(base+'/') and origin not in seen,origin
+            assert all(a['href']==target for a in links)
+            check_pair(target,origin);seen.add(origin)
+            # Remove only known stale availability markers; never strip clinical text.
+            assert len(links)==1 and item.get_text(strip=True).endswith('відсутня локально') or (
+                len(links)==2 and title(links[1])=='Локальна стаття')
+            label=str(item.contents[0]).strip().removesuffix(' —').strip()
+            assert label and all(el.name=='a' for el in item.find_all(recursive=False))
+            item.clear()
+            article=dom.new_tag('a',href=alt(target,'uk'))
+            article.string=ui_spelling(label);item.append(article)
+            item.append(' · ')
+            entry['href']=origin;entry['rel']='noopener noreferrer';entry.string='Джерело AO'
+            item.append(entry)
+    assert len(seen)==34
+    return raw[:start]+str(dom.main)+raw[end:]
+
+def unify_legacy_pages(out,cards,source):
     """Superseded archive pages redirect; remaining editorial pages get the reader shell."""
+    mappings=catalog_ids(cards)
     for r,_,_ in REGIONS:
         for suffix in ('.html','.uk.html'):
             page='catalog/'+r+suffix
@@ -178,7 +238,10 @@ def unify_legacy_pages(out):
             uk_target=rel(page,region_page(r,'uk'));en_target=rel(page,region_page(r,'en'))
             # Clinical links into the archive carry the reader language in their referrer.
             detect='false' if suffix=='.uk.html' else CATALOG_EN_REFERRER
-            script='var r=document.referrer,en='+detect+';location.replace((en?'+json.dumps(en_target)+':'+json.dumps(uk_target)+')+location.hash);'
+            aliases=json.dumps(mappings[r],separators=(',',':'))
+            script=('var r=document.referrer,en='+detect+',ids='+aliases+',old=location.hash.slice(1);'
+                    'var dest=Object.prototype.hasOwnProperty.call(ids,old)?"#"+ids[old]:location.hash;'
+                    'location.replace((en?'+json.dumps(en_target)+':'+json.dumps(uk_target)+')+dest);')
             write(out,page,redirect_html(page,region_page(r,'uk'),name(r,'uk'),'uk',script))
     for page,target in LEGACY_REDIRECTS.items():
         if (out/page).is_file():write(out,page,redirect_html(page,target,'AO Pediatric'))
@@ -187,6 +250,7 @@ def unify_legacy_pages(out):
         if not p.is_file():continue
         page=p.relative_to(out).as_posix();old=p.read_text(encoding='utf-8')
         if 'class="sr-top"' in old:continue
+        if page=='verified-treatments.html':old=retarget_verified_cards(old,cards,source)
         m=re.search(r'<body\b[^>]*>',old,re.I);assert m,page
         hm=re.search(r'<header\b[^>]*>.*?</header>',old,re.S|re.I)
         if hm:
@@ -844,7 +908,7 @@ def main():
     enpage='en/glossary.html';enbody=nav_row(enpage,'en',None,[(None,'Terminology')])+heading('EN–UA terminology','Clinical terms and their Ukrainian equivalents')+'<div class="sr-table">'+str(table)+'</div>';write(out,enpage,shell(enpage,'en','Terminology',enbody,page))
     page='ua/release-v100.html';write(out,page,shell(page,'uk','Про редакцію',about_edition(page,'uk'),'en/about.html'))
     enpage='en/about.html';write(out,enpage,shell(enpage,'en','About the edition',about_edition(enpage,'en'),page))
-    legacy_wrapped=unify_legacy_pages(out)
+    legacy_wrapped=unify_legacy_pages(out,cards,source)
     # Validate new pages, navigation links on all paired articles, and all original image hashes.
     checks=0
     presentation_inventory=defaultdict(int)

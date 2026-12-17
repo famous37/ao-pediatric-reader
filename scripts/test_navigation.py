@@ -733,6 +733,31 @@ def audit_r43(source,base,browser):
     page.goto(base+'catalog/proximal-humerus.uk.html',wait_until='load')
     page.wait_for_url(re.compile(r'navigation/uk/proximal-humerus\.html'))
     assert page.locator('.sr-card').count()>0
+    # Legacy diagnosis links must reach a specific fracture, not just its region.
+    page.goto(base+'verified-treatments.html',wait_until='load')
+    links=page.locator('main a[href*="#fracture-"]').evaluate_all('els=>els.map(a=>[a.href,a.previousElementSibling.href])')
+    assert len(links)==8
+    methods=page.locator('main section li').evaluate_all("""els=>els.map(li=>{
+        const [local,source]=li.querySelectorAll('a');return [local.href,source.href];
+    })""")
+    assert len(methods)==34 and len({route for route,origin in methods})==34
+    for route,origin in methods:
+        assert route.startswith(base) and route.endswith('.uk.html') and origin.startswith('https://surgeryreference.aofoundation.org/')
+        assert (source/route[len(base):]).is_file()
+        response=page.goto(route,wait_until='load')
+        assert response and response.status==200 and page.url==route,route
+        assert page.locator('html').get_attribute('lang')=='uk',route
+        assert origin in page.locator('a[href]').evaluate_all('els=>els.map(a=>a.href)'),(route,origin)
+    for url,option in links:
+        page.goto(url,wait_until='load')
+        expected=url.split('#',1)[1]
+        card=page.locator('article.sr-card:target')
+        assert card.count()==1 and card.get_attribute('id')==expected,url
+        chosen=card.locator('.sr-card-actions a.sr-primary').evaluate('e=>e.href')
+        assert chosen==option,(url,chosen,option)
+    page.goto(base+'catalog/distal-humerus.html#13-m-31-i',wait_until='load')
+    page.wait_for_url('**/navigation/uk/distal-humerus.html#fracture-b194911f71578ea5ad24')
+    assert page.locator('article.sr-card:target').count()==1
     # Search: shared shell, anatomical filters, language-locked, highlighted and deduplicated results.
     for path,lang,filter_label in [('ua/fulltext-v100.html','uk','Діяфіз стегнової кістки'),('en/search.html','en','Femoral shaft')]:
         page.goto(base+path+'?q=ESIN&section=femoral-shaft',wait_until='load')
