@@ -111,3 +111,10 @@ Previous [branch CI](https://github.com/famous37/ao-pediatric-reader/actions/run
 [Run 50044857389](https://github.com/famous37/ao-pediatric-reader/actions/runs/50044857389) passed the Chromium checks, 242 rendered menus, generation, static and original regression suite. Both Firefox and WebKit steps failed before launching a browser: APT returned 403 Forbidden for the preconfigured packages.microsoft.com Ubuntu 24.04 index. No Microsoft package is required by the test.
 
 The branch job now resolves the pinned Playwright package list without evaluating its command line. Local validation extracted 74 Ubuntu package names and rejected four malformed or incomplete inputs. Only Ubuntu archives are selected per APT command; signature checks remain enabled and global source files are not changed. The same two browser engines and test assertions are still required. This job is not a deployment. The next reader change will address incorrect active sections on externally opened step links.
+
+
+## Branch QA · preserve direct links to individual clinical steps
+
+A deep link selected the previous step instead of the addressed one across twelve anatomical regions. In a short landscape viewport the expanded context row could conceal the heading; in a late-loading figure case the removal of a duplicate caption above the target could shift it. The navigation now measures its actual scroll inset, leaves room for the heading on entry and compensates for that one layout change only while the reader is still at the requested anchor. Ordinary scrolling remains independent.
+
+Offline public-source regeneration and Linux browser tests: 13 independently identified routes × 4 viewports (320×568, 568×320, 844×390, 1366×768) × 3 engines = 156 direct loads. Each requires matching URL/selection, the entire heading visible between the toolbar and viewport bottom, and no horizontal document overflow. All passed on Chromium 158, Firefox 135 and WebKit 18.4. The pre-fix comparison failed 52/52 per engine. This does not establish physical-device Safari, Chrome or Firefox results. No clinical source changes or deployment.

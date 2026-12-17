@@ -168,8 +168,11 @@ if(topBar){
   visible=value;topBar.classList.toggle('sr-nav-away',!value);if(!value){const menu=topBar.querySelector('.sr-reading-menu');if(menu)menu.open=false;}
   topBar.inert=!value;updateContext();measure();
  }
+ // When a short landscape viewport opens a step, leave room for its heading.
+ // Scrolling up still restores the contextual row as usual.
+ let stepHoldUntil=0;
  function updateContext(){
-  if(compactReading){context.hidden=true;return;}
+  if(compactReading||performance.now()<stepHoldUntil){context.hidden=true;return;}
   const enable=visible&&Math.max(0,scrollY)>topBar.offsetHeight+32;
   if(enable){const wasHidden=context.hidden;context.hidden=false;if(wasHidden)syncLinks();}
   else{if(context.contains(document.activeElement))topBar.querySelector('.sr-brand')?.focus({preventScroll:true});context.hidden=true;}
@@ -192,10 +195,12 @@ if(topBar){
  const routeChanged=()=>{if(visible){updateContext();if(!context.hidden)syncLinks();measure();}};
  addEventListener('hashchange',routeChanged);addEventListener('popstate',routeChanged);document.addEventListener('sr-route-change',routeChanged);document.addEventListener('sr-restore-position',()=>{previous=Math.max(0,scrollY);direction=distance=0;holdUntil=performance.now()+450;show(true);});
  document.addEventListener('sr-keep-navigation',e=>{
-  holdUntil=performance.now()+1000;show(true);
+  holdUntil=performance.now()+1000;
+  stepHoldUntil=e.detail?.procedure&&matchMedia('(max-height: 420px) and (orientation: landscape)').matches?holdUntil:0;
+  show(true);
   // A procedure jump can start above the threshold for the contextual links.
   // Measure the layer that will be present at the destination before scrolling.
-  if(e.detail?.procedure&&!compactReading&&context.hidden){
+  if(e.detail?.procedure&&!compactReading&&!stepHoldUntil&&context.hidden){
    context.hidden=false;syncLinks();measure();
   }
  });
@@ -602,7 +607,10 @@ if(main){
   prev.onclick=()=>jump(select.selectedIndex-1);next.onclick=()=>jump(select.selectedIndex+1);select.onchange=()=>jump(select.selectedIndex);state();
   label.className='sr-only';label.htmlFor='sr-procedure-select';select.id='sr-procedure-select';nav.append(label,prev,select,next,counter);main.before(nav);
   const legacyToc=document.querySelector('.ao-l16-toc');if(legacyToc)legacyToc.dataset.srRedundant='true';
-  let ticking=false;const follow=()=>{if(ticking||performance.now()<(nav._srJumpUntil||0))return;ticking=true;requestAnimationFrame(()=>{ticking=false;const boundary=Math.max(nav.getBoundingClientRect().bottom+20,90);let n=0;for(let i=0;i<topSections.length;i++){if(topSections[i].getBoundingClientRect().top<=boundary)n=i;else break;}if(select.selectedIndex!==n){select.selectedIndex=n;state();}});};
+  let ticking=false;const follow=()=>{if(ticking||performance.now()<(nav._srJumpUntil||0))return;ticking=true;requestAnimationFrame(()=>{ticking=false;// Use the actual destination inset. Otherwise native deep links that
+   // stop 24px below the toolbar incorrectly select the previous section.
+   const inset=parseFloat(getComputedStyle(topSections[0]).scrollMarginTop)||0;
+   const boundary=Math.max(nav.getBoundingClientRect().bottom+20,inset+2,90);let n=0;for(let i=0;i<topSections.length;i++){if(topSections[i].getBoundingClientRect().top<=boundary)n=i;else break;}if(select.selectedIndex!==n){select.selectedIndex=n;state();}});};
   addEventListener('scroll',follow,{passive:true});addEventListener('resize',follow);
   // Native scroll restoration runs after popstate in some engines. Coalesce the
   // matching hashchange and use the active hash in the next layout, not the old Y.
@@ -784,7 +792,19 @@ if(main){
       if(!labels||!fragments.every(t=>labels.includes(t)))return;
       const hide=()=>{if(!image.complete||!image.naturalWidth||legend.closest('[data-clinical-warning]'))return;
        if(!legend.id){do{legend.id='sr-duplicate-legend-'+(++legendId);}while(document.querySelectorAll('#'+legend.id).length>1);}
-       const ids=new Set((image.getAttribute('aria-describedby')||'').split(/\s+/).filter(Boolean));ids.add(legend.id);image.setAttribute('aria-describedby',[...ids].join(' '));legend.dataset.srDuplicateLabels='true';
+       const ids=new Set((image.getAttribute('aria-describedby')||'').split(/\s+/).filter(Boolean));ids.add(legend.id);image.setAttribute('aria-describedby',[...ids].join(' '));// The matched translation can resolve after a step deep link has landed.
+       // Keep the exact viewport anchor only while it is still at the requested
+       // inset. Never scroll back to the heading once the reader moved away.
+       const target=location.hash&&document.getElementById(location.hash.slice(1));
+       const pinned=target?.classList?.contains('sr-procedure-section')&&
+         (legend.compareDocumentPosition(target)&Node.DOCUMENT_POSITION_FOLLOWING)&&
+         Math.abs(target.getBoundingClientRect().top-parseFloat(getComputedStyle(target).scrollMarginTop))<=2;
+       const oldTop=pinned?target.getBoundingClientRect().top:0;
+       legend.dataset.srDuplicateLabels='true';
+       if(pinned){
+        const shift=target.getBoundingClientRect().top-oldTop;
+        if(Math.abs(shift)>=1)window.scrollBy({top:shift,behavior:'instant'});
+       }
       };
       image.addEventListener('load',hide,{once:true});hide();
       image.addEventListener('error',()=>{delete legend.dataset.srDuplicateLabels;},{once:true});

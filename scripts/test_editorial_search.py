@@ -5,6 +5,7 @@ from pathlib import Path
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlsplit
 from playwright.sync_api import sync_playwright
+from test_step_deep_links import exercise as step_deep_links
 
 class Quiet(SimpleHTTPRequestHandler):
     def log_message(self,*args):pass
@@ -356,6 +357,7 @@ def main():
             assert not serious,serious
             report['gallery_fit']=gallery_fit(b,base,screenshot)
             report['transport']=transport(b,base,root)
+            report['step_deep_links']=step_deep_links(b,base,root,screenshot)
             b.close()
     finally:
         server.shutdown();server.server_close()
