@@ -8,6 +8,7 @@ import zlib
 from struct import unpack
 from urllib.request import Request, urlopen
 from collections import defaultdict
+from functools import lru_cache
 from bs4 import BeautifulSoup
 
 # Editorial spelling is a whitelist of reviewed forms. It is not a global
@@ -509,6 +510,24 @@ def home_html(page,lang):
     return shell(page,lang,T(lang,'Дитяча травматологія','Pediatric trauma'),body,home('en' if lang=='uk' else 'uk'))
 
 
+@lru_cache(maxsize=8192)
+def intrinsic(source,path):
+    """Read dimensions only from a local, immutable image, never an external URL."""
+    file=(source/path).resolve()
+    if not file.is_relative_to(source) or not file.is_file():raise ValueError(path)
+    with file.open('rb') as f:head=f.read(512)
+    if head[:8]==b'\x89PNG\r\n\x1a\n' and head[12:16]==b'IHDR':
+        w,h=unpack('>II',head[16:24])
+    elif file.suffix.lower()=='.svg':
+        # Use the actual SVG viewport: older labels can extend below the PNG.
+        tag=re.search(rb'<svg\b[^>]*>',head)
+        box=tag and re.search(rb'\bviewBox=["\']0\s+0\s+(\d+(?:\.\d+)?)\s+(\d+(?:\.\d+)?)["\']',tag[0])
+        if not box:raise ValueError('missing SVG viewport: '+path)
+        w,h=map(float,box.groups())
+    else:raise ValueError('unknown reader image: '+path)
+    if min(w,h)<=0 or max(w,h)>32768:raise ValueError(path)
+    return w,h
+
 def preview_index(source, out, pages):
     """Match only identical AO asset identities, ignoring resize parameters.
     Original clinical HTML and images remain byte-for-byte unchanged."""
@@ -596,12 +615,12 @@ def about_edition(page,lang):
     intro=T(lang,'Українська клінічна редакція AO Surgery Reference з дитячої ортопедії та травматології.','Ukrainian clinical edition of AO Surgery Reference for pediatric orthopaedics and traumatology.')
     features=[
         T(lang,'963 клінічні статті українською та англійською.','963 bilingual clinical articles (UA/EN).'),
-        T(lang,'4 481 ілюстрація, 616 локалізовано українською.','4,481 illustrations, 616 localized into Ukrainian.'),
+        T(lang,'4 481 ілюстрація. Для 616 підготовлено українські позначення на зображенні або окремий ключ до них.','4,481 illustrations. For 616 of these, Ukrainian labels are provided on the image or in a separate key.'),
         T(lang,'Доказові клінічні доповнення.','Evidence-based clinical annotations.'),
         T(lang,'Двомовний пошук і медичний словник.','Bilingual search and medical glossary.'),
         T(lang,'Адаптивний інтерфейс, світла й темна теми.','Responsive interface with light and dark modes.')]
     free=T(lang,'Безкоштовно. Без реклами. Без реєстрації.','Free. Ad-free. No registration required.')
-    copyright_text=T(lang,'© Усі авторські права на ориґінальні матеріали та ілюстрації AO належать відповідним правовласникам. Ориґінальні зображення збережено без змін, авторські позначення та посилання на джерела збережено, текстові позначення й примітки локалізовано українською.','© All copyrights to the original AO content and illustrations remain with their respective rights holders. Original images, copyright notices and source references are preserved, with textual labels and annotations localized into Ukrainian.')
+    copyright_text=T(lang,'© Усі авторські права на ориґінальні матеріали та ілюстрації AO належать відповідним правовласникам. Ориґінальні зображення збережено без змін, авторські позначення та посилання на джерела збережено, українські позначення й примітки доповнюють їх.','© All copyrights to the original AO content and illustrations remain with their respective rights holders. Original images, copyright notices and source references are preserved, alongside Ukrainian labels and annotations.')
     review=T(lang,'Незалежний освітній проєкт, що доповнює, а не замінює ориґінальне джерело. Клінічне рецензування триває.','An independent educational project that complements rather than replaces the original reference. Clinical review is ongoing.')
     funding=T(lang,'Проєкт створено виключно за власні кошти для некомерційного освітнього, науково-дослідницького та медичного використання.','Entirely self-funded and freely accessible for non-commercial educational, scientific, research and medical use.')
     links=[('https://www.drshlemko.com/2018/02/ao-pccf.html?m=1','AO PCCF — '+T(lang,'Всебічна дитяча класифікація переломів довгих кісток','Pediatric Comprehensive Classification of Long-Bone Fractures')),(SRC,T(lang,'Ориґінал AO Surgery Reference','Original AO Surgery Reference'))]
@@ -842,7 +861,17 @@ def main():
         # Per-article verified previews; older cached HTML retains the global index.
         preview_map={}
         label_eligible=lang=='uk' and card_stage and stage==3
-        presentation=BeautifulSoup(old,'html.parser') if previews or label_eligible else None
+        presentation=BeautifulSoup(old,'html.parser')
+        # Reserve the actual geometry without rewriting the archived clinical markup.
+        # Keep it fixed during a higher-resolution substitution (object-fit: contain).
+        image_slots=[]
+        for image in presentation.select('main img[src]'):
+            key=local(path,image['src'])
+            if not key:raise ValueError((path,image['src']))
+            image_slots.append(intrinsic(source,key))
+        if image_slots:
+            data=json.dumps(image_slots,separators=(',',':'))
+            old=old.replace(' data-sr-stage="',' data-sr-image-slots="'+data+'" data-sr-stage="',1)
         if label_eligible:
             # Only literal labels on this route. The article and its links remain byte-identical.
             labels=method_labels(presentation)
@@ -995,6 +1024,10 @@ def main():
         path=p.relative_to(out).as_posix();h=soup(p)
         if path in meta:
             presentation_inventory['articles']+=1
+            reserved=json.loads(h.body.get('data-sr-image-slots','[]'))
+            imgs=h.select('main img[src]')
+            assert len(reserved)==len(imgs),(path,len(reserved),len(imgs))
+            presentation_inventory['reserved_images']+=len(reserved)
             for selector,key in [('.ua-editorial','source_caution_blocks'),('.ua-clinical-editorial','clinical_editorial_notes'),('[data-source-lacuna="indications"]','indication_gaps'),('[class^="ua-graphic-localization-"]','graphic_metadata_blocks'),('.ua-caption,.ua-figcaption','caption_blocks')]:
                 presentation_inventory[key]+=len(h.select(selector))
         nodes=h.select('.sr-top a,.sr-article-nav a,.sr-nav-page a,.sr-nav-page img,.sr-nav-page form,.sr-nav-page script[src]')

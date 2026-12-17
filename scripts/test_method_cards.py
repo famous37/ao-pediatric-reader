@@ -72,6 +72,49 @@ class Server(ThreadingHTTPServer):
         import sys
         if not issubclass(sys.exc_info()[0],(BrokenPipeError,ConnectionResetError)):super().handle_error(*args)
 
+def delayed_geometry(browser,base,width,items):
+    # Hold real image requests until after the first layout, then measure the
+    # same viewport and hit targets, without adding a timing-only sleep.
+    page=browser.new_page(viewport={'width':width,'height':710},reduced_motion='reduce')
+    waiting=[];release=False;errors=[]
+    page.on('response',lambda r:errors.append([r.status,urlsplit(r.url).path]) if r.status>=400 else None)
+    page.on('pageerror',lambda e:errors.append(str(e)[:140]))
+    def handle(r):
+        if not r.request.url.startswith(base):r.abort();return
+        if not release and r.request.resource_type=='image':waiting.append(r)
+        else:r.continue_()
+    page.route('**/*',handle)
+    def box():
+        return page.locator('main > article.sr-method-card').evaluate_all("""cards=>cards.slice(0,3).map(c=>{
+           const link=c.querySelector('a.sr-method-cta');
+           const img=c.querySelector('img');
+           return [link.getBoundingClientRect().top+scrollY,img.getBoundingClientRect().height,img.naturalWidth,img.complete];
+        })""")
+    def stable():page.evaluate("""async()=>{await document.fonts.ready;
+        await new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done)));}""")
+    try:
+        option='supplement/4ce8af29ddb8e9e96ae2.uk.html'
+        page.goto(base+option,wait_until='domcontentloaded')
+        page.locator('html.sr-ui-ready').wait_for()
+        imgs=page.locator('main > article.sr-method-card img')
+        page.locator('a.sr-method-cta').first.scroll_into_view_if_needed()
+        stable();before=box()
+        check(waiting and not before[0][2],('expected a deferred decode',before))
+        release=True
+        for r in waiting:r.continue_()
+        for ix in range(3):
+            img=imgs.nth(ix);img.scroll_into_view_if_needed()
+            page.wait_for_function('i=>i.complete&&i.naturalWidth>0',arg=img.element_handle())
+        stable();after=box()
+        result={'width':width,'before':before,'after':after,'max_shift':max(abs(a[0]-b[0]) for a,b in zip(before,after,strict=True))}
+        items.append(result)
+        print(result,flush=True)
+        check(result['max_shift']<1,result)
+        check(not errors,errors)
+        return result
+    finally:page.close()
+
+
 def test(site,engine,sample,report,shots,executable):
     stats=Counter();errors=[];rows=read_rows(site/'ua/fulltext-data.js')
     records=expected(site,rows,stats)
@@ -140,7 +183,18 @@ def test(site,engine,sample,report,shots,executable):
                 for card in expected_links[:3]:
                     link=p.locator('.sr-method-cta[data-original-href="'+card['origin']+'"]')
                     check(link.count()==1,card['target'])
-                    link.click();p.wait_for_url(base+card['target']+'*')
+                    p.locator('html.sr-ui-ready').wait_for()
+                    link.evaluate("el=>el.scrollIntoView({behavior:'instant',block:'center'})")
+                    p.evaluate("""async()=>{await document.fonts.ready;
+                          await new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done)))}""")
+                    hit=link.evaluate("""a=>{const r=a.getBoundingClientRect();
+                          return a.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))}""")
+                    check(hit,(engine,width,card['target'],'centre obstructed'))
+                    try:
+                        link.click();p.wait_for_url(base+card['target']+'*')
+                    except Exception:
+                        print('Method click failed:',engine,width,card['target'],p.url,flush=True)
+                        raise
                     p.locator('html.sr-ui-ready').wait_for()
                     check(parse_qs(urlsplit(p.url).query).get('sr-from')==[option],(width,p.url))
                     check(p.locator('.sr-steps .sr-step[aria-current=step]').inner_text().strip().endswith('Методика'),p.url)
@@ -150,7 +204,9 @@ def test(site,engine,sample,report,shots,executable):
                     stats['reader_roundtrips']+=1
             check(stats['revision_notices']==2,stats)
             check(not errors,errors)
-            data=dict(engine=engine,version=b.version,counts=dict(stats),errors=errors)
+            geometry=[]
+            for w in (320,1280):delayed_geometry(b,base,w,geometry)
+            data=dict(engine=engine,geometry=geometry,version=b.version,counts=dict(stats),errors=errors)
             if report:report.write_text(json.dumps(data,indent=2)+'\n')
             print(json.dumps(data));b.close()
     finally:server.shutdown();server.server_close()

@@ -294,6 +294,16 @@ if(switcher){const target=safeURL(switcher.href);document.querySelectorAll('head
  }
 if(window.self!==window.top)document.documentElement.classList.add('sr-embedded');
 if(main){
+ // Use exact dimensions before loading lazy images. A generic frame moved the
+ // treatment action while users were pressing it. No inline image is cropped.
+ if(document.body.dataset.srImageSlots){
+  try{
+   const slots=JSON.parse(document.body.dataset.srImageSlots),images=main.querySelectorAll('img[src]');
+   if(Array.isArray(slots)&&slots.length===images.length&&slots.every(pair=>Array.isArray(pair)&&pair.length===2&&pair.every(n=>Number.isFinite(n)&&n>0&&n<=32768))){
+    images.forEach((img,i)=>{img.style.aspectRatio=slots[i][0]+' / '+slots[i][1];});
+   }
+  }catch{} // Older pages keep their existing aspect-ratio fallback.
+ }
  // Inert source-site navigation placeholders have no usable href; the real AO source is retained in the header.
  for(const n of main.querySelectorAll('[data-action="Back Navigation"]'))if(!n.matches('a[href],button')&&!n.querySelector('a[href],button')&&/^(?:Перейти до джерела|Go to reference|Back)?$/i.test(n.textContent.trim()))n.dataset.srRedundant='true';
  // Restore exact treatment parent for shared techniques, including after language switching.

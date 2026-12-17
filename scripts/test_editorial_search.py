@@ -70,6 +70,7 @@ def gallery_fit(browser,base,screenshot):
     Check actual pixels vs the decoded source, not just the presence of a dialog.
     """
     page=browser.new_page(reduced_motion='reduce')
+    page.bring_to_front()
     page.set_default_timeout(13000)
     errors=[];results=[]
     page.on('pageerror',lambda e:errors.append(str(e)[:140]))
@@ -83,7 +84,11 @@ def gallery_fit(browser,base,screenshot):
                 page.goto(base+route,wait_until='load')
                 page.wait_for_function('([w,h])=>innerWidth===w&&innerHeight===h',arg=[width,height])
                 img=page.locator(selector).first
+                # A lazy image need not have an active request at the instant it enters
+                # the viewport. Firefox may reject decode() before that request exists.
+                # Require both the real download and a successful decode, not a fixed sleep.
                 img.scroll_into_view_if_needed()
+                page.wait_for_function('i=>i.currentSrc&&i.complete&&i.naturalWidth>0&&i.naturalHeight>0',arg=img.element_handle())
                 img.evaluate('el=>el.decode()')
                 img.evaluate("""i=>{delete window.__galleryOrigin;i.addEventListener('pointerdown',()=>{
                     window.__galleryOrigin=scrollY;
@@ -94,8 +99,8 @@ def gallery_fit(browser,base,screenshot):
                 canvas=dlg.locator('.sr-gallery-canvas')
                 pic=canvas.locator('img')
                 def size(zoom):
+                    page.wait_for_function('i=>i.currentSrc===i.src&&i.complete&&i.naturalWidth>0&&i.naturalHeight>0&&i.offsetWidth&&i.offsetHeight',arg=pic.element_handle())
                     pic.evaluate('i=>i.decode()')
-                    page.wait_for_function('i=>i.complete&&i.offsetWidth&&i.offsetHeight',arg=pic.element_handle())
                     fit=pic.evaluate("""async (i,z)=>{
                         // WebKit reports presentation-scaled naturalWidth on a styled SVG.
                         const raw=new Image();raw.src=i.currentSrc;await raw.decode();
@@ -294,6 +299,31 @@ def main():
                     if not covered:screenshot(p,f'article-{width}');audit(p,f'article-{width}')
                 covered.add(reg);report['articles'].append(row[0])
             assert len(covered)==12
+            # Long native <select> labels made a 320px document 374px wide in WebKit,
+            # even though the control's own visible bounding box fit the grid.
+            report['procedure_widths']=[]
+            for width,height in [(320,720),(375,780),(1280,800)]:
+                p.set_viewport_size({'width':width,'height':height})
+                p.goto(base+'supplement/33627c09bcf387992604.uk.html',wait_until='load')
+                control=p.locator('#sr-procedure-select')
+                control.wait_for()
+                options=control.locator('option').all_text_contents()
+                assert len(options)==10 and len(max(options,key=len))>36,options
+                assert p.locator('.sr-procedure-nav button').count()==2
+                for i in (3,5):
+                    control.select_option(index=i)
+                    p.evaluate('async()=>{await document.fonts.ready;await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))}')
+                    page_ok(p)
+                    assert control.evaluate('(s,i)=>s.selectedIndex===i&&location.hash==="#"+s.value&&document.getElementById(s.value).querySelector("h2").textContent.trim()===s.selectedOptions[0].text',i)
+                    assert p.locator('.sr-procedure-nav :is(button,select)').evaluate_all(
+                        'els=>els.every(e=>{const r=e.getBoundingClientRect();return r.left>=0&&r.right<=innerWidth&&r.width>=44&&r.height>=44})'),width
+                    if i==3 and width==320:screenshot(p,'procedure-320')
+                p.locator('.sr-procedure-nav button').last.click()
+                assert control.evaluate('s=>s.selectedIndex===6')
+                p.locator('.sr-procedure-nav button').first.click()
+                assert control.evaluate('s=>s.selectedIndex===5')
+                page_ok(p)
+                report['procedure_widths'].append(width)
             p.set_viewport_size({'width':320,'height':700})
             p.goto(base+'pages/pediatric-trauma/further-reading/the-physis.uk.html',wait_until='load')
             assert p.locator('.sr-top .sr-language').get_attribute('hreflang')=='en'
