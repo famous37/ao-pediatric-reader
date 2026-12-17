@@ -165,6 +165,8 @@ def main():
             p.locator('.sr-fullscreen-host').wait_for(state='detached')
             assert p.locator('.sr-top .sr-language').is_visible()
             assert not report['errors'],report['errors']
+            serious=[(state,item) for state,items in report['axe'].items() for item in items if item[1] in ('critical','serious')]
+            assert not serious,serious
             b.close()
     finally:
         server.shutdown();server.server_close()

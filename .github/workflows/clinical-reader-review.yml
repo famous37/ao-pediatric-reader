@@ -1,0 +1,54 @@
+name: Clinical reader branch QA
+on:
+  push:
+    branches: [work/ua-clinical-reader-polish]
+    paths:
+      - 'scripts/**'
+      - '.github/workflows/clinical-reader-review.yml'
+      - 'site/**'
+permissions:
+  contents: read
+concurrency:
+  group: clinical-reader-review-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  test:
+    if: github.ref == 'refs/heads/work/ua-clinical-reader-polish'
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Syntax, unit tests, source verification
+        run: |
+          python3 -m py_compile scripts/{import_browser,build_navigation,test_navigation,test_editorial_search}.py
+          node --check scripts/theme.js
+          node --check scripts/search.js
+          node scripts/test_reader_logic.cjs
+          python3 scripts/import_browser.py --verify site
+      - name: Install test tools and generate the temporary edition
+        run: |
+          python3 -m venv "$RUNNER_TEMP/reader-venv"
+          source "$RUNNER_TEMP/reader-venv/bin/activate"
+          pip install beautifulsoup4==4.13.4 playwright==1.51.0
+          npm install --prefix "$RUNNER_TEMP/axe" --ignore-scripts --no-audit --no-fund axe-core@4.10.3
+          python scripts/build_navigation.py site "$RUNNER_TEMP/ao-pediatric-reader" scripts/reader.css
+          if ! command -v google-chrome >/dev/null && ! command -v google-chrome-stable >/dev/null && ! command -v chromium >/dev/null; then
+            python -m playwright install chromium
+          fi
+      - name: Search, compact navigation and accessibility (Chromium)
+        run: |
+          source "$RUNNER_TEMP/reader-venv/bin/activate"
+          python scripts/test_editorial_search.py "$RUNNER_TEMP/ao-pediatric-reader" --axe "$RUNNER_TEMP/axe/node_modules/axe-core/axe.min.js" --screenshots "$RUNNER_TEMP/screenshots"
+      - name: Existing reader regression suite
+        run: |
+          source "$RUNNER_TEMP/reader-venv/bin/activate"
+          python -u scripts/test_navigation.py "$RUNNER_TEMP/ao-pediatric-reader"
+      - name: Browser engine checks (not physical device tests)
+        run: |
+          source "$RUNNER_TEMP/reader-venv/bin/activate"
+          python -m playwright install --with-deps firefox webkit
+          for engine in firefox webkit; do
+            python scripts/test_editorial_search.py "$RUNNER_TEMP/ao-pediatric-reader" --browser "$engine" --screenshots "$RUNNER_TEMP/$engine" --axe "$RUNNER_TEMP/axe/node_modules/axe-core/axe.min.js"
+          done
