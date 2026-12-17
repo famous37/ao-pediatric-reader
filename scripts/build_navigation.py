@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Presentation-only AO-style navigation; verified source site is immutable."""
-import sys, os, re, html, json, shutil, hashlib, posixpath
+import sys, os, re, html, json, shutil, hashlib, posixpath, gzip
 from pathlib import Path
 from urllib.parse import urlsplit, unquote, parse_qsl, urlencode, urlunsplit
 from concurrent.futures import ThreadPoolExecutor
@@ -144,9 +144,30 @@ def shell(page,lang,label,body,other,tail='',body_class=''):
     # when a stale service/CDN cache or embedded browser fails to load CSS.
     inline='<style data-sr-fallback>'+UI_CSS+'</style>'
     return '<!doctype html><html lang="'+lang+'" translate="no"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>'+E(label)+' | AO Pediatric</title>'+theme_boot(page)+'<link rel="stylesheet" href="'+asset(page,'reader.css')+'">'+inline+'</head><body class="sr-nav-page'+(' '+body_class if body_class else '')+'">'+top(page,lang,other)+'<main class="sr-container">'+body+'</main>'+footer(lang,page)+tail+'</body></html>'
-def search_html(page,lang):
+def pack_search_index(rows):
+    """Content-addressed, lossless JSON transport. The old JS stays available."""
+    assert rows and all(len(row)==7 for row in rows)
+    columns=[]
+    for field in range(7):
+        pool={}
+        refs=[]
+        for row in rows:
+            # Split after punctuation, never at decimal points; the delimiter is
+            # exactly one plain space and is restored byte-for-byte on decoding.
+            parts=re.split(r'(?<=[.!?;:]) ',row[field]) if field>=5 else [row[field]]
+            if field>=5:assert all(v==v.strip() and v for v in parts)
+            refs.append([pool.setdefault(x,len(pool)) for x in parts])
+        items=list(pool)
+        assert all(' '.join(items[i] for i in refs[n])==row[field] for n,row in enumerate(rows))
+        columns.append((items,refs))
+    raw=json.dumps(columns,ensure_ascii=False,separators=(',',':')).encode()
+    payload=gzip.compress(raw,compresslevel=6,mtime=0)
+    assert gzip.decompress(payload)==raw
+    return 'navigation/fulltext.'+hashlib.sha256(raw).hexdigest()[:16]+'.bin',payload
+
+def search_html(page,lang,packed_index):
     L=lambda u,e:T(lang,u,e)
-    config={'root':rel(page,'.')+'/','general':L('Загальні принципи та базові техніки','Principles and basic techniques'),'regions':[[r,name(r,lang)] for r,_,_ in REGIONS],
+    config={'packedIndex':packed_index,'root':rel(page,'.')+'/','general':L('Загальні принципи та базові техніки','Principles and basic techniques'),'regions':[[r,name(r,lang)] for r,_,_ in REGIONS],
         'labels':{'prompt':L('Введіть клінічний термін, назву методики або код класифікації.','Enter a clinical term, technique or classification code.'),'none':L('Нічого не знайдено. Спробуйте коротший запит або інший розділ.','No results. Try a shorter query or another region.'),'found':L('Знайдено: {n}. Показано: {shown}.','Found: {n}. Showing: {shown}.'),'unavailable':L('Пошук тимчасово недоступний.','Search is temporarily unavailable.')}}
     body=nav_row(page,lang,None,[(None,L('Пошук','Search'))])+heading(L('Повнотекстовий пошук','Full-text search'),L('Пошук у всіх клінічних статтях: діягнози, класифікації, доступи та методики.','Search all clinical articles: diagnoses, classifications, approaches and techniques.'))
     body+=('<form id="search-form" class="sr-search-form" role="search"><div class="sr-field sr-field-query"><label for="query">'+L('Клінічний термін, методика або класифікаційний код','Clinical term, technique or classification code')+'</label>'
@@ -157,7 +178,7 @@ def search_html(page,lang):
         '<p id="status" class="sr-search-status" role="status" aria-live="polite">'+E(config['labels']['prompt'])+'</p><noscript><p>'+L('Для пошуку потрібен JavaScript. Анатомічна навігація працює і без нього.','Enable JavaScript to search. Anatomical navigation works without it.')+'</p></noscript>'
         '<section id="results" class="sr-search-results" aria-label="'+L('Результати пошуку','Search results')+'"></section><button id="more" type="button" class="sr-button sr-search-more" hidden>'+L('Показати ще','Show more')+'</button>')
     tail=('<script type="application/json" id="sr-search-config">'+json.dumps(config,ensure_ascii=False).replace('<','\\u003c')+'</script>'
-        '<script src="'+E(rel(page,'ua/fulltext-data.js')+'?v='+UI_VERSION)+'"></script><script src="'+E(asset(page,'search-meta.js'))+'"></script><script src="'+E(asset(page,'search.js'))+'"></script>')
+        '<script src="'+E(asset(page,'search-meta.js')+'?index='+packed_index.split('.')[1])+'"></script><script src="'+E(asset(page,'search.js'))+'"></script>')
     other='en/search.html' if lang=='uk' else 'ua/fulltext-v100.html'
     return shell(page,lang,L('Пошук','Search'),body,other,tail,'sr-search-page')
 def redirect_html(page,target,label,lang='uk',script=''):
@@ -848,6 +869,9 @@ def main():
     # from the corresponding 963 Ukrainian article elements, in the same order.
     browser_data='window.AO_FULLTEXT='+json.dumps(rows,ensure_ascii=False,separators=(',',':')).replace('<','\\u003c')+';'
     write(out,'ua/fulltext-data.js',browser_data)
+    packed_index,packed=pack_search_index(rows)
+    (out/packed_index).write_bytes(packed)
+    print('Paired index bytes',len(browser_data.encode()),'->',len(packed))
     # R43: both search pages share the reader shell, one script and region filters.
     # Search metadata in AO_FULLTEXT order: anatomical region and an unambiguous title.
     search_meta=[]
@@ -872,7 +896,7 @@ def main():
     for stem in ('search','search-meta'):
         shutil.copyfile(out/f'navigation/{stem}.{UI_VERSION}.js',out/f'navigation/{stem}.js')
     for lang,page in [('uk','ua/fulltext-v100.html'),('en','en/search.html')]:
-        write(out,page,search_html(page,lang))
+        write(out,page,search_html(page,lang,packed_index))
     # Legacy search script remains available to previously cached pages.
     page='ua/fulltext-v100.js';js=(source/page).read_text(encoding='utf-8')
     js=js.replace('Не вдалося завантажити локальний індекс.','Пошук тимчасово недоступний.').replace('Знайдено ${found.length} пар сторінок. Показано ${shown}.','Знайдено: ${found.length}. Показано: ${shown}.').replace('Індекс готовий: ${index.length} пар сторінок.','Введіть клінічний термін або код класифікації.')

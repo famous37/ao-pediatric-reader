@@ -9,6 +9,62 @@ from playwright.sync_api import sync_playwright
 class Quiet(SimpleHTTPRequestHandler):
     def log_message(self,*args):pass
 
+def transport(browser,base,root):
+    """Real bilingual searches in standalone and embedded contexts.
+    Exactly one complete index response is allowed on each successful path.
+    """
+    reports={}
+    packed=list((root/'navigation').glob('fulltext.*.bin'))
+    assert len(packed)==1
+    path=packed[0].relative_to(root).as_posix()
+    raw='ua/fulltext-data.js'
+    for lang,target in [('uk','ua/fulltext-v100.html'),('en','en/search.html')]:
+        for mode in ('embedded','no-decompression','cached-shell','corrupt'):
+            events=[];errors=[]
+            page=browser.new_page(viewport={'width':390,'height':780},reduced_motion='reduce')
+            try:
+                page.on('pageerror',lambda e:errors.append(str(e)[:140]))
+                def fetch_result(response):
+                    dest=urlsplit(response.url).path
+                    for rel in (raw,path):
+                        if dest.endswith('/'+rel):events.append((response.status,rel))
+                page.on('response',fetch_result)
+                if mode=='no-decompression':
+                    page.add_init_script('Object.defineProperty(window,"DecompressionStream",{value:undefined})')
+                if mode in ('cached-shell','corrupt'):
+                    page.route(base+path,lambda r:r.fulfill(status=404 if mode=='cached-shell' else 200,
+                        content_type='application/octet-stream',body='{}'))
+                src=base+target+'?q=ESIN&section=femoral-shaft'
+                if mode=='embedded':
+                    page.goto(base+'ua/',wait_until='load')
+                    page.evaluate("""src=>{const box=document.createElement('iframe');box.title='QA';
+                        box.style='width:100%;height:700px;border:none';box.src=src;document.body.replaceChildren(box);}""",src)
+                    frame=page.frame_locator('iframe[title="QA"]')
+                else:
+                    page.goto(src,wait_until='load')
+                    frame=page
+                if mode=='corrupt':
+                    failure='Пошук тимчасово недоступний.' if lang=='uk' else 'Search is temporarily unavailable.'
+                    frame.get_by_text(failure,exact=True).wait_for(timeout=15000)
+                    assert not frame.locator('.search-result').count()
+                    expected=[(200,path)]
+                else:
+                    frame.locator('.search-result').first.wait_for(timeout=30000)
+                    assert frame.locator('#query').input_value()=='ESIN'
+                    assert frame.locator('#section-filter').input_value()=='femoral-shaft'
+                    assert frame.locator('#language').input_value()==lang
+                    assert frame.locator('#results[aria-busy=true]').count()==0
+                    assert frame.locator('.search-result h2 a').evaluate_all(
+                        '(els,lang)=>els.length>0&&els.every(e=>e.lang===lang)',lang)
+                    assert frame.locator('html').evaluate('e=>e.ownerDocument.defaultView.AO_FULLTEXT.length')==963
+                    expected={'embedded':[(200,path)],'no-decompression':[(200,raw)],
+                        'cached-shell':[(404,path),(200,raw)]}[mode]
+                assert events==expected,(lang,mode,events)
+                assert not errors,(lang,mode,errors)
+                reports[lang+'-'+mode]={'transport':events}
+            finally:page.close()
+    return reports
+
 def main():
     args=argparse.ArgumentParser()
     args.add_argument('source',type=Path)
@@ -185,6 +241,7 @@ def main():
             assert not report['errors'],report['errors']
             serious=[(state,item) for state,items in report['axe'].items() for item in items if item[1] in ('critical','serious')]
             assert not serious,serious
+            report['transport']=transport(b,base,root)
             b.close()
     finally:
         server.shutdown();server.server_close()

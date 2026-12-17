@@ -23,7 +23,7 @@ jobs:
           persist-credentials: false
       - name: Syntax, unit tests, source verification
         run: |
-          python3 -m py_compile scripts/{import_browser,build_navigation,test_navigation,test_editorial_search}.py
+          python3 -m py_compile scripts/{import_browser,build_navigation,test_navigation,test_editorial_search,measure_reader_lab}.py
           node --check scripts/theme.js
           node --check scripts/search.js
           node scripts/test_reader_logic.cjs
@@ -41,7 +41,9 @@ jobs:
           fi
       - name: Validate every generated HTML route and fragment
         if: "!cancelled() && steps.build.outcome == 'success'"
-        run: python3 scripts/check_reader_links.py "$RUNNER_TEMP/ao-pediatric-reader"
+        run: |
+          python3 scripts/check_reader_links.py "$RUNNER_TEMP/ao-pediatric-reader"
+          node scripts/check_search_index.cjs "$RUNNER_TEMP/ao-pediatric-reader"
       - name: Search, compact navigation and accessibility (Chromium)
         if: "!cancelled() && steps.build.outcome == 'success'"
         run: |

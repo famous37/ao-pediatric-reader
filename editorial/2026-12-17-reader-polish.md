@@ -37,3 +37,30 @@ No publication with this checkpoint. Preserve attribution and source links. Reco
 - Reproduced locally with the exact Playwright 1.51.0 WebKit 2140 headless build. After resizing 480 → 481 its media query already returned false, but the page retained two rows after multiple paints and 550 ms. The reverse transition also kept stale styling. The new isolated query container only covers the four-stage path, with a fallback for engines without container queries. Test both directions without relaxing label-fitting or row-count requirements.
 - The locally rebuilt UA and EN paths now pass in WPE WebKit 18.4: 29 queries, 14 viewport widths, 12 regions, five axe states, zero reported violations. This is engine-level QA, not Safari hardware. Geometry and cross-checks use synthetic viewport sizes, not physical devices. The generated local reference scan covers 2,021 HTML files, 96,386 references including 8,049 anchors, and 20,232 image elements. No missing file, fragment or duplicate ID was found. Counts are not evidence of clinical accuracy.
 - Next: verify the full branch run, reduce transfer and interaction costs on paired search, keep the backwards-compatible index, and measure before/after in the same local environment. No publication, clinical data changes or assignment of rights.
+
+## QA checkpoint 3 · same bilingual search content, smaller transport
+
+- Base: `e797c1b06c9d41a1a6414f688e5abfbc71047e3c`. [CI 50028565111](https://github.com/famous37/ao-pediatric-reader/actions/runs/50028565111) passed both resize directions on Chromium, Firefox and WebKit. The complete existing reader regression suite also passed on that revision.
+- Keep the previous index for existing readers and engines without streaming decompression. Current UA/EN pages use a single URL versioned by the exact content and one full response per successful search load. A stale shell gets one legacy request after a missing binary (404); a malformed 200 shows an unavailable message without fetching a second large index. Both languages passed four transport cases each in Chromium and WebKit: embedded, missing decoder, stale shell, damaged response.
+- Offline local generation: 1,926 paired articles, 121 fracture cards, 12 regions, 5,097 unchanged images. The output scan checked 2,021 HTML documents and 96,384 local references including 8,049 anchors and 20,232 image elements. Two static index script tags became dynamic versioned requests. The new Node test validates both URLs, the content digest, all 963 × 7 original fields, both folded bodies, and 70 complete ranked result comparisons. The current 29 UI queries, 14 widths and five axe states passed on local Chromium and WebKit 18.4. A clean sample is not a whole-site accessibility certification.
+- Search experiment: Chromium 158.0.8127.0, web-vitals 6.2.3 injected by the local test harness only, cold uncompressed localhost HTTP server, disabled cache, three runs per profile and route per build. The **index resource** measured by ResourceTiming went from 12,437,118 to 957,077 encoded payload bytes; transferSize including the browser's header allowance from 12,437,418 to 957,377 bytes. These are not measurements of Pages transfer compression.
+- Search route `/ua/fulltext-v100.html?q=ESIN`: wait for the first result, fonts and two frames, then use the same three follow-up queries. Time to ready is separate from initial paint and the INP of subsequent actions. Medians, milliseconds except CLS:
+
+| profile | ready | LCP | INP | CLS |
+| --- | ---: | ---: | ---: | ---: |
+| 1366 × 768 | 450 → 366 | 396 → 312 | 136 → 32 | .068 → .055 |
+| 360 × 800, CPU ×4, 45 ms latency, 20 Mbit/s | 7149 → 2133 | 6900 → 2056 | 400 → 128 | .103 → .046 |
+
+One constrained search LCP still reached 2,912 ms. Homepage and article controls, same constrained profile: median LCP 408 → 404 and 420 → 480 ms; INP 16 → 24 and 72 → 80 ms; CLS .001 and .028 respectively on both builds. Do not infer a speedup on those routes. The lab is not a physical device, a production CDN, or a real-user percentile. There is no telemetry in the reader.
+
+Reproduce after building to a test folder named `ao-pediatric-reader`, using the same Playwright browser, clean ambient load and network profile on both versions:
+
+```sh
+node scripts/check_search_index.cjs "$OUTPUT/ao-pediatric-reader"
+npm install --prefix "$OUTPUT/perf-tools" --ignore-scripts --no-audit --no-fund web-vitals@6.2.3
+python scripts/measure_reader_lab.py "$OUTPUT/ao-pediatric-reader" \
+  "$OUTPUT/perf-tools/node_modules/web-vitals/dist/web-vitals.iife.js" "$OUTPUT/lab.json" \
+  --executable "$CHROMIUM"
+```
+
+Next: inspect this candidate's branch CI, continue source-level review and direct illustration localization privately, and test reading/navigation accessibility, offline behaviour and devices. No change to main or live content. Rights review remains a publication gate.

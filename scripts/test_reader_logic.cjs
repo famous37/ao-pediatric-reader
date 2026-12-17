@@ -7,7 +7,7 @@ function between(source,a,b){
  const start=source.indexOf(a),end=source.indexOf(b,start+a.length);
  assert(start>=0&&end>start,'missing helper: '+a);return source.slice(start,end);
 }
-const {norm,mappedText,matchRanges,terms}=new Function(between(search,'const fold=','const regionOf=')+'return {norm,mappedText,matchRanges,terms};')();
+const {norm,mappedText,matchRanges,terms,sourceStart}=new Function(between(search,'const fold=','const regionOf=')+'return {norm,mappedText,matchRanges,terms,sourceStart};')();
 const cases=[
  ["Зап’ясток","зап'ясток","Зап’ясток"],
  ["П’ясткова кістка","п'ясткова","П’ясткова"],
@@ -25,6 +25,10 @@ for(const [s,q,expected] of cases){
  const m=mappedText(s);assert.equal(m.value,norm(s));
  const r=matchRanges(s,terms(q));
  assert.equal(r.length?s.slice(...r[0]):null,expected);
+}
+for(const source of ['… 13-M/3.1','фіксатор № 2','25 % відновлення…','ﬁxation fracture','  П’ясткова  кістка ','x\u0308 physical','їжа …і…','A \u{1F4AC} and ﬁ']){
+ const m=mappedText(source);
+ for(let i=0;i<m.value.length;i++)if(!/\s/.test(m.value[i]))assert.equal(sourceStart(source,i),m.starts[i],source+' @ '+i);
 }
 const dictionary=JSON.parse(fs.readFileSync(path.join(__dirname,'editorial-terms.json'),'utf8'));
 const {plan,locate,suggestion}=new Function('globalThis',between(search,'const fold=','const regionOf=')+'return {plan,locate,suggestion};')({AO_SEARCH_TERMS:dictionary.search});
@@ -64,5 +68,5 @@ const queue=new Function(between(js,'function assetQueue(','const REGIONS=')+'re
  const jobs=Array.from({length:7},(_,i)=>queue(async()=>{active++;peak=Math.max(active,peak);await Promise.resolve();active--;completed++;if(i===2)throw Error('controlled');return i;}));
  const result=await Promise.allSettled(jobs);
  assert.equal(peak,3);assert.equal(completed,7);assert.equal(result.filter(x=>x.status==='rejected').length,1);
- console.log('PASS: 11 Unicode search cases, 5 parent routes, 6 preference cases, bounded asset queue');
+ console.log('PASS: 11 Unicode search cases, 8 source-offset strings, 5 parent routes, 6 preference cases, bounded asset queue');
 })().catch(e=>{console.error(e);process.exitCode=1;});

@@ -1105,3 +1105,6 @@ main img[data-sr-image-loading]{
  :root[data-ao-theme] body :is(.sr-quick-panel,.sr-gallery[open]),html.sr-compact-reading body>.sr-top .sr-reading-menu-panel,html.sr-page-pending::after,.sr-fullscreen-host[data-sr-loading]::after,.sr-gallery-canvas[data-sr-loading]::after,.sr-dual-atlas[aria-busy=true] .sr-owner-map::after{animation:none!important;}
  main img[data-sr-image-loading]{background-image:none!important;}
 }
+
+/* Keep the archive footer below a pending query without permanent empty cards. */
+.sr-search-page #results[aria-busy=true]:empty{display:block;min-height:48vh;min-height:48svh}
