@@ -23,6 +23,16 @@ def main():
     server=ThreadingHTTPServer(('127.0.0.1',0),functools.partial(Quiet,directory=str(root.parent)))
     threading.Thread(target=server.serve_forever,daemon=True).start()
     base=f'http://127.0.0.1:{server.server_port}/{root.name}/'
+    def viewport(p,width,height):
+        # WebKit may return from Playwright's resize before media queries switch.
+        # Wait for the requested viewport, not for the assertion to become true.
+        p.set_viewport_size({'width':width,'height':height})
+        p.wait_for_function('''([w,h])=>innerWidth===w&&innerHeight===h&&
+            matchMedia("(max-width:480px)").matches===(w<=480)''',arg=[width,height],timeout=6000)
+        p.evaluate('''async()=>{await document.fonts.ready;
+            await new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done)));}''')
+        actual=p.evaluate('''()=>[innerWidth,innerHeight,matchMedia("(max-width:480px)").matches]''')
+        assert actual==[width,height,width<=480],(o.browser,width,height,actual)
     def screenshot(page,name):
         if o.screenshots:page.screenshot(path=o.screenshots/(name+'.png'),animations='disabled')
     def audit(page,name):
@@ -82,8 +92,11 @@ def main():
                 s=b.new_page(viewport={'width':320,'height':720},reduced_motion='reduce')
                 s.goto(base+lang+'/',wait_until='load')
                 for w in (320,360,390,430,480,481,540,768,1280):
-                    s.set_viewport_size({'width':w,'height':720})
-                    assert s.locator('.sr-steps .sr-step').evaluate_all('els=>new Set(els.map(e=>Math.round(e.getBoundingClientRect().top))).size')==(2 if w<=480 else 1),(lang,w)
+                    viewport(s,w,720)
+                    geometry=s.locator('.sr-steps').evaluate('''e=>({
+                        actualWidth:innerWidth,innerHeight,grid:getComputedStyle(e).gridTemplateColumns,
+                        top:[...e.querySelectorAll('.sr-step')].map(x=>x.getBoundingClientRect().top)})''')
+                    assert s.locator('.sr-steps .sr-step').evaluate_all('els=>new Set(els.map(e=>Math.round(e.getBoundingClientRect().top))).size')==(2 if w<=480 else 1),(lang,w,geometry)
                     assert s.locator('.sr-step-label').evaluate_all(r'''els=>els.length===4 && els.every(el=>{
                         const node=el.firstChild, range=document.createRange();
                         return el.scrollWidth<=el.clientWidth+1 && [...node.data.matchAll(/[^\s]+/gu)].every(m=>{
@@ -131,7 +144,7 @@ def main():
             p.locator('#clear').click()
             query('ESIN')
             for width,height in [(320,640),(360,740),(390,844),(430,932),(540,820),(600,960),(768,1024),(844,390),(1024,768),(1280,800),(1440,900),(1920,1080),(2560,1440),(3840,2160)]:
-                p.set_viewport_size({'width':width,'height':height});page_ok(p)
+                viewport(p,width,height);page_ok(p)
                 assert p.locator('.sr-search-form :is(input,select,button):visible').evaluate_all('els=>els.every(e=>{const r=e.getBoundingClientRect();return r.left>=-1&&r.right<=innerWidth+1&&r.height>=44})'),width
                 report['widths'].append(width)
                 if width in (320,768,1280):screenshot(p,'search-'+str(width))
