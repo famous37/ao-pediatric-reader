@@ -1,0 +1,172 @@
+#!/usr/bin/env python3
+"""Exercise the generated reader through the same /ua/ route used by Pages."""
+import argparse, functools, json, os, shutil, threading
+from pathlib import Path
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from urllib.parse import urlsplit
+from playwright.sync_api import sync_playwright
+
+class Quiet(SimpleHTTPRequestHandler):
+    def log_message(self,*args):pass
+
+def main():
+    args=argparse.ArgumentParser()
+    args.add_argument('source',type=Path)
+    args.add_argument('--browser',choices=['chromium','webkit','firefox'],default='chromium')
+    args.add_argument('--screenshots',type=Path)
+    args.add_argument('--axe',type=Path)
+    o=args.parse_args()
+    root=o.source.resolve()
+    assert root.is_dir() and (root/'ua/index.html').is_file()
+    if o.screenshots:o.screenshots.mkdir(parents=True,exist_ok=True)
+    report={'engine':o.browser,'queries':{},'widths':[],'articles':[],'axe':{},'errors':[]}
+    server=ThreadingHTTPServer(('127.0.0.1',0),functools.partial(Quiet,directory=str(root.parent)))
+    threading.Thread(target=server.serve_forever,daemon=True).start()
+    base=f'http://127.0.0.1:{server.server_port}/{root.name}/'
+    def screenshot(page,name):
+        if o.screenshots:page.screenshot(path=o.screenshots/(name+'.png'),animations='disabled')
+    def audit(page,name):
+        if not o.axe:return
+        page.add_script_tag(path=str(o.axe))
+        report['axe'][name]=page.evaluate("""async()=> (await axe.run(document,{runOnly:{type:'tag',values:['wcag2a','wcag2aa','wcag21aa','wcag22aa']}})).violations.map(v=>[v.id,v.impact,v.nodes.length,v.nodes[0].target,v.nodes[0].failureSummary.slice(0,240)])""")
+    def page_ok(p):
+        assert p.evaluate('document.documentElement.scrollWidth<=innerWidth+1'),p.url
+        assert p.locator('html').get_attribute('lang')=='uk'
+    try:
+        with sync_playwright() as playwright:
+            opts={}
+            if o.browser=='chromium':
+                path=shutil.which('google-chrome') or shutil.which('google-chrome-stable') or shutil.which('chromium')
+                if path:opts['executable_path']=path
+            b=getattr(playwright,o.browser).launch(headless=True,**opts)
+            p=b.new_page(viewport={'width':360,'height':800},color_scheme='dark',reduced_motion='reduce')
+            p.on('pageerror',lambda e:report['errors'].append(str(e)[:200]))
+            p.on('response',lambda r:report['errors'].append([r.status,urlsplit(r.url).path]) if r.status>=400 else None)
+            p.goto(base+'ua/',wait_until='load')
+            assert p.locator('html').get_attribute('data-ao-theme')=='light'
+            assert p.get_by_text('Діягноз',exact=True).count()>0
+            page_ok(p);screenshot(p,'home-360');audit(p,'home')
+            p.locator('#sr-q').fill('Пулюй')
+            p.locator('.sr-search button').click()
+            p.wait_for_url('**/ua/fulltext-v100.html?**')
+            p.locator('.search-result').first.wait_for()
+            page_ok(p);screenshot(p,'search-360');audit(p,'search')
+            def query(term):
+                p.locator('#query').fill(term);p.locator('#query').press('Enter')
+                assert p.locator('#query').input_value()==term
+                assert p.locator('#results [lang="en"]').count()==0
+                status=p.locator('#status').inner_text()
+                paths=p.locator('.search-result h2 a').evaluate_all('els=>els.map(e=>new URL(e.href).pathname)')
+                assert len(paths)==len(set(paths)),term
+                report['queries'][term]=status
+                return status,paths
+            for group in (('Пулюй','рентген','рентґен','X-ray','X‑ray','X ray'),('гіпс','ґіпс'),('гвинт','ґвинт'),('діагноз','діягноз'),('діафіз','діяфіз'),('фрагмент','фраґмент')):
+                start=query(group[0])
+                assert start[1],group[0]
+                if group[0]=='Пулюй':
+                    marks=p.locator('#results mark').all_inner_texts()
+                    assert any('рентгенограм' in x.lower() for x in marks)
+                    assert all('маніпулю' not in x.lower() and x.lower()!='пулюй' for x in marks)
+                    assert not any('traction injury; neonates' in x for x in p.locator('.search-result p').all_inner_texts())
+                for term in group[1:]:assert query(term)==start,term
+            for term in ('13-M/3.1','Salter–Harris','ESIN','femur','os femoris','humerus','tibia','флюороскопія','КТ','МРТ'):
+                assert query(term)[1],term
+            assert not query('13-M/3.16384')[1]
+            assert not p.locator('.sr-correction').count()
+            assert not query('діягнзо')[1]
+            p.locator('.sr-correction').click()
+            assert p.locator('.search-result').count()>0
+            # The labels have to fit without splitting a word even if the page
+            # itself reports zero horizontal overflow. Check the actual glyph boxes.
+            for lang in ('ua','en'):
+                s=b.new_page(viewport={'width':320,'height':720},reduced_motion='reduce')
+                s.goto(base+lang+'/',wait_until='load')
+                for w in (320,360,390,430,480,481,540,768,1280):
+                    s.set_viewport_size({'width':w,'height':720})
+                    assert s.locator('.sr-steps .sr-step').evaluate_all('els=>new Set(els.map(e=>Math.round(e.getBoundingClientRect().top))).size')==(2 if w<=480 else 1),(lang,w)
+                    assert s.locator('.sr-step-label').evaluate_all(r'''els=>els.length===4 && els.every(el=>{
+                        const node=el.firstChild, range=document.createRange();
+                        return el.scrollWidth<=el.clientWidth+1 && [...node.data.matchAll(/[^\s]+/gu)].every(m=>{
+                            range.setStart(node,m.index);range.setEnd(node,m.index+m[0].length);
+                            return range.getClientRects().length===1;
+                        })
+                    })'''),(lang,w)
+                    # Keep all six targets inside the map, clear of one another
+                    # and the corresponding clinical landmark on both models.
+                    for model in ('girl','boy'):
+                        s.locator('[data-model="'+model+'"]').click()
+                        s.wait_for_function("m=>document.querySelector('.sr-dual-atlas').dataset.selectedModel===m",arg=model)
+                        bad=s.locator('.sr-owner-map').evaluate("""m=>{
+                            const zones=[...m.querySelectorAll('.sr-owner-zone')], map=m.getBoundingClientRect();
+                            const overlap=(r,s)=>r.left<s.right&&s.left<r.right&&r.top<s.bottom&&s.top<r.bottom;
+                            return zones.filter(z=>{
+                                const rect=z.getBoundingClientRect(),label=z.querySelector('.sr-zone-label');
+                                const range=document.createRange();range.selectNodeContents(label);
+                                const t=range.getBoundingClientRect();
+                                const joint=m.querySelector('[data-leader="'+z.dataset.zone+'"] circle').getBoundingClientRect();
+                                return range.getClientRects().length!==1||rect.height<44||rect.width<44||
+                                    t.left<rect.left+1||t.right>rect.right-1||rect.left<map.left||rect.right>map.right||
+                                    overlap(rect,joint)||zones.some(v=>v!==z&&overlap(rect,v.getBoundingClientRect()));
+                            }).map(z=>z.textContent);
+                        }""")
+                        assert not bad,(lang,w,model,bad)
+                        if w==320 and o.screenshots:
+                            s.locator('.sr-owner-map').screenshot(path=o.screenshots/f'map-{lang}-{model}-320.png',animations='disabled')
+                    s.evaluate('scrollTo(0,0)')
+                    if w in (320,481):screenshot(s,'steps-'+lang+'-'+str(w))
+                s.close()
+            # Same opening paragraph must not collapse separate clinical documents.
+            p.locator('#section-filter').select_option('proximal-humerus')
+            query('Кіршнера')
+            while p.locator('#more').is_visible():p.locator('#more').click()
+            paths=p.locator('.search-result h2 a').evaluate_all('els=>els.map(e=>new URL(e.href).pathname.split("/").pop())')
+            for identifier in ('dcf0336d74912ee5c3fe','20ea6e246b1b145e7611','4ee87a5a25d2e9bef0ec'):
+                assert identifier+'.uk.html' in paths,(identifier,paths)
+            assert len(paths)==len(set(paths))
+            p.locator('#clear').click()
+            query('ESIN')
+            for width,height in [(320,640),(360,740),(390,844),(430,932),(540,820),(600,960),(768,1024),(844,390),(1024,768),(1280,800),(1440,900),(1920,1080),(2560,1440),(3840,2160)]:
+                p.set_viewport_size({'width':width,'height':height});page_ok(p)
+                assert p.locator('.sr-search-form :is(input,select,button):visible').evaluate_all('els=>els.every(e=>{const r=e.getBoundingClientRect();return r.left>=-1&&r.right<=innerWidth+1&&r.height>=44})'),width
+                report['widths'].append(width)
+                if width in (320,768,1280):screenshot(p,'search-'+str(width))
+            p.set_viewport_size({'width':320,'height':700})
+            p.goto(base+'ua/glossary.html',wait_until='load');page_ok(p)
+            p.locator('.sr-imaging summary').click()
+            assert p.locator('.sr-imaging tbody tr').count()==7
+            page_ok(p);screenshot(p,'glossary-320');audit(p,'glossary')
+            p.set_viewport_size({'width':1280,'height':800});p.goto(base+'ua/',wait_until='load')
+            screenshot(p,'home-1280')
+            regions=json.loads((root/'navigation/search-meta.js').read_text(encoding='utf-8').split('=',1)[1].strip().removesuffix(';'))
+            paired=json.loads((root/'ua/fulltext-data.js').read_text(encoding='utf-8').split('=',1)[1].strip().removesuffix(';'))
+            # One illustrated article per region; do not imply device testing.
+            covered=set()
+            for row,m in zip(paired,regions):
+                reg=m[0]
+                if reg in covered or reg=='general' or len(row[5])<1800:continue
+                if '<img ' not in (root/row[0]).read_text(encoding='utf-8'):continue
+                for width in (320,1280):
+                    p.set_viewport_size({'width':width,'height':760});p.goto(base+row[0],wait_until='load');page_ok(p)
+                    assert p.locator('main img').count()
+                    if not covered:screenshot(p,f'article-{width}');audit(p,f'article-{width}')
+                covered.add(reg);report['articles'].append(row[0])
+            assert len(covered)==12
+            p.set_viewport_size({'width':320,'height':700})
+            p.goto(base+'pages/pediatric-trauma/further-reading/the-physis.uk.html',wait_until='load')
+            assert p.locator('.sr-top .sr-language').get_attribute('hreflang')=='en'
+            p.locator('.sr-fullscreen').click()
+            child=p.frame_locator('iframe.sr-fullscreen-frame')
+            child.locator('.sr-reading-menu>summary').click()
+            assert child.locator('.sr-reading-menu-panel .sr-language:visible').count()==0
+            assert child.locator('.sr-reading-menu-panel .sr-theme button:visible').count()==2
+            screenshot(p,'reading-menu-320')
+            child.locator('.sr-reading-menu>summary').click()
+            child.locator('.sr-fullscreen').click()
+            p.locator('.sr-fullscreen-host').wait_for(state='detached')
+            assert p.locator('.sr-top .sr-language').is_visible()
+            assert not report['errors'],report['errors']
+            b.close()
+    finally:
+        server.shutdown();server.server_close()
+        print(json.dumps(report,ensure_ascii=False))
+if __name__=='__main__':main()

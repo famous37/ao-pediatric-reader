@@ -425,8 +425,17 @@ def audit_r13(source,base,browser):
         steps=page.locator('.sr-step-label:visible').evaluate_all('''els=>els.map(e=>{const s=getComputedStyle(e),r=e.getBoundingClientRect(),p=e.closest(".sr-step").getBoundingClientRect();return {label:e.textContent,font:parseFloat(s.fontSize),width:r.width,height:r.height,scrollWidth:e.scrollWidth,clientWidth:e.clientWidth,inside:r.left>=p.left-1&&r.right<=p.right+1&&r.top>=p.top-1&&r.bottom<=p.bottom+1}})''')
         assert all(s['font']>= (14 if page.evaluate('innerWidth<=360') else 15) and s['width']>0 and s['height']>0 and s['inside'] and s['scrollWidth']<=s['clientWidth']+2 for s in steps),(context,steps)
         if page.locator('.sr-steps').count():
-            assert page.locator('.sr-steps').evaluate('e=>getComputedStyle(e).gridTemplateColumns.split(" ").length')==4,context
-            assert page.locator('.sr-steps .sr-step').evaluate_all('els=>new Set(els.map(e=>Math.round(e.getBoundingClientRect().top))).size==1'),context
+            compact=page.evaluate('matchMedia("(max-width:480px)").matches')
+            assert page.locator('.sr-steps').evaluate('e=>getComputedStyle(e).gridTemplateColumns.split(" ").length')==(2 if compact else 4),context
+            assert page.locator('.sr-steps .sr-step').evaluate_all('els=>new Set(els.map(e=>Math.round(e.getBoundingClientRect().top))).size')==(2 if compact else 1),context
+            assert page.locator('.sr-step-label:visible').evaluate_all(r'''els=>els.every(el=>{
+                const node=el.firstChild, range=document.createRange();
+                if(!node||node.nodeType!==Node.TEXT_NODE)return false;
+                return [...node.data.matchAll(/[^\s]+/gu)].every(m=>{
+                    range.setStart(node,m.index);range.setEnd(node,m.index+m[0].length);
+                    return range.getClientRects().length===1;
+                });
+            })'''),(context,steps)
         assert page.locator('.sr-zone-label:visible').evaluate_all('els=>els.every(e=>parseFloat(getComputedStyle(e).fontSize)>=15)'),context
         assert page.locator('.sr-card-actions a:visible,.sr-module-tabs a:visible,.sr-secondary .sr-button:visible').evaluate_all('els=>els.every(e=>parseFloat(getComputedStyle(e).fontSize)>=16)'),context
         assert page.locator('.sr-top').evaluate('''e=>[...e.querySelectorAll("button:not([hidden]),nav a")].filter(a=>a.getClientRects().length).every(a=>{const r=a.getBoundingClientRect();return r.left>=-1&&r.right<=innerWidth+1&&r.height>=43&&a.getAttribute("aria-label")!==""})'''),context
@@ -564,6 +573,8 @@ def audit_r13(source,base,browser):
     child.locator('.sr-reading-menu>summary').click()
     assert child.locator('.sr-reading-menu-panel').is_visible()
     assert child.locator('.sr-reading-menu-panel .sr-theme button').count()==2
+    assert child.locator('.sr-reading-menu-panel .sr-language:visible').count()==0
+    assert reading.locator('.sr-top .sr-language').get_attribute('hreflang')=='en'
     child.locator('.sr-reading-menu>summary').click()
     child.locator('.sr-fullscreen').click()
     reading.locator('.sr-fullscreen-host').wait_for(state='detached')
@@ -616,7 +627,7 @@ def audit_r13(source,base,browser):
     for low,high in upgrades.items():
         w,h=png_size(low);W,H=png_size(high)
         assert W>w*1.25 and abs((W/H)/(w/h)-1)<=.04,(low,high)
-    print('R18: one horizontal pathway; separate UA/EN about pages; exact higher-resolution PNG mappings:',len(upgrades))
+    print('R18+: responsive pathway without word splits; separate UA/EN about pages; exact higher-resolution PNG mappings:',len(upgrades))
 
     # Regressions from real mobile screenshots: legacy nested article HTML.
     legacy=[
@@ -723,7 +734,7 @@ def audit_r43(source,base,browser):
     page.wait_for_url(re.compile(r'navigation/uk/proximal-humerus\.html'))
     assert page.locator('.sr-card').count()>0
     # Search: shared shell, anatomical filters, language-locked, highlighted and deduplicated results.
-    for path,lang,filter_label in [('ua/fulltext-v100.html','uk','Діафіз стегнової кістки'),('en/search.html','en','Femoral shaft')]:
+    for path,lang,filter_label in [('ua/fulltext-v100.html','uk','Діяфіз стегнової кістки'),('en/search.html','en','Femoral shaft')]:
         page.goto(base+path+'?q=ESIN&section=femoral-shaft',wait_until='load')
         assert page.locator('body.sr-nav-page.sr-search-page').count()==1
         assert page.locator('#section-filter option').count()<=14
@@ -836,8 +847,8 @@ def run():
                 assert page.locator('.sr-step.sr-active .sr-step-label').inner_text().strip()
                 assert page.locator('.sr-step.sr-active .sr-step-label').evaluate('e=>getComputedStyle(e).color===getComputedStyle(document.body).color')
                 assert page.locator('.sr-article-tabs a[aria-current=page]').count()==1
-                assert page.locator('.sr-steps a').filter(has_text='Діагноз').get_attribute('href').endswith('#'+fracture_id)
-                page.locator('.sr-steps a').filter(has_text='Діагноз').click()
+                assert page.locator('.sr-steps a').filter(has_text='Діягноз').get_attribute('href').endswith('#'+fracture_id)
+                page.locator('.sr-steps a').filter(has_text='Діягноз').click()
                 assert page.locator('#'+fracture_id).is_visible()
                 assert page.locator('#'+fracture_id).get_attribute('data-return-target')=='true'
                 page.locator('.sr-language').click()

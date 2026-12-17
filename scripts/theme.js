@@ -252,7 +252,12 @@ if(themeBar){
   function syncReadingMenu(){
    const original=document.querySelector('.sr-article-nav .sr-back[href]');back.href=original?.href||originalHome;
    const seen=new Set([key(back.href),key(location.href)]);
-   if(nav)for(const a of nav.querySelectorAll('a[href]')){a.hidden=key(a.href)===key(back.href);if(!a.hidden)seen.add(key(a.href));}
+   if(nav)for(const a of nav.querySelectorAll('a[href]')){
+    // Retain the paired language target for the normal header, never insert
+    // a second language action into the compact Ukrainian reading surface.
+    a.hidden=(uk && a.classList.contains('sr-language')) || key(a.href)===key(back.href);
+    if(!a.hidden)seen.add(key(a.href));
+   }
    links.replaceChildren();
    for(const source of document.querySelectorAll('.sr-article-nav .sr-steps a[href],.sr-article-nav .sr-article-tabs a[href],.sr-article-nav .sr-path-context a[href]')){
     const k=key(source.href),label=source.querySelector('.sr-step-label')?.textContent.trim()||source.textContent.trim();
@@ -269,7 +274,7 @@ if(themeBar){
 }
 document.querySelectorAll('.sr-quick-close').forEach(b=>{b.classList.add('sr-icon-button');b.innerHTML=glyphs.close;});
 // One Ukrainian vocabulary for controls imported from the source chrome.
-const chromeLabels=uk?{'Skeleton':'Анатомія','Скелет':'Анатомія','Select treatment':'Вибір лікування','Select fracture type':'Виберіть тип перелому','Back to diagnosis':'До діагнозу','All treatment options':'Усі методи цього перелому','Clinical resources':'Клінічні матеріали','Anatomical map':'Анатомічна карта','Contents':'Зміст','Search':'Пошук','Back':'Назад','Close':'Закрити','Read more':'Докладніше','View technique':'Переглянути методику','Choose treatment':'Вибрати методику','Treatment options':'Вибір лікування','Fracture definition':'Визначення перелому','Source and authors':'Джерело та автори','Reading settings':'Налаштування читання','Reading tools':'Налаштування читання','Decrease font size':'Зменшити розмір шрифту','Increase font size':'Збільшити розмір шрифту','Previous section':'Попередній розділ','Next section':'Наступний розділ','Image viewer':'Перегляд ілюстрацій','Fullscreen':'Повноекранний режим','Exit fullscreen':'Вийти з повноекранного режиму'}:{'Скелет':'Anatomy','Анатомія':'Anatomy','Клінічні матеріали':'Clinical resources','Зміст':'Contents','Пошук':'Search','Назад':'Back','Закрити':'Close','Налаштування читання':'Reading settings'};
+const chromeLabels=uk?{'Skeleton':'Анатомія','Скелет':'Анатомія','Select treatment':'Вибір лікування','Select fracture type':'Виберіть тип перелому','Back to diagnosis':'До діягнозу','All treatment options':'Усі методи цього перелому','Clinical resources':'Клінічні матеріали','Anatomical map':'Анатомічна карта','Contents':'Зміст','Search':'Пошук','Back':'Назад','Close':'Закрити','Read more':'Докладніше','View technique':'Переглянути методику','Choose treatment':'Вибрати методику','Treatment options':'Вибір лікування','Fracture definition':'Визначення перелому','Source and authors':'Джерело та автори','Reading settings':'Налаштування читання','Reading tools':'Налаштування читання','Decrease font size':'Зменшити розмір шрифту','Increase font size':'Збільшити розмір шрифту','Previous section':'Попередній розділ','Next section':'Наступний розділ','Image viewer':'Перегляд ілюстрацій','Fullscreen':'Повноекранний режим','Exit fullscreen':'Вийти з повноекранного режиму'}:{'Скелет':'Anatomy','Анатомія':'Anatomy','Клінічні матеріали':'Clinical resources','Зміст':'Contents','Пошук':'Search','Назад':'Back','Закрити':'Close','Налаштування читання':'Reading settings'};
 function localizeChrome(){
  const controls=document.querySelectorAll('.sr-top a,.sr-top button,.sr-article-nav a,.sr-procedure-nav button,.ao-l14-bar button,.ao-l14-bar a,.ao-l14-bar summary,body>header nav a,.sr-reader-tools summary,.sr-gallery-toolbar button,.sr-quick-close,.sr-model-switch button,.sr-credits>summary,.sr-method-meta>summary');
  for(const el of controls){
@@ -425,7 +430,7 @@ if(main){
  }
  for(const n of main.querySelectorAll('.image-unavailable')){
   for(const t of n.childNodes)if(t.nodeType===3)t.nodeValue=t.nodeValue.replace(/Ілюстрація недоступна у цій інсталяції\. Не замінено іншим рисунком\./g,'Ілюстрація недоступна.').replace(/Ілюстрація недоступна\. Не замінено іншим рисунком\./g,'Ілюстрація недоступна.');
-  for(const a of n.querySelectorAll('a'))if(/^Оригінал \(потрібен інтернет\)$/i.test(text(a)))a.textContent='Оригінал AO';
+  for(const a of n.querySelectorAll('a'))if(/^Оригінал \(потрібен інтернет\)$/i.test(text(a)))a.textContent='Ориґінал AO';
  }
  // Source editorial blocks may contain substantive warnings. Keep accessible and
  // move only clearly repeated source-availability/alt-provenance paragraphs.
@@ -591,7 +596,7 @@ if(main){
    const reduce=control(minusIcon,uk?'Зменшити':'Zoom out',()=>zoomTo(scale/1.5));
    const fit=control(fitIcon,uk?'Вмістити':'Fit',()=>resetView());
    const level=document.createElement('span');level.className='sr-gallery-level';level.setAttribute('aria-label',uk?'Масштаб':'Zoom level');
-   const translation=control('EN',uk?'Показати оригінальну ілюстрацію':'Show original image',()=>{original=!original;render(true);});translation.classList.add('sr-gallery-language');
+   const translation=control('EN',uk?'Показати ориґінальну ілюстрацію':'Show original image',()=>{original=!original;render(true);});translation.classList.add('sr-gallery-language');
    function paint(){
     const mx=Math.max(0,(bw*scale-canvas.clientWidth)/2),my=Math.max(0,(bh*scale-canvas.clientHeight)/2);
     dx=clamp(dx,-mx,mx);dy=clamp(dy,-my,my);
@@ -661,7 +666,7 @@ if(main){
    function render(preserveView=false){
     const img=imgs[index],ua=localImage(img.dataset.aoLocalizedSvg),en=localImage(img.dataset.aoOriginalPng),paired=Boolean(ua&&en);
     translation.hidden=!paired;translation.textContent=original?'UA':'EN';translation.setAttribute('aria-pressed',String(original));
-    const label=original?(uk?'Показати українську ілюстрацію':'Show localized image'):(uk?'Показати оригінальну ілюстрацію':'Show original image');translation.setAttribute('aria-label',label);translation.title=label;
+    const label=original?(uk?'Показати українську ілюстрацію':'Show localized image'):(uk?'Показати ориґінальну ілюстрацію':'Show original image');translation.setAttribute('aria-label',label);translation.title=label;
     const description=img.alt||'';large.alt=description;caption.textContent='';caption.hidden=true;notice.hidden=true;notice.replaceChildren();
     // Preserve accessible alt but never repeat automatic article titles below images.
     if(!preserveView){scale=1;dx=dy=0;bw=bh=0;paint();}
@@ -935,14 +940,14 @@ if(main){
  const back=document.querySelector('.sr-article-nav .sr-back[href]');
  for(const node of main.querySelectorAll('[data-action="Back Navigation"]')){
   const label=(node.dataset.label||node.textContent).trim();
-  const isDiagnosis=/^(?:Go to diagnosis|Back to diagnosis|(?:Перейти |Повернутися )?до діагнозу)$/iu.test(label);
+  const isDiagnosis=/^(?:Go to diagnosis|Back to diagnosis|(?:Перейти |Повернутися )?до ді[ая]гнозу)$/iu.test(label);
   const isReference=/^(?:Go to reference|Back to reference|Перейти до джерела|До клінічних матеріалів)$/iu.test(label);
   if(!isDiagnosis&&!isReference)continue;
   const destination=isDiagnosis?(diagnosis||back):back;
   if(!destination){node.dataset.srRedundant='true';continue;}
   const link=document.createElement('a');link.className='sr-button sr-article-return';link.href=destination.href;
   link.dataset.srReturn=isDiagnosis?'diagnosis':'reference';
-  link.textContent=isDiagnosis?(uk?'До діагнозу':'Back to diagnosis'):(uk?'До клінічних матеріалів':'Back to clinical resources');
+  link.textContent=isDiagnosis?(uk?'До діягнозу':'Back to diagnosis'):(uk?'До клінічних матеріалів':'Back to clinical resources');
   node.replaceWith(link);
  }
  // Pure source/packaging notes are not clinical content. Preserve all
@@ -965,25 +970,25 @@ if(main){
    ['П’ясткові кістки II–IV','Metacarpals II–IV','','',10,'Контрольована мобілізація','Controlled mobilisation','20',''],
    ['I п’ясткова кістка','First metacarpal','','',14,'','','','28'],
    ['Променева кістка','Radius','Дистальний відділ','Distal',21,'Відносна іммобілізація за стабільного перелому','Relative immobilisation if stable','','35'],
-   ['Променева кістка','Radius','Діафіз','Shaft',42,'Скоротити строк у дітей до 6 років','Shorten if age under 6','','56'],
+   ['Променева кістка','Radius','Діяфіз','Shaft',42,'Скоротити строк у дітей до 6 років','Shorten if age under 6','','56'],
    ['Променева кістка','Radius','Шийка','Neck',20,'Раніша мобілізація за стабільності','Mobilise earlier if stable or stabilised','35',''],
    ['Ліктьова кістка','Ulna','Дистальний відділ','Distal',21,'Відносна іммобілізація за стабільного перелому','Relative immobilisation if stable','','35'],
-   ['Ліктьова кістка','Ulna','Діафіз','Shaft',42,'Скоротити строк у дітей до 6 років','Shorten if age under 6','','56'],
+   ['Ліктьова кістка','Ulna','Діяфіз','Shaft',42,'Скоротити строк у дітей до 6 років','Shorten if age under 6','','56'],
    ['Ліктьова кістка','Ulna','Проксимальний відділ','Proximal',21,'','','','35'],
    ['Плечова кістка','Humerus','Надвиростковий','Supracondylar',21,'Достатньо також після репозиції та фіксації спицями','Also after reduction and wiring','35',''],
    ['Плечова кістка','Humerus','Латеральний виросток','Lateral condyle',28,'Можливе повільне зрощення','May heal slowly','','42'],
    ['Плечова кістка','Humerus','Медіальний надвиросток','Medial epicondyle',21,'Мобілізація можлива до рентгенологічного зрощення','Mobilisation may precede radiographic union','35',''],
-   ['Плечова кістка','Humerus','Діафіз','Shaft',42,'Скоротити строк у дітей до 6 років','Shorten if age under 6','','70'],
+   ['Плечова кістка','Humerus','Діяфіз','Shaft',42,'Скоротити строк у дітей до 6 років','Shorten if age under 6','','70'],
    ['Плечова кістка','Humerus','Проксимальний відділ','Proximal',21,'Обережна мобілізація під час зрощення','Gentle mobilisation during healing','35',''],
    ['Ключиця','Clavicle','','',21,'','','','35'],
    ['Таз','Pelvis','','',42,'','','42','84'],
    ['Стегнова кістка','Femur','Проксимальний відділ','Proximal',42,'Зазвичай фіксують','Generally fixed','42','84'],
-   ['Стегнова кістка','Femur','Діафіз','Shaft',42,'Скоротити строк у дітей до 6 років','Shorten if age under 6','42','84'],
+   ['Стегнова кістка','Femur','Діяфіз','Shaft',42,'Скоротити строк у дітей до 6 років','Shorten if age under 6','42','84'],
    ['Стегнова кістка','Femur','Дистальний відділ','Distal',42,'','','42','84'],
    ['Великогомілкова кістка','Tibia','Проксимальний відділ','Proximal',42,'','','35|cast','56'],
-   ['Великогомілкова кістка','Tibia','Діафіз','Shaft',42,'','','28|cast','56'],
+   ['Великогомілкова кістка','Tibia','Діяфіз','Shaft',42,'','','28|cast','56'],
    ['Великогомілкова кістка','Tibia','Дистальний епіфіз','Distal epiphysis',35,'','','21|cast','56'],
-   ['Малогомілкова кістка','Fibula','Діафіз','Shaft',0,'За ізольованого ушкодження','Isolated injury','immediate','21'],
+   ['Малогомілкова кістка','Fibula','Діяфіз','Shaft',0,'За ізольованого ушкодження','Isolated injury','immediate','21'],
    ['Гомілковостопний суглоб','Ankle','','','0–21','За стабільного ушкодження','If stable','immediate','35'],
    ['Стопа','Foot','Плеснові кістки','Metatarsals',21,'Скоротити строк у дітей до 6 років','Shorten if age under 6','','35'],
    ['Стопа','Foot','Фаланги','Phalanges',14,'','','','21']
@@ -995,10 +1000,10 @@ if(main){
    const scroll=document.createElement('div');scroll.className='sr-table-scroll';scroll.tabIndex=0;scroll.setAttribute('role','region');scroll.setAttribute('aria-label',title.textContent);
    const table=document.createElement('table');table.dataset.srHealingTable='true';const thead=table.createTHead(),header=thead.insertRow();
    for(const label of uk?['Кістка / ділянка','Тип / сегмент','Іммобілізація','Навантаження','Повернення до спорту','Особливості']:['Bone / region','Type / segment','Immobilisation','Weight bearing','Return to sport','Notes']){const cell=document.createElement('th');cell.scope='col';cell.textContent=label;header.append(cell);}
-   const body=table.createTBody();const format=v=>v==='immediate'?(uk?'Негайно':'Immediate'):String(v).includes('|cast')?String(v).replace('|cast',uk?' у гіпсі':' in cast'):v===''?'—':String(v);
+   const body=table.createTBody();const format=v=>v==='immediate'?(uk?'Негайно':'Immediate'):String(v).includes('|cast')?String(v).replace('|cast',uk?' у ґіпсі':' in cast'):v===''?'—':String(v);
    for(const r of rows){const tr=body.insertRow();for(const value of [r[uk?0:1],r[uk?2:3],r[4],r[7],r[8],r[uk?5:6]])tr.insertCell().textContent=format(value);}
    scroll.append(table);block.append(scroll);
-   const clinical=document.createElement('p');clinical.textContent=uk?'Строки орієнтовні; рішення про навантаження і спорт залежать від стабільності перелому, клінічного стану та контрольного обстеження.':'Intervals are approximate; loading and return to sport depend on fracture stability, clinical findings and follow-up.';block.append(clinical);
+   const clinical=document.createElement('p');clinical.textContent=uk?'Строки орієнтовні; рішення про навантаження і спорт залежать від стабільности перелому, клінічного стану та контрольного обстеження.':'Intervals are approximate; loading and return to sport depend on fracture stability, clinical findings and follow-up.';block.append(clinical);
    const link=document.createElement('a');link.className='sr-button';link.href=sourceArticle;link.rel='noopener noreferrer';link.textContent=uk?'Вікова таблиця лікування дитячих переломів — В. Шлемко':'Age-stratified paediatric fracture management — V. Shlemko';block.append(link);
    const container=figure.parentElement;container.before(block);
    const original=document.createElement('details');original.className='sr-resource sr-healing-original';const summary=document.createElement('summary');summary.textContent=uk?'Ілюстрація AO':'AO illustration';original.append(summary);container.before(original);original.append(container);

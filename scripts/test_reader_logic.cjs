@@ -26,6 +26,29 @@ for(const [s,q,expected] of cases){
  const r=matchRanges(s,terms(q));
  assert.equal(r.length?s.slice(...r[0]):null,expected);
 }
+const dictionary=JSON.parse(fs.readFileSync(path.join(__dirname,'editorial-terms.json'),'utf8'));
+const {plan,locate,suggestion}=new Function('globalThis',between(search,'const fold=','const regionOf=')+'return {plan,locate,suggestion};')({AO_SEARCH_TERMS:dictionary.search});
+for(const [family,example] of [
+ [['Пулюй','рентген','рентґен','X-ray','X‑ray','X ray'],'рентгенограма'],
+ [['гіпс','ґіпс','plaster'],'ґіпсової пов’язки'],
+ [['гвинт','ґвинт','screw'],'ґвинтами'],
+ [['діагноз','діягноз'],'діягнозу'],
+ [['діафіз','діяфіз','diaphysis'],'діяфізарних'],
+ [['Salter-Harris','Salter–Harris','Salter Harris'],'Salter–Harris'],
+ [['os femoris','femur'],'стегнової кістки']
+]){
+ for(const query of family){
+  const parts=plan(query);assert.equal(parts.length,1);
+  assert.equal(locate(norm(example),parts[0]),0,query);
+ }
+}
+for(const text of ['маніпулюйте','маніпулюючи','рентгеноскопія','флюороскопія','рентгенопрозорий','комп’ютерна томографія','МРТ','ЕОП']){
+ assert.equal(locate(norm(text),plan('Пулюй')[0]),-1,text);
+}
+for(const text of ['фіктивний','аспект','комп’ютерне планування'])assert.equal(locate(norm(text),plan('КТ')[0]),-1,text);
+assert.equal(suggestion(plan('13-E/4.123')),'');
+assert(suggestion(plan('діягнзо')));
+console.log('PASS: bilingual search stems, modality boundaries, Ukrainian spelling, clinical aliases, typo and classification guards');
 const select=new Function(between(js,'function matchingParent(','function assetQueue(')+'return matchingParent;')();
 const a={option:'a',definition:'da',diagnosis:'ra'},b={option:'b',definition:'db',diagnosis:'rb'};
 for(const [rows,key,expected] of [[[a,b],'a',a],[[a,b],'b',b],[[a,b],'c',null],[null,'a',null],[[null,{option:'a'}],'a',null]])assert.equal(select(rows,key),expected);
