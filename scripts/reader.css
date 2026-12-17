@@ -630,9 +630,18 @@ details[open]>summary .sr-disclosure-icon{transform:rotate(90deg)}
 :root[data-ao-theme] body .sr-dual-atlas .sr-owner-art{background:transparent!important;filter:none}
 :root[data-ao-theme] body .sr-dual-atlas .sr-owner-zone{width:min(120px,27%)!important;height:44px!important;min-height:44px!important;padding:0 3px;gap:3px;box-shadow:0 2px 6px #153a521c}
 :root[data-ao-theme] body .sr-dual-atlas .sr-owner-zone .sr-zone-label{font-size:15px;line-height:1.08;overflow-wrap:normal;white-space:nowrap}
-@container (max-width:320px){
- :root[data-ao-theme] body .sr-dual-atlas .sr-owner-map .sr-owner-zone{padding:0}
- :root[data-ao-theme] body .sr-dual-atlas .sr-zone-label{letter-spacing:-.015em}
+/* 320px: leave room for wider platform Cyrillic fonts. The wrist target
+   may grow leftwards, stopping before either model’s landmark (60.5%). */
+@media(max-width:352px){
+ :root[data-ao-theme] body .sr-atlas-layout:has(.sr-dual-atlas){margin-inline:-6px}
+}
+@container (max-width:360px){
+ :root[data-ao-theme] body .sr-dual-atlas .sr-owner-map .sr-owner-zone{padding-inline:2px}
+ :root[data-ao-theme] body .sr-dual-atlas .sr-owner-map .sr-owner-zone[data-zone="wrist"]{
+    left:auto;right:1px;transform:translateY(-50%);width:max-content!important;
+    min-width:27%!important;max-width:29.5%!important;
+ }
+ :root[data-ao-theme] body .sr-dual-atlas .sr-zone-label{letter-spacing:-.02em}
 }
 :root[data-ao-theme] body .sr-dual-atlas .sr-owner-lines path{stroke:#398a91;stroke-width:3.5;stroke-dasharray:none;opacity:.9}
 :root[data-ao-theme] body .sr-dual-atlas .sr-owner-lines g[data-active=true] path{stroke:var(--sr-blue);stroke-width:5}

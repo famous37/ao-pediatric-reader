@@ -107,7 +107,12 @@ def main():
                                 return range.getClientRects().length!==1||rect.height<44||rect.width<44||
                                     t.left<rect.left+1||t.right>rect.right-1||rect.left<map.left||rect.right>map.right||
                                     overlap(rect,joint)||zones.some(v=>v!==z&&overlap(rect,v.getBoundingClientRect()));
-                            }).map(z=>z.textContent);
+                            }).map(z=>{
+                                const r=document.createRange();r.selectNodeContents(z.querySelector('.sr-zone-label'));
+                                const box=e=>{const {left,top,width,height}=e.getBoundingClientRect();return [left,top,width,height]};
+                                return {label:z.textContent,button:box(z),ink:box(r),lines:r.getClientRects().length,
+                                    marker:box(m.querySelector('[data-leader="'+z.dataset.zone+'"] circle'))};
+                            });
                         }""")
                         assert not bad,(lang,w,model,bad)
                         if w==320 and o.screenshots:

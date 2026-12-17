@@ -28,6 +28,7 @@ jobs:
           node scripts/test_reader_logic.cjs
           python3 scripts/import_browser.py --verify site
       - name: Install test tools and generate the temporary edition
+        id: build
         run: |
           python3 -m venv "$RUNNER_TEMP/reader-venv"
           source "$RUNNER_TEMP/reader-venv/bin/activate"
@@ -42,13 +43,19 @@ jobs:
           source "$RUNNER_TEMP/reader-venv/bin/activate"
           python scripts/test_editorial_search.py "$RUNNER_TEMP/ao-pediatric-reader" --axe "$RUNNER_TEMP/axe/node_modules/axe-core/axe.min.js" --screenshots "$RUNNER_TEMP/screenshots"
       - name: Existing reader regression suite
+        if: "!cancelled() && steps.build.outcome == 'success'"
         run: |
           source "$RUNNER_TEMP/reader-venv/bin/activate"
           python -u scripts/test_navigation.py "$RUNNER_TEMP/ao-pediatric-reader"
-      - name: Browser engine checks (not physical device tests)
+      - name: firefox engine (not a physical device)
+        if: "!cancelled() && steps.build.outcome == 'success'"
         run: |
           source "$RUNNER_TEMP/reader-venv/bin/activate"
-          python -m playwright install --with-deps firefox webkit
-          for engine in firefox webkit; do
-            python scripts/test_editorial_search.py "$RUNNER_TEMP/ao-pediatric-reader" --browser "$engine" --screenshots "$RUNNER_TEMP/$engine" --axe "$RUNNER_TEMP/axe/node_modules/axe-core/axe.min.js"
-          done
+          python -m playwright install --with-deps firefox
+          python scripts/test_editorial_search.py "$RUNNER_TEMP/ao-pediatric-reader" --browser firefox --screenshots "$RUNNER_TEMP/firefox" --axe "$RUNNER_TEMP/axe/node_modules/axe-core/axe.min.js"
+      - name: webkit engine (not a physical device)
+        if: "!cancelled() && steps.build.outcome == 'success'"
+        run: |
+          source "$RUNNER_TEMP/reader-venv/bin/activate"
+          python -m playwright install --with-deps webkit
+          python scripts/test_editorial_search.py "$RUNNER_TEMP/ao-pediatric-reader" --browser webkit --screenshots "$RUNNER_TEMP/webkit" --axe "$RUNNER_TEMP/axe/node_modules/axe-core/axe.min.js"
