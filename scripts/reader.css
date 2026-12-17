@@ -955,7 +955,8 @@ html.sr-gallery-open,html.sr-gallery-open body{overflow:hidden!important;overscr
 
 /* R47 — measured sticky offsets, safe-area and keyboard parity. */
 :root{--sr-procedure-clearance:0px}
-:root[data-ao-theme] body .sr-procedure-section,
+/* Explicit section target must outrank the generic :is(...[id]...) offset. */
+:root[data-ao-theme] body main.article .sr-procedure-section[id],
 :root[data-ao-theme] body main.article .sr-procedure-section :is(h2[id],h3[id]){
  scroll-margin-top:calc(var(--sr-sticky-clearance) + var(--sr-procedure-clearance) + 12px);
 }

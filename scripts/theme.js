@@ -191,7 +191,14 @@ if(topBar){
  addEventListener('pageshow',()=>{previous=Math.max(0,scrollY);direction=distance=0;show(true);if(!context.hidden)syncLinks();});
  const routeChanged=()=>{if(visible){updateContext();if(!context.hidden)syncLinks();measure();}};
  addEventListener('hashchange',routeChanged);addEventListener('popstate',routeChanged);document.addEventListener('sr-route-change',routeChanged);document.addEventListener('sr-restore-position',()=>{previous=Math.max(0,scrollY);direction=distance=0;holdUntil=performance.now()+450;show(true);});
- document.addEventListener('sr-keep-navigation',()=>{holdUntil=performance.now()+1000;show(true);});
+ document.addEventListener('sr-keep-navigation',e=>{
+  holdUntil=performance.now()+1000;show(true);
+  // A procedure jump can start above the threshold for the contextual links.
+  // Measure the layer that will be present at the destination before scrolling.
+  if(e.detail?.procedure&&!compactReading&&context.hidden){
+   context.hidden=false;syncLinks();measure();
+  }
+ });
  document.addEventListener('keydown',e=>{if(!document.querySelector('dialog[open]')&&(e.key==='Tab'||e.key==='Home'||e.key==='Escape'))show(true);});
  if(typeof ResizeObserver==='function'){const observer=new ResizeObserver(measure);observer.observe(topBar);observer.observe(context);document.addEventListener('sr-route-change',()=>{const p=document.querySelector('.sr-procedure-nav');if(p)observer.observe(p);});}
  show(true);
@@ -588,7 +595,7 @@ if(main){
   const nav=document.createElement('nav');nav.className='sr-procedure-nav';nav.setAttribute('aria-label',uk?'Розділи методики':'Procedure sections');
   const label=document.createElement('label');label.textContent=uk?'Розділи методики':'Procedure sections';const select=document.createElement('select');select.setAttribute('aria-label',label.textContent);
   for(const sec of topSections){const o=document.createElement('option');o.value=sec.id;o.textContent=sec.querySelector(':scope > h2').textContent.trim();select.append(o);}
-  const jump=(n,remember=true)=>{const s=topSections[n];if(!s)return;select.selectedIndex=n;nav._srJumpUntil=performance.now()+(remember?1000:0);if(remember)document.dispatchEvent(new Event('sr-keep-navigation'));if(remember&&location.hash!=='#'+s.id)history.pushState(null,'','#'+s.id);s.scrollIntoView({behavior:remember&&!matchMedia('(prefers-reduced-motion: reduce)').matches?'smooth':'instant',block:'start'});state();};
+  const jump=(n,remember=true)=>{const s=topSections[n];if(!s)return;select.selectedIndex=n;nav._srJumpUntil=performance.now()+(remember?1000:0);document.dispatchEvent(new CustomEvent('sr-keep-navigation',{detail:{procedure:true}}));if(remember&&location.hash!=='#'+s.id)history.pushState(null,'','#'+s.id);s.scrollIntoView({behavior:remember&&!matchMedia('(prefers-reduced-motion: reduce)').matches?'smooth':'instant',block:'start'});state();};
   const prev=document.createElement('button'),next=document.createElement('button');prev.type=next.type='button';prev.innerHTML=glyphs.left;next.innerHTML=glyphs.right;prev.classList.add('sr-icon-button');next.classList.add('sr-icon-button');prev.setAttribute('aria-label',uk?'Попередній розділ':'Previous section');next.setAttribute('aria-label',uk?'Наступний розділ':'Next section');
   const counter=document.createElement('span');counter.className='sr-procedure-count';
   const state=()=>{prev.disabled=select.selectedIndex===0;next.disabled=select.selectedIndex===topSections.length-1;counter.textContent=(select.selectedIndex+1)+' / '+topSections.length;const link=document.querySelector('.sr-language');if(link){const target=new URL(link.href);target.hash=topSections[select.selectedIndex]?.id||'';link.href=target.href;}};
@@ -597,8 +604,18 @@ if(main){
   const legacyToc=document.querySelector('.ao-l16-toc');if(legacyToc)legacyToc.dataset.srRedundant='true';
   let ticking=false;const follow=()=>{if(ticking||performance.now()<(nav._srJumpUntil||0))return;ticking=true;requestAnimationFrame(()=>{ticking=false;const boundary=Math.max(nav.getBoundingClientRect().bottom+20,90);let n=0;for(let i=0;i<topSections.length;i++){if(topSections[i].getBoundingClientRect().top<=boundary)n=i;else break;}if(select.selectedIndex!==n){select.selectedIndex=n;state();}});};
   addEventListener('scroll',follow,{passive:true});addEventListener('resize',follow);
-  const restore=()=>{const hash=location.hash.slice(1);const n=topSections.findIndex(s=>s.id===hash);if(n>=0)jump(n,false);};
-  addEventListener('hashchange',restore);addEventListener('popstate',restore);if(location.hash)requestAnimationFrame(restore);
+  // Native scroll restoration runs after popstate in some engines. Coalesce the
+  // matching hashchange and use the active hash in the next layout, not the old Y.
+  let restoreFrame=0;
+  const restore=()=>{
+   if(restoreFrame)cancelAnimationFrame(restoreFrame);
+   restoreFrame=requestAnimationFrame(()=>{
+    restoreFrame=0;
+    const hash=location.hash.slice(1),n=topSections.findIndex(s=>s.id===hash);
+    if(n>=0)jump(n,false);
+   });
+  };
+  addEventListener('hashchange',restore);addEventListener('popstate',restore);if(location.hash)restore();
  }
  if(window.HTMLDialogElement){
   const localImage=(value)=>{if(typeof value!=='string'||!value.trim())return null;const u=safeURL(value,document.baseURI);return readerPath(u)!==null&&/\.(png|svg|jpe?g|webp)$/i.test(u.pathname)?u.href:null;};

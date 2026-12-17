@@ -310,6 +310,13 @@ def main():
                 options=control.locator('option').all_text_contents()
                 assert len(options)==10 and len(max(options,key=len))>36,options
                 assert p.locator('.sr-procedure-nav button').count()==2
+                def heading_visible():
+                    metrics=control.evaluate("""s=>{
+                        const nav=s.closest('.sr-procedure-nav'),section=document.getElementById(s.value);
+                        const body=section.querySelector('h2').getBoundingClientRect();
+                        return [nav.getBoundingClientRect().bottom,body.top,body.bottom,innerHeight];
+                    }""")
+                    assert metrics[0]<=metrics[1]+1 and metrics[2]<=metrics[3]+1,(width,metrics)
                 for i in (3,5):
                     control.select_option(index=i)
                     p.evaluate('async()=>{await document.fonts.ready;await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))}')
@@ -317,11 +324,18 @@ def main():
                     assert control.evaluate('(s,i)=>s.selectedIndex===i&&location.hash==="#"+s.value&&document.getElementById(s.value).querySelector("h2").textContent.trim()===s.selectedOptions[0].text',i)
                     assert p.locator('.sr-procedure-nav :is(button,select)').evaluate_all(
                         'els=>els.every(e=>{const r=e.getBoundingClientRect();return r.left>=0&&r.right<=innerWidth&&r.width>=44&&r.height>=44})'),width
+                    heading_visible()
                     if i==3 and width==320:screenshot(p,'procedure-320')
                 p.locator('.sr-procedure-nav button').last.click()
                 assert control.evaluate('s=>s.selectedIndex===6')
                 p.locator('.sr-procedure-nav button').first.click()
                 assert control.evaluate('s=>s.selectedIndex===5')
+                p.evaluate('()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))')
+                heading_visible()
+                p.go_back(wait_until='commit')
+                p.wait_for_function('document.getElementById("sr-procedure-select").selectedIndex===6')
+                p.evaluate('()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))')
+                heading_visible()
                 page_ok(p)
                 report['procedure_widths'].append(width)
             p.set_viewport_size({'width':320,'height':700})
