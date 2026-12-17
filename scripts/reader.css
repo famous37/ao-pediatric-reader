@@ -1111,3 +1111,10 @@ main img[data-sr-image-loading]{
 
 /* Keep the archive footer below a pending query without permanent empty cards. */
 .sr-search-page #results[aria-busy=true]:empty{display:block;min-height:48vh;min-height:48svh}
+
+/* Long source citations must wrap in substantive notes without hiding their text
+   or making the entire article wider on compact screens. */
+:root[data-ao-theme] main :is(.editorial-note,.ua-clinical-editorial,[data-clinical-warning]){
+  overflow-wrap:break-word;
+  overflow-wrap:anywhere;
+}
