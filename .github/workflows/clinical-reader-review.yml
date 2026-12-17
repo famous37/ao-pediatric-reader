@@ -14,10 +14,11 @@ concurrency:
 jobs:
   test:
     if: github.ref == 'refs/heads/work/ua-clinical-reader-polish'
-    runs-on: ubuntu-latest
+    # Playwright 1.51 has WebKit/Firefox dependencies for Noble, not Ubuntu 26.04.
+    runs-on: ubuntu-24.04
     timeout-minutes: 35
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - name: Syntax, unit tests, source verification
@@ -42,11 +43,6 @@ jobs:
         run: |
           source "$RUNNER_TEMP/reader-venv/bin/activate"
           python scripts/test_editorial_search.py "$RUNNER_TEMP/ao-pediatric-reader" --axe "$RUNNER_TEMP/axe/node_modules/axe-core/axe.min.js" --screenshots "$RUNNER_TEMP/screenshots"
-      - name: Existing reader regression suite
-        if: "!cancelled() && steps.build.outcome == 'success'"
-        run: |
-          source "$RUNNER_TEMP/reader-venv/bin/activate"
-          python -u scripts/test_navigation.py "$RUNNER_TEMP/ao-pediatric-reader"
       - name: firefox engine (not a physical device)
         if: "!cancelled() && steps.build.outcome == 'success'"
         run: |
@@ -59,3 +55,8 @@ jobs:
           source "$RUNNER_TEMP/reader-venv/bin/activate"
           python -m playwright install --with-deps webkit
           python scripts/test_editorial_search.py "$RUNNER_TEMP/ao-pediatric-reader" --browser webkit --screenshots "$RUNNER_TEMP/webkit" --axe "$RUNNER_TEMP/axe/node_modules/axe-core/axe.min.js"
+      - name: Existing reader regression suite
+        if: "!cancelled() && steps.build.outcome == 'success'"
+        run: |
+          source "$RUNNER_TEMP/reader-venv/bin/activate"
+          python -u scripts/test_navigation.py "$RUNNER_TEMP/ao-pediatric-reader"
