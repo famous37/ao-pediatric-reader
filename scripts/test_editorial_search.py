@@ -65,6 +65,70 @@ def transport(browser,base,root):
             finally:page.close()
     return reports
 
+def gallery_fit(browser,base,screenshot):
+    """A stale 68dvh override capped the fitted image *before* zooming.
+    Check actual pixels vs the decoded source, not just the presence of a dialog.
+    """
+    page=browser.new_page(reduced_motion='reduce')
+    page.set_default_timeout(13000)
+    errors=[];results=[]
+    page.on('pageerror',lambda e:errors.append(str(e)[:140]))
+    page.on('response',lambda r:errors.append([r.status,urlsplit(r.url).path]) if r.status>=400 else None)
+    try:
+        for width,height in [(1366,768),(320,720),(844,390),(768,1024),(1920,1080)]:
+            page.set_viewport_size(dict(width=width,height=height))
+            for ident,part,selector in [('98145c416ec6ce43d141','ua','main img[data-ao-localized-svg$="/97.svg"]'),
+                                        ('f3a4bcf5468f3d0b326b','en','main img')]:
+                route='supplement/'+ident+('.uk.html' if part=='ua' else '.html')
+                page.goto(base+route,wait_until='load')
+                page.wait_for_function('([w,h])=>innerWidth===w&&innerHeight===h',arg=[width,height])
+                img=page.locator(selector).first
+                img.scroll_into_view_if_needed()
+                img.evaluate('el=>el.decode()')
+                img.evaluate("""i=>{delete window.__galleryOrigin;i.addEventListener('pointerdown',()=>{
+                    window.__galleryOrigin=scrollY;
+                },{once:true})}""")
+                img.click()
+                origin=page.evaluate('window.__galleryOrigin')
+                dlg=page.locator('.sr-gallery[open]');dlg.wait_for()
+                canvas=dlg.locator('.sr-gallery-canvas')
+                pic=canvas.locator('img')
+                def size(zoom):
+                    pic.evaluate('i=>i.decode()')
+                    page.wait_for_function('i=>i.complete&&i.offsetWidth&&i.offsetHeight',arg=pic.element_handle())
+                    fit=pic.evaluate("""async (i,z)=>{
+                        // WebKit reports presentation-scaled naturalWidth on a styled SVG.
+                        const raw=new Image();raw.src=i.currentSrc;await raw.decode();
+                        await new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done)));
+                        const w=raw.naturalWidth,h=raw.naturalHeight,c=i.parentElement;
+                        const ratio=Math.min((c.clientWidth-8)/w,(c.clientHeight-8)/h);
+                        const r=i.getBoundingClientRect();
+                        return [r.width,r.height,w*ratio*z,h*ratio*z,w,h,Number(c.dataset.zoom)];
+                    }""",zoom)
+                    assert min(fit[:6])>0 and fit[6]==zoom,(part,width,fit)
+                    assert max(abs(fit[j]-fit[j+2]) for j in (0,1))<3,(part,width,zoom,fit)
+                    return [round(v,2) for v in fit[:2]]
+                first=size(1)
+                if width in (320,1366):screenshot(page,'gallery-'+part+'-'+str(width))
+                page.keyboard.press('+')
+                enlarged=size(1.5)
+                # Round-trip between source and translation without resetting scale.
+                if part=='ua':
+                    for suffix in ('.png','.svg'):
+                        dlg.locator('.sr-gallery-language').click()
+                        assert pic.evaluate('i=>new URL(i.src).pathname').endswith(suffix)
+                        size(1.5)
+                page.keyboard.press('0')
+                reset=size(1)
+                assert max(abs(a-b) for a,b in zip(first,reset))<2,(first,reset)
+                page.keyboard.press('Escape');dlg.wait_for(state='hidden')
+                page.wait_for_function('i=>document.activeElement===i',arg=img.element_handle())
+                assert abs(page.evaluate('scrollY')-origin)<2,(part,width,origin,page.evaluate('scrollY'))
+                results.append([part,width,height,first,enlarged])
+        assert not errors,errors
+        return results
+    finally:page.close()
+
 def main():
     args=argparse.ArgumentParser()
     args.add_argument('source',type=Path)
@@ -246,6 +310,7 @@ def main():
             assert not report['errors'],report['errors']
             serious=[(state,item) for state,items in report['axe'].items() for item in items if item[1] in ('critical','serious')]
             assert not serious,serious
+            report['gallery_fit']=gallery_fit(b,base,screenshot)
             report['transport']=transport(b,base,root)
             b.close()
     finally:

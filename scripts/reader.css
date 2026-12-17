@@ -450,7 +450,7 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 :root[data-ao-theme] body main.article .sr-tappable-image[data-sr-tall-figure]{max-height:none}
 :root[data-ao-theme] body main.article :is(.ua-caption,.ua-figcaption,.sr-figure-legend,.ua-clinical-editorial){font-size:max(15px,.94em);line-height:1.55}
 :root[data-ao-theme] body .sr-gallery-caption{font-size:16px;line-height:1.5}
-:root[data-ao-theme] body .sr-gallery .sr-gallery-canvas:not(.sr-gallery-zoom) img{width:min(100%,720px);height:auto;max-height:68dvh;object-fit:contain}
+/* Fit the source ratio in the measured gallery canvas. A second viewport cap causes jumps on zoom. */
 :root[data-ao-theme] body .sr-footer{font-size:15px;line-height:1.6;padding:20px 14px}
 :root[data-ao-theme] body :is(#search-form input,#search-form select,#search-form button){font-size:16px;min-height:44px}
 :root[data-ao-theme] body .search-result :is(p,small){font-size:15px;line-height:1.5}
