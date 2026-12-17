@@ -54,18 +54,42 @@ jobs:
         run: |
           source "$RUNNER_TEMP/reader-venv/bin/activate"
           python scripts/test_method_cards.py "$RUNNER_TEMP/ao-pediatric-reader" --screenshots "$RUNNER_TEMP/screenshots"
-      - name: firefox engine (not a physical device)
+      - name: Browser dependencies from the signed Ubuntu distribution only
+        id: engine_deps
         if: "!cancelled() && steps.build.outcome == 'success'"
         run: |
+          set -euo pipefail
           source "$RUNNER_TEMP/reader-venv/bin/activate"
-          python -m playwright install --with-deps firefox
+          # Playwright's --with-deps updates every preconfigured APT repository.
+          # This test needs no third-party feed. Keep signature checks and do
+          # not edit the runner's system-wide package configuration.
+          ubuntu=/etc/apt/sources.list.d/ubuntu.sources
+          if ! test -s "$ubuntu"; then
+            ubuntu="$RUNNER_TEMP/reader-ubuntu.list"
+            printf '%s\n' \
+              'deb [signed-by=/usr/share/keyrings/ubuntu-archive-keyring.gpg] https://archive.ubuntu.com/ubuntu noble main restricted universe multiverse' \
+              'deb [signed-by=/usr/share/keyrings/ubuntu-archive-keyring.gpg] https://archive.ubuntu.com/ubuntu noble-updates main restricted universe multiverse' \
+              'deb [signed-by=/usr/share/keyrings/ubuntu-archive-keyring.gpg] https://security.ubuntu.com/ubuntu noble-security main restricted universe multiverse' > "$ubuntu"
+          fi
+          opts=(-o "Dir::Etc::sourcelist=$ubuntu" -o 'Dir::Etc::sourceparts=-' -o 'Acquire::Retries=3' -o 'APT::Get::List-Cleanup=0')
+          # Read package names from the pinned version; never execute a dry-run string.
+          python -m playwright install-deps --dry-run firefox webkit > "$RUNNER_TEMP/reader-install-plan"
+          python scripts/playwright_packages.py "$RUNNER_TEMP/reader-install-plan" > "$RUNNER_TEMP/reader-packages"
+          mapfile -t packages < "$RUNNER_TEMP/reader-packages"
+          sudo apt-get "${opts[@]}" update
+          sudo apt-get "${opts[@]}" install -y --no-install-recommends "${packages[@]}"
+      - name: firefox engine (not a physical device)
+        if: "!cancelled() && steps.engine_deps.outcome == 'success'"
+        run: |
+          source "$RUNNER_TEMP/reader-venv/bin/activate"
+          python -m playwright install firefox
           python scripts/test_editorial_search.py "$RUNNER_TEMP/ao-pediatric-reader" --browser firefox --screenshots "$RUNNER_TEMP/firefox" --axe "$RUNNER_TEMP/axe/node_modules/axe-core/axe.min.js"
           python scripts/test_method_cards.py "$RUNNER_TEMP/ao-pediatric-reader" --sample --browser firefox
       - name: webkit engine (not a physical device)
-        if: "!cancelled() && steps.build.outcome == 'success'"
+        if: "!cancelled() && steps.engine_deps.outcome == 'success'"
         run: |
           source "$RUNNER_TEMP/reader-venv/bin/activate"
-          python -m playwright install --with-deps webkit
+          python -m playwright install webkit
           python scripts/test_editorial_search.py "$RUNNER_TEMP/ao-pediatric-reader" --browser webkit --screenshots "$RUNNER_TEMP/webkit" --axe "$RUNNER_TEMP/axe/node_modules/axe-core/axe.min.js"
           python scripts/test_method_cards.py "$RUNNER_TEMP/ao-pediatric-reader" --sample --browser webkit
       - name: Existing reader regression suite
