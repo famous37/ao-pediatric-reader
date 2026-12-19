@@ -53,17 +53,30 @@ jobs:
             "$RUNNER_TEMP/reader-venv/bin/python" -m playwright install chromium
           fi
           "$RUNNER_TEMP/reader-venv/bin/python" scripts/test_navigation.py "$RUNNER_TEMP/ao-site"
-      - name: Smoke-test touch-width reader in Playwright WebKit
-        if: github.ref == 'refs/heads/ui-r44-review'
-        run: |
-          set -euo pipefail
-          "$RUNNER_TEMP/reader-venv/bin/python" -m playwright install --with-deps webkit
-          "$RUNNER_TEMP/reader-venv/bin/python" scripts/test_navigation.py "$RUNNER_TEMP/ao-site" --webkit-smoke
       - name: Upload clean browser edition
         if: github.ref == 'refs/heads/main'
         uses: actions/upload-pages-artifact@v4
         with:
           path: ${{ runner.temp }}/ao-site
+  webkit-review:
+    name: WebKit touch-width smoke (review only)
+    if: github.ref == 'refs/heads/ui-r44-review'
+    # Playwright 1.51 ships a WebKit build for Ubuntu 24.04, not 26.04.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build local reader for WebKit
+        run: |
+          set -euo pipefail
+          python3 -m venv "$RUNNER_TEMP/reader-venv"
+          "$RUNNER_TEMP/reader-venv/bin/pip" install beautifulsoup4==4.13.4 playwright==1.51.0
+          "$RUNNER_TEMP/reader-venv/bin/python" scripts/build_navigation.py site "$RUNNER_TEMP/ao-site" scripts/reader.css
+      - name: Smoke-test touch-width reader in Playwright WebKit
+        run: |
+          set -euo pipefail
+          "$RUNNER_TEMP/reader-venv/bin/python" -m playwright install --with-deps webkit
+          "$RUNNER_TEMP/reader-venv/bin/python" scripts/test_navigation.py "$RUNNER_TEMP/ao-site" --webkit-smoke
   deploy:
     if: github.ref == 'refs/heads/main'
     needs: build
