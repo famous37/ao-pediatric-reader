@@ -546,7 +546,7 @@ if(main){
   const counter=document.createElement('span');counter.className='sr-procedure-count';
   const state=()=>{prev.disabled=select.selectedIndex===0;next.disabled=select.selectedIndex===topSections.length-1;counter.textContent=(select.selectedIndex+1)+' / '+topSections.length;const link=document.querySelector('.sr-language');if(link){const target=new URL(link.href);target.hash=topSections[select.selectedIndex]?.id||'';link.href=target.href;}};
   prev.onclick=()=>jump(select.selectedIndex-1);next.onclick=()=>jump(select.selectedIndex+1);select.onchange=()=>jump(select.selectedIndex);state();
-  label.className='sr-only';label.htmlFor='sr-procedure-select';select.id='sr-procedure-select';nav.append(label,prev,select,next,counter);main.before(nav);
+  label.className='sr-only';label.htmlFor='sr-procedure-select';select.id='sr-procedure-select';prev.classList.add('sr-procedure-prev');next.classList.add('sr-procedure-next');nav.append(label,select,prev,counter,next);main.before(nav);
   const legacyToc=document.querySelector('.ao-l16-toc');if(legacyToc)legacyToc.dataset.srRedundant='true';
   let ticking=false;const follow=()=>{if(ticking||performance.now()<(nav._srJumpUntil||0))return;ticking=true;requestAnimationFrame(()=>{ticking=false;const boundary=Math.max(nav.getBoundingClientRect().bottom+20,90);let n=0;for(let i=0;i<topSections.length;i++){if(topSections[i].getBoundingClientRect().top<=boundary)n=i;else break;}if(select.selectedIndex!==n){select.selectedIndex=n;state();}});};
   addEventListener('scroll',follow,{passive:true});addEventListener('resize',follow);

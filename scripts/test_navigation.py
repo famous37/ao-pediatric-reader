@@ -892,6 +892,20 @@ def run():
                 assert page.locator('main [data-clinical-warning]').evaluate_all("els=>els.every(e=>!e.closest('[data-sr-redundant],[data-sr-editorial-panel],[data-sr-technical]'))")
                 assert page.locator('main table').evaluate_all("els=>els.every(t=>t.closest('.sr-table-scroll')||t.parentElement.closest('table'))")
                 assert page.locator('.sr-tappable-image').evaluate_all("els=>els.every((e,i)=>e.dataset.srGalleryIndex===String(i))")
+                for mobile_width in [320,360,390,430]:
+                    page.set_viewport_size({'width':mobile_width,'height':780})
+                    controls=page.locator('.sr-procedure-nav').evaluate('''nav=>{
+                        const [select,prev,count,next]=[...nav.children].filter(e=>e.tagName!=='LABEL');
+                        const [s,p,c,n]=[select,prev,count,next].map(e=>e.getBoundingClientRect());
+                        return {s:[s.left,s.top,s.right,s.bottom,s.height],p:[p.left,p.top,p.width,p.height],c:[c.left,c.top],n:[n.right,n.top,n.width,n.height],order:[select.id,prev.className,count.className,next.className],font:parseFloat(getComputedStyle(select).fontSize)};
+                    }''')
+                    s,p,c,n=(controls[name] for name in ('s','p','c','n'))
+                    assert controls['order'][0]=='sr-procedure-select' and 'sr-procedure-prev' in controls['order'][1] and 'sr-procedure-next' in controls['order'][3],controls
+                    assert abs(s[0]-p[0])<=1 and abs(s[2]-n[0])<=1 and s[2]-s[0]>=mobile_width-50,(mobile_width,controls)
+                    assert s[3]+2<=p[1] and abs(p[1]-n[1])<=1 and c[1]>=p[1],(mobile_width,controls)
+                    assert s[4]>=44 and min(p[2],p[3],n[2],n[3])>=44 and controls['font']>=16,controls
+                    assert page.evaluate('document.documentElement.scrollWidth<=innerWidth+2'),mobile_width
+                page.set_viewport_size({'width':1280,'height':900})
                 page.locator('#sr-procedure-select').select_option(index=1)
                 section_id=page.locator('#sr-procedure-select').input_value()
                 assert page.url.endswith('#'+section_id)

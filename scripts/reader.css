@@ -645,7 +645,12 @@ details[open]>summary .sr-disclosure-icon{transform:rotate(90deg)}
 :root[data-ao-theme] body :is(.sr-icon-button,.sr-disclosure-icon,.sr-link-arrow) svg{stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 :root[data-ao-theme] body :is(.sr-top button,.sr-button,.sr-zone,.sr-local-nav a,.sr-module-tabs a,.sr-quick-link,.sr-procedure-nav button,.sr-gallery-toolbar button,.sr-model-switch button){transition:background-color .16s ease,border-color .16s ease,color .16s ease,box-shadow .16s ease}
 :root[data-ao-theme] body :is(a,button,select,input,summary):focus-visible{outline:2px solid var(--sr-focus);outline-offset:2px}
-@media(max-width:360px){:root[data-ao-theme] body .sr-procedure-nav{gap:3px;padding:5px;grid-template-columns:44px minmax(0,1fr) 44px auto}:root[data-ao-theme] body .sr-procedure-count{font-size:13px}}
+:root[data-ao-theme] body .sr-procedure-nav{grid-template-columns:minmax(0,1fr) 44px minmax(36px,auto) 44px;grid-template-areas:"select prev count next"}
+:root[data-ao-theme] body .sr-procedure-nav select{grid-area:select;width:100%}
+:root[data-ao-theme] body .sr-procedure-prev{grid-area:prev}
+:root[data-ao-theme] body .sr-procedure-next{grid-area:next}
+:root[data-ao-theme] body .sr-procedure-count{grid-area:count}
+@media(max-width:430px){:root[data-ao-theme] body .sr-procedure-nav{gap:4px;padding:5px;grid-template-columns:44px minmax(0,1fr) 44px;grid-template-areas:"select select select" "prev count next"}:root[data-ao-theme] body .sr-procedure-count{font-size:13px}}
 @media(prefers-reduced-motion:reduce){:root[data-ao-theme] body :is(.sr-top button,.sr-button,.sr-zone,.sr-local-nav a,.sr-module-tabs a,.sr-quick-link,.sr-procedure-nav button,.sr-gallery-toolbar button,.sr-model-switch button,.sr-quick-panel){transition:none!important;animation:none!important}}
 
 
