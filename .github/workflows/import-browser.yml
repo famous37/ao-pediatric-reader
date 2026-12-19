@@ -53,6 +53,12 @@ jobs:
             "$RUNNER_TEMP/reader-venv/bin/python" -m playwright install chromium
           fi
           "$RUNNER_TEMP/reader-venv/bin/python" scripts/test_navigation.py "$RUNNER_TEMP/ao-site"
+      - name: Smoke-test touch-width reader in Playwright WebKit
+        if: github.ref == 'refs/heads/ui-r44-review'
+        run: |
+          set -euo pipefail
+          "$RUNNER_TEMP/reader-venv/bin/python" -m playwright install --with-deps webkit
+          "$RUNNER_TEMP/reader-venv/bin/python" scripts/test_navigation.py "$RUNNER_TEMP/ao-site" --webkit-smoke
       - name: Upload clean browser edition
         if: github.ref == 'refs/heads/main'
         uses: actions/upload-pages-artifact@v4

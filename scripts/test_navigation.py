@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Browser smoke tests at the GitHub project URL layout."""
-import functools, shutil, sys, tempfile, threading
+import argparse, functools, shutil, tempfile, threading
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import expect, sync_playwright
 class QuietHandler(SimpleHTTPRequestHandler):
     def log_message(self,*args): pass
 
@@ -756,8 +756,65 @@ def audit_r43(source,base,browser):
     mobile.close();page.close()
     print('R43: shared shell on every page, catalogue redirects, unique breadcrumbs and region-filtered search verified.')
 
+def audit_webkit_smoke(base,browser):
+    """Touch-width WebKit coverage, not a run on Safari or an Android device."""
+    method=base+'supplement/c49fa88b5cf345205cea.uk.html'
+    for width,height in [(320,640),(390,844)]:
+        page=browser.new_page(viewport={'width':width,'height':height},is_mobile=True,
+                              has_touch=True,reduced_motion='reduce')
+        errors=[]
+        page.on('pageerror',lambda error: errors.append(str(error)))
+        try:
+            page.goto(base+'ua/',wait_until='domcontentloaded')
+            atlas=page.locator('.sr-owner-map')
+            expect(atlas).to_be_visible()
+            shoulder=atlas.locator('.sr-owner-zone[data-zone=shoulder]')
+            shoulder.tap()
+            expect(shoulder).to_have_attribute('aria-expanded','true')
+            quick=page.locator('.sr-quick-panel')
+            expect(quick).to_be_visible()
+            quick.locator('a[href*="proximal-humerus"]').tap()
+            expect(page.locator('.sr-card').first).to_be_visible()
+            page.go_back(wait_until='domcontentloaded')
+            expect(atlas).to_be_visible()
+
+            # Reuse the procedure fixture without asserting any clinical wording.
+            page.goto(method,wait_until='domcontentloaded')
+            steps=page.locator('#sr-procedure-select')
+            expect(steps).to_be_visible()
+            options=steps.locator('option')
+            assert options.count()>=3,(width,'missing procedure sections')
+            second,third=[options.nth(i).evaluate('e=>e.value') for i in (1,2)]
+            next_step=page.locator('.sr-procedure-next')
+            assert steps.evaluate('e=>{const r=e.getBoundingClientRect();return r.left>=-1&&r.right<=innerWidth+1&&r.height>=44}'),width
+            for section in (second,third):
+                next_step.tap()
+                expect(steps).to_have_value(section)
+                expect(page).to_have_url(method+'#'+section)
+            page.go_back(wait_until='domcontentloaded')
+            expect(steps).to_have_value(second)
+            expect(page).to_have_url(method+'#'+second)
+
+            page.locator('main img.sr-tappable-image:visible').first.tap()
+            gallery=page.locator('dialog.sr-gallery')
+            expect(gallery).to_be_visible()
+            page.wait_for_function('''()=>{const img=document.querySelector('dialog.sr-gallery[open] img');return img&&img.complete&&img.naturalWidth>0}''')
+            gallery.get_by_role('button',name='Закрити',exact=True).tap()
+            expect(gallery).to_be_hidden()
+            expect(steps).to_be_visible()
+            assert page.evaluate('document.documentElement.scrollWidth<=innerWidth+2'),width
+            assert not errors,(width,errors)
+        finally:
+            page.close()
+        print(f'Playwright WebKit: {width}×{height} map, procedure history and gallery passed.',flush=True)
+
+
 def run():
-    source=Path(sys.argv[1]).resolve()
+    parser=argparse.ArgumentParser()
+    parser.add_argument('source',type=Path,help='built reader directory')
+    parser.add_argument('--webkit-smoke',action='store_true',help='run only the touch-width WebKit smoke test')
+    args=parser.parse_args()
+    source=args.source.resolve()
     with tempfile.TemporaryDirectory() as temp:
         Path(temp,'ao-pediatric-reader').symlink_to(source,target_is_directory=True)
         server=ThreadingHTTPServer(('127.0.0.1',0),functools.partial(QuietHandler,directory=temp))
@@ -765,6 +822,13 @@ def run():
         base=f'http://127.0.0.1:{server.server_port}/ao-pediatric-reader/'
         try:
             with sync_playwright() as p:
+                if args.webkit_smoke:
+                    browser=p.webkit.launch(headless=True)
+                    try:
+                        audit_webkit_smoke(base,browser)
+                    finally:
+                        browser.close()
+                    return
                 chrome=shutil.which('google-chrome') or shutil.which('google-chrome-stable') or shutil.which('chromium')
                 browser=p.chromium.launch(headless=True,**({'executable_path':chrome} if chrome else {}))
                 page=browser.new_page(viewport={'width':1280,'height':900})
