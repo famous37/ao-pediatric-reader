@@ -592,14 +592,19 @@ if(main){
    const fit=control(fitIcon,uk?'Вмістити':'Fit',()=>resetView());
    const level=document.createElement('span');level.className='sr-gallery-level';level.setAttribute('aria-label',uk?'Масштаб':'Zoom level');
    const translation=control('EN',uk?'Показати оригінальну ілюстрацію':'Show original image',()=>{original=!original;render(true);});translation.classList.add('sr-gallery-language');
+   // If the active control becomes unavailable, keep keyboard input in the dialog.
+   function keepGalleryFocus(control){
+    if(dlg.open&&control&&toolbar.contains(control)&&(control.disabled||control.hidden))canvas.focus({preventScroll:true});
+   }
    function paint(){
+    const focused=document.activeElement;
     const mx=Math.max(0,(bw*scale-canvas.clientWidth)/2),my=Math.max(0,(bh*scale-canvas.clientHeight)/2);
     dx=clamp(dx,-mx,mx);dy=clamp(dy,-my,my);
     large.style.width=bw+'px';large.style.height=bh+'px';
     large.style.transform='translate3d('+dx+'px,'+dy+'px,0) scale('+scale+')';
     canvas.dataset.zoom=scale.toFixed(3);canvas.classList.toggle('sr-gallery-zoom',scale>1.001);
     magnify.disabled=scale>=12;reduce.disabled=scale<=1.001;fit.disabled=scale<=1.001;
-    level.textContent=Math.round(scale*100)+'%';
+    level.textContent=Math.round(scale*100)+'%';keepGalleryFocus(focused);
    }
    function measure(){
     if(!dlg.open||!large.naturalWidth||!large.naturalHeight||!canvas.clientWidth||!canvas.clientHeight)return;
@@ -659,6 +664,7 @@ if(main){
    canvas.addEventListener('dblclick',e=>{e.preventDefault();const p=point(e);zoomTo(scale>1.001?1:2.5,p.x,p.y);});
    large.draggable=false;
    function render(preserveView=false){
+    const focused=document.activeElement;
     const img=imgs[index],ua=localImage(img.dataset.aoLocalizedSvg),en=localImage(img.dataset.aoOriginalPng),paired=Boolean(ua&&en);
     translation.hidden=!paired;translation.textContent=original?'UA':'EN';translation.setAttribute('aria-pressed',String(original));
     const label=original?(uk?'Показати українську ілюстрацію':'Show localized image'):(uk?'Показати оригінальну ілюстрацію':'Show original image');translation.setAttribute('aria-label',label);translation.title=label;
@@ -667,8 +673,14 @@ if(main){
     if(!preserveView){scale=1;dx=dy=0;bw=bh=0;paint();}
     const src=paired?(original?en:ua):localImage(img.getAttribute('src'));canvas.dataset.srLoading='true';canvas.setAttribute('aria-busy','true');large.src=src;
     if(large.complete&&large.naturalWidth){delete canvas.dataset.srLoading;canvas.removeAttribute('aria-busy');measure();}
+    keepGalleryFocus(focused);
    }
-   function show(i){if(i<0||i>=imgs.length)return;index=i;original=!uk;lastTap=null;count.textContent=(index+1)+' / '+imgs.length;prev.disabled=index===0;next.disabled=index===imgs.length-1;render();}
+   function show(i){
+    if(i<0||i>=imgs.length)return;
+    const focused=document.activeElement;
+    index=i;original=!uk;lastTap=null;count.textContent=(index+1)+' / '+imgs.length;
+    prev.disabled=index===0;next.disabled=index===imgs.length-1;render();keepGalleryFocus(focused);
+   }
    const group=(cls,...nodes)=>{const g=document.createElement('div');g.className=cls;g.append(...nodes);return g;};
    close.autofocus=true;toolbar.append(group('sr-gallery-pagination',prev,count,next),group('sr-gallery-tools',reduce,level,magnify,fit,translation),close);canvas.append(large);dlg.append(toolbar,canvas,caption,notice);document.body.append(dlg);
    large.addEventListener('load',()=>{delete canvas.dataset.srLoading;canvas.removeAttribute('aria-busy');notice.hidden=true;measure();});

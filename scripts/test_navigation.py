@@ -389,8 +389,11 @@ def audit_r13(source,base,browser):
     assert float(canvas.get_attribute('data-zoom'))==1
     canvas.press('+')
     assert float(canvas.get_attribute('data-zoom'))>1
-    audit.locator('.sr-gallery button[aria-label="Вмістити"]').click()
+    audit.locator('.sr-gallery button[aria-label="Вмістити"]').press('Enter')
     assert float(canvas.get_attribute('data-zoom'))==1
+    assert canvas.evaluate('e=>document.activeElement===e'), 'Fit must not drop focus when it becomes disabled'
+    audit.keyboard.press('+')
+    assert float(canvas.get_attribute('data-zoom'))>1
     audit.keyboard.press('Escape')
     assert not audit.locator('.sr-gallery').is_visible()
     touch=browser.new_page(viewport={'width':390,'height':844},is_mobile=True,has_touch=True)
@@ -916,6 +919,12 @@ def run():
                 page.locator('.sr-gallery button[aria-label="Збільшити"]').click()
                 assert page.locator('.sr-gallery-canvas').evaluate('(e)=>e.classList.contains("sr-gallery-zoom")')
                 page.locator('.sr-gallery button[aria-label="Наступна ілюстрація"]').click()
+                assert page.locator('.sr-gallery-count').inner_text().startswith('2 /')
+                # At the first image, Previous disables itself; arrow keys must still work.
+                page.locator('.sr-gallery button[aria-label="Попередня ілюстрація"]').press('Enter')
+                assert page.locator('.sr-gallery-count').inner_text().startswith('1 /')
+                assert page.locator('.sr-gallery-canvas').evaluate('e=>document.activeElement===e')
+                page.keyboard.press('ArrowRight')
                 assert page.locator('.sr-gallery-count').inner_text().startswith('2 /')
                 page.locator('.sr-gallery button[aria-label="Закрити"]').click()
                 assert not page.locator('.sr-gallery').is_visible()
