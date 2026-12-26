@@ -432,10 +432,10 @@ def about_edition(page,lang):
     intro=T(lang,'Українська клінічна редакція AO Surgery Reference з дитячої ортопедії та травматології.','Ukrainian clinical edition of AO Surgery Reference for pediatric orthopaedics and traumatology.')
     features=[
         T(lang,'963 клінічні статті українською та англійською.','963 bilingual clinical articles (UA/EN).'),
-        T(lang,'4 481 ілюстрація, 616 локалізовано українською.','4,481 illustrations, 616 localized into Ukrainian.'),
+        T(lang,'4 481 ілюстрація.','4,481 illustrations.'),
         T(lang,'Доказові клінічні доповнення.','Evidence-based clinical annotations.'),
         T(lang,'Двомовний пошук і медичний словник.','Bilingual search and medical glossary.'),
-        T(lang,'Адаптивний інтерфейс, світла й темна теми.','Responsive interface with light and dark modes.')]
+        T(lang,'Перегляд ілюстрацій зі збільшенням.','Zoomable illustrations.')]
     free=T(lang,'Безкоштовно. Без реклами. Без реєстрації.','Free. Ad-free. No registration required.')
     copyright_text=T(lang,'© Усі авторські права на оригінальні матеріали та ілюстрації AO належать відповідним правовласникам. Оригінальні зображення збережено без змін, авторські позначення та посилання на джерела збережено, текстові позначення й примітки локалізовано українською.','© All copyrights to the original AO content and illustrations remain with their respective rights holders. Original images, copyright notices and source references are preserved, with textual labels and annotations localized into Ukrainian.')
     review=T(lang,'Незалежний освітній проєкт, що доповнює, а не замінює оригінальне джерело. Клінічне рецензування триває.','An independent educational project that complements rather than replaces the original reference. Clinical review is ongoing.')
@@ -449,6 +449,13 @@ def main():
     UI_CSS=css.read_text(encoding='utf-8');ui_js=(css.parent/'theme.js').read_text(encoding='utf-8');search_js=(css.parent/'search.js').read_text(encoding='utf-8')
     UI_VERSION=hashlib.sha256((UI_CSS+'\n'+ui_js+'\n'+search_js).encode()).hexdigest()[:12]
     shutil.copytree(source,out)
+    import illustrations
+    artwork, by_digest = illustrations.prepare(source, out)
+    manifest = json.loads((css.parent/'site-sha256.json').read_text())
+    by_png = {key:by_digest[digest] for key,digest in manifest.items()
+              if key.endswith('.png') and digest in by_digest}
+    used_art = set()
+    print('Source matches for Ukrainian artwork:', len(by_png))
     # The archived legacy reader defaults to system and writes its own theme
     # before the modern reader initializes. Normalize only the generated copy.
     legacy=(source/'ua/reader-l14.js').read_text(encoding='utf-8')
@@ -727,9 +734,19 @@ def main():
         original_main=re.search(r'<main\b[^>]*>.*?</main>',p.read_text(encoding='utf-8'),re.S|re.I)
         result_main=re.search(r'<main\b[^>]*>.*?</main>',old,re.S|re.I)
         assert original_main and result_main and original_main.group(0)==result_main.group(0).replace('<span id="ao-treatment-options"></span>',''),path
+        if lang == 'uk':
+            old=illustrations.article(old,path,artwork,by_png,rel,local)
+            art_data=re.search(r'<script type="application/json" id="sr-illustrations">(.*?)</script>',old,re.S)
+            if art_data:
+                entries=json.loads(art_data[1])
+                for target in entries:
+                    assert (out/target).is_file(), (path,target)
+                used_art.update(entries)
         old=old.replace('</body>',footer(lang,path)+'</body>',1)
         # Keep original clinical markup; hide redundant paired-language controls only at presentation level.
         write(out,path,old);n+=1
+    print('Distinct Ukrainian illustrations referenced:',len(used_art),'of',len(artwork))
+    assert used_art
     assert n==1926
     # R43: both search pages share the reader shell, one script and region filters.
     # Search metadata in AO_FULLTEXT order: anatomical region and an unambiguous title.
