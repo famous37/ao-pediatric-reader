@@ -1060,3 +1060,18 @@ main img[data-sr-image-loading]{
  :root[data-ao-theme] body :is(.sr-quick-panel,.sr-gallery[open]),html.sr-compact-reading body>.sr-top .sr-reading-menu-panel,html.sr-page-pending::after,.sr-fullscreen-host[data-sr-loading]::after,.sr-gallery-canvas[data-sr-loading]::after,.sr-dual-atlas[aria-busy=true] .sr-owner-map::after{animation:none!important;}
  main img[data-sr-image-loading]{background-image:none!important;}
 }
+
+/* One responsive Ukrainian key for text that cannot fit inside the artwork. */
+:root[data-ao-theme] body ul.sr-art-labels{
+ box-sizing:border-box;display:flex;flex-wrap:wrap;gap:.25rem 1.35rem;
+ inline-size:min(100%,720px);margin:.5rem auto 1.25rem;padding:.65rem .9rem .65rem 1.6rem;
+ background:var(--sr-paper);border:1px solid var(--sr-outline);border-radius:10px;
+ color:var(--sr-text);font-size:16px;line-height:1.45;text-align:left;list-style:disc;
+}
+:root[data-ao-theme] body ul.sr-art-labels>li{margin:0;padding:0;max-inline-size:100%;overflow-wrap:anywhere;font:inherit;color:inherit}
+:root[data-ao-theme] body .sr-art-key[hidden]{display:none!important}
+:root[data-ao-theme] body .sr-gallery .sr-art-key{flex:0 1 auto;max-height:22dvh;min-height:0;overflow:auto;overscroll-behavior:contain;touch-action:pan-y}
+:root[data-ao-theme] body .sr-art-key ul.sr-art-labels{margin-block:0;inline-size:100%}
+@media (max-width:480px){
+ :root[data-ao-theme] body ul.sr-art-labels{font-size:15px;gap:.2rem 1.2rem;padding:.5rem .65rem .5rem 1.45rem}
+}
