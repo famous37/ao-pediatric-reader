@@ -487,6 +487,35 @@ for(const list of main.querySelectorAll(':scope > ul,:scope > ol')){const a=[...
 }
 }
 if(main){
+ const artNode=document.getElementById('sr-illustrations');
+ const artIndex=artNode?JSON.parse(artNode.textContent):{};
+ const artFor=img=>artIndex[readerPath(safeURL(img.dataset.aoLocalizedSvg,document.baseURI))];
+ function labelList(entry){
+  const list=document.createElement('ul');
+  list.className='sr-art-labels';list.lang='uk';list.setAttribute('aria-label','Позначення');
+  for(const label of new Set(entry.labels)){
+   const item=document.createElement('li');item.textContent=label;list.append(item);
+  }
+  return list;
+ }
+ let labelNumber=0;
+ for(const img of main.querySelectorAll('img[src]')){
+  if(/^(?:[a-z0-9-]+_)+[a-z0-9_.-]+$|\.(png|jpe?g|svg|webp)$|^https?:\/\//i.test(img.title))img.removeAttribute('title');
+  const art=artFor(img);if(!art)continue;
+  img.style.aspectRatio='auto '+art.width+' / '+art.height;
+  img.style.setProperty('--sr-figure-width',Math.min(720,Math.max(320,art.width))+'px');
+  const fallback=()=>{
+   const src=safeURL(img.dataset.aoOriginalPng,document.baseURI);
+   if(img.dataset.aoOriginalPng&&readerPath(src)&&src.href!==img.src)img.src=src.href;
+  };
+  img.addEventListener('error',fallback,{once:true});
+  if(img.complete&&!img.naturalWidth)fallback();
+  if(!uk||!art.labels.length)continue;
+  const list=labelList(art);list.id='sr-art-labels-'+(++labelNumber);
+  const anchor=img.closest('a,button,picture')||img;
+  anchor.after(list);
+  img.setAttribute('aria-describedby',[img.getAttribute('aria-describedby'),list.id].filter(Boolean).join(' '));
+ }
  // The build has verified exact AO source identity and raster dimensions.
  // Upgrade only unlocalized raster previews; retain the original on failure.
  const previewImages=[...main.querySelectorAll('img[src]')].filter(img=>!img.dataset.aoLocalizedSvg&&!img.closest('button,a'));
@@ -589,7 +618,7 @@ if(main){
    const normalizeAlt=s=>(s||'').normalize('NFKC').trim().toLocaleLowerCase(uk?'uk':'en').replace(/[\s\p{P}]+/gu,' ').trim();
    const altCounts=new Map();
    for(const img of imgs){const k=normalizeAlt(img.alt);if(k)altCounts.set(k,(altCounts.get(k)||0)+1);}
-   const large=document.createElement('img'),caption=document.createElement('p'),notice=document.createElement('p');caption.className='sr-gallery-caption';notice.className='sr-gallery-status';notice.setAttribute('role','status');notice.hidden=true;
+   const large=document.createElement('img'),caption=document.createElement('div'),notice=document.createElement('p');caption.className='sr-gallery-caption';notice.className='sr-gallery-status';notice.setAttribute('role','status');notice.hidden=true;
    // R27: one coordinate system for wheel, mouse, pen, touch and keyboard.
    const zoomIcon=svg('<circle cx="10.5" cy="10.5" r="5.5"/><path d="m15 15 5 5M10.5 8v5m-2.5-2.5h5"/>');
    const minusIcon=svg('<circle cx="10.5" cy="10.5" r="5.5"/><path d="m15 15 5 5M8 10.5h5"/>');
@@ -676,6 +705,11 @@ if(main){
     translation.hidden=!paired;translation.textContent=original?'UA':'EN';translation.setAttribute('aria-pressed',String(original));
     const label=original?(uk?'Показати українську ілюстрацію':'Show localized image'):(uk?'Показати оригінальну ілюстрацію':'Show original image');translation.setAttribute('aria-label',label);translation.title=label;
     const description=img.alt||'';large.alt=description;caption.textContent='';caption.hidden=true;notice.hidden=true;notice.replaceChildren();
+    const art=artFor(img);
+    caption.className='sr-art-key';caption.replaceChildren();
+    if(!original&&art?.labels.length){
+     caption.append(labelList(art));caption.hidden=false;caption.scrollTop=0;
+    }
     // Preserve accessible alt but never repeat automatic article titles below images.
     if(!preserveView){scale=1;dx=dy=0;bw=bh=0;paint();}
     const src=paired?(original?en:ua):localImage(img.getAttribute('src'));
@@ -733,7 +767,8 @@ if(main){
      const url=image&&localImage(image.dataset.aoLocalizedSvg);if(!url)continue;
      const fragments=value.split(/;\s*|\s+[—–]\s+/).map(normalize).filter(Boolean);
      if(!fragments.length)continue;
-     svgText(url).then(labels=>{
+     const art=artFor(image);
+     (art?.terms?Promise.resolve(normalize(art.terms)):svgText(url)).then(labels=>{
       if(!labels||!fragments.every(t=>labels.includes(t)))return;
       const hide=()=>{if(!image.complete||!image.naturalWidth||legend.closest('[data-clinical-warning]'))return;
        if(!legend.id){do{legend.id='sr-duplicate-legend-'+(++legendId);}while(document.querySelectorAll('#'+legend.id).length>1);}
