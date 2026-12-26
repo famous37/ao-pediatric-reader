@@ -315,6 +315,11 @@ if(main){
  // explicit presentation metadata; the immutable source HTML is untouched.
  const text=n=>n.textContent.trim();
  // R24: remove numbered figure provenance from the reading flow, never clinical captions.
+ // Keep source terminology and warnings, strip packaging from legacy controls.
+ for(const link of main.querySelectorAll('.ao-v82-original'))link.textContent=uk?'Оригінал':'Original';
+ for(const label of main.querySelectorAll('.ua-clinical-editorial > strong:first-child')){
+  if(!label.closest('[data-clinical-warning]')&&/^Графічна легенда\s*\(UA\)\s*:$/iu.test(label.textContent.trim()))label.textContent='Позначення:';
+ }
  const figureProvenance=/^(?:(?:Англомовний|Англійський) оригінал|Оригінал англійською|English original|Original English(?: image)?|Original image|Оригінальне зображення|Оригінал (?:ілюстрації|PNG)|Двомовна графічна копія|Bilingual graphic copy)\s*(?:№|#|No\.?)\s*\d+(?:\s*\(UA\/EN\))?[\s.]*$/iu;
  const compactLabel=n=>n.textContent.replace(/\s+/g,' ').trim();
  const protectedClinical=n=>Boolean(n.closest('[data-clinical-warning]')||n.querySelector('[data-clinical-warning]'));
@@ -374,8 +379,8 @@ if(main){
    // A number or version is technical; inline bilingual terminology is clinical.
    if(/^Двомовна графічна копія №\s*\d+\s*\(UA\/EN\)\s*·?\s*Оригінал вище збережено\.?$/i.test(copy)){n.dataset.srRedundant='true';continue;}
    n.classList.add('sr-figure-legend');
-   for(const a of n.querySelectorAll('a'))if(/^Двомовна графічна копія №\s*\d+\s*\(UA\/EN\)$/i.test(text(a)))a.textContent='Ілюстрація UA/EN';
-   for(const t of n.childNodes)if(t.nodeType===3)t.nodeValue=t.nodeValue.replace(/^\s*·\s*Двомовні позначення\s*:/i,' · Позначення:').replace(/\s*·?\s*Оригінал вище збережено\.?\s*$/i,'');
+   for(const a of n.querySelectorAll('a'))if(/^Двомовна графічна копія №\s*\d+\s*\(UA\/EN\)$/i.test(text(a)))a.textContent='Ілюстрація';
+   for(const t of n.childNodes)if(t.nodeType===3)t.nodeValue=t.nodeValue.replace(/^\s*·\s*Двомовні позначення\s*:/i,'Позначення:').replace(/\s*·?\s*Оригінал вище збережено\.?\s*$/i,'');
   }
   for(const img of main.querySelectorAll('img')){
    const parent=img.parentElement;if(!parent)continue;
@@ -569,7 +574,15 @@ if(main){
    // Load the first gallery image even when it starts below the viewport.
    // Later images remain lazy; CSS reserves their aspect ratio until decoded.
    imgs[0].loading='eager';
-   for(const img of imgs)img.decoding='async';
+   for(const img of imgs){
+    img.decoding='async';
+    const size=()=>{
+     if(!img.naturalWidth)return;
+     img.style.setProperty('--sr-figure-width',Math.min(720,Math.max(320,img.naturalWidth))+'px');
+     img.style.aspectRatio='auto '+img.naturalWidth+' / '+img.naturalHeight;
+    };
+    img.addEventListener('load',size);size();
+   }
    const dlg=document.createElement('dialog');dlg.className='sr-image-dialog sr-gallery';dlg.setAttribute('aria-label',uk?'Перегляд ілюстрацій':'Image viewer');
    const toolbar=document.createElement('div');toolbar.className='sr-gallery-toolbar';const count=document.createElement('span');count.className='sr-gallery-count';count.setAttribute('aria-live','polite');
    const canvas=document.createElement('div');canvas.className='sr-gallery-canvas';canvas.tabIndex=0;canvas.setAttribute('aria-label',uk?'Область зображення':'Image canvas');
@@ -665,14 +678,18 @@ if(main){
     const description=img.alt||'';large.alt=description;caption.textContent='';caption.hidden=true;notice.hidden=true;notice.replaceChildren();
     // Preserve accessible alt but never repeat automatic article titles below images.
     if(!preserveView){scale=1;dx=dy=0;bw=bh=0;paint();}
-    const src=paired?(original?en:ua):localImage(img.getAttribute('src'));canvas.dataset.srLoading='true';canvas.setAttribute('aria-busy','true');large.src=src;
-    if(large.complete&&large.naturalWidth){delete canvas.dataset.srLoading;canvas.removeAttribute('aria-busy');measure();}
+    const src=paired?(original?en:ua):localImage(img.getAttribute('src'));
+    large.style.visibility='hidden';canvas.dataset.srLoading='true';canvas.setAttribute('aria-busy','true');large.src=src;
+    if(large.complete&&large.naturalWidth){large.style.visibility='';delete canvas.dataset.srLoading;canvas.removeAttribute('aria-busy');measure();}
    }
    function show(i){if(i<0||i>=imgs.length)return;index=i;original=!uk;lastTap=null;count.textContent=(index+1)+' / '+imgs.length;prev.disabled=index===0;next.disabled=index===imgs.length-1;render();}
    const group=(cls,...nodes)=>{const g=document.createElement('div');g.className=cls;g.append(...nodes);return g;};
    close.autofocus=true;toolbar.append(group('sr-gallery-pagination',prev,count,next),group('sr-gallery-tools',reduce,level,magnify,fit,translation),close);canvas.append(large);dlg.append(toolbar,canvas,caption,notice);document.body.append(dlg);
-   large.addEventListener('load',()=>{delete canvas.dataset.srLoading;canvas.removeAttribute('aria-busy');notice.hidden=true;measure();});
+   large.addEventListener('load',()=>{large.style.visibility='';delete canvas.dataset.srLoading;canvas.removeAttribute('aria-busy');notice.hidden=true;measure();});
    large.addEventListener('error',()=>{delete canvas.dataset.srLoading;canvas.removeAttribute('aria-busy');if(dlg.open){
+    if(!original&&localImage(imgs[index]?.dataset.aoOriginalPng)&&localImage(imgs[index]?.dataset.aoLocalizedSvg)){
+     original=true;render(true);return;
+    }
     notice.replaceChildren();notice.append(uk?'Не вдалося завантажити ілюстрацію. ':'Image could not be loaded. ');
     const retry=document.createElement('button');retry.type='button';retry.className='sr-button';retry.textContent=uk?'Повторити':'Retry';retry.onclick=()=>{const src=large.getAttribute('src');if(src){canvas.dataset.srLoading='true';canvas.setAttribute('aria-busy','true');large.removeAttribute('src');large.src=src;notice.hidden=true;}};notice.append(retry);notice.hidden=false;
    }});
